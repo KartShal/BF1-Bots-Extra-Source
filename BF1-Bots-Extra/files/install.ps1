@@ -1,0 +1,266 @@
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Score = '1', [string]$Pack = 'BF1_Extra', [switch]$Hold, [switch]$DryRun)
+if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
+# Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
+# ModData\BF1_Extra and, if missing, adds CryptBase.dll from your Frosty. It never starts the game.
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+$files = $PSScriptRoot
+$root = Split-Path $files
+# Only our own profile names: the folder of this name is deleted and built again.
+if ($Pack -notmatch '^BF1_Extra(_[a-z0-9]+)?$') { $Pack = 'BF1_Extra' }
+
+$texts = @{
+    ru = @{
+        error = 'ОШИБКА'; title = '=== Надстройка для офлайн бот-мода Battlefield 1 ==='
+        warning = 'Только для игры с ботами без сети.'
+        noFolder = 'папка не выбрана'
+        pickGame = 'Выберите папку Battlefield 1 (где лежит BF1OFFLINE.exe)'
+        noBotMod = 'в папке нет BF1OFFLINE.exe: сначала установите бот-мод и проверьте, что он работает'
+        game = 'Игра'; closeGame = 'сначала закройте игру'
+        noLink = 'не удалось убрать ссылку, больше ничего не удалялось:'; noRemove = 'не удалось удалить старый профиль:'
+        noEliteBots = 'для элитных ботов нужен ИИ-патч bf1_bot-Optimize v0.5.21 в папке игры и его BF1-Bot-Elite-Deploy.fbmod в папке files\mods'
+        pickFrosty = 'Выберите папку Frosty Mod Manager 1.0.6.3'
+        missing = 'в папке Frosty нет'; version = 'нужен Frosty 1.0.6.3, а выбран'
+        otherCrypt = 'в папке игры уже лежит другой CryptBase.dll; ничего не изменено'
+        noBuild = 'не удалось собрать вспомогательную программу'
+        working = 'Устанавливаю, это может занять несколько минут. Не закрывайте окно.'
+        failed = 'Frosty не смог создать профиль (см. строки выше)'
+        weapons = 'Собираю настройки оружия...'; weaponsFailed = 'не удалось собрать настройки оружия (см. строки выше)'
+        partial = 'профиль создан не полностью'
+        done = 'ГОТОВО. Можно играть.'; press = 'Нажмите Enter, чтобы закрыть окно'
+    }
+    en = @{
+        error = 'ERROR'; title = '=== Add-on for the Battlefield 1 offline bot mod ==='
+        warning = 'Only for offline play with bots. Remove it before playing official online.'
+        noFolder = 'no folder was chosen'
+        pickGame = 'Choose the Battlefield 1 folder (the one with BF1OFFLINE.exe)'
+        noBotMod = 'there is no BF1OFFLINE.exe in this folder: install the bot mod first and check that it works'
+        game = 'Game'; closeGame = 'close the game first'
+        noLink = 'could not remove the link, nothing else was deleted:'; noRemove = 'could not delete the old profile:'
+        noEliteBots = 'elite bots need the AI patch bf1_bot-Optimize v0.5.21 in the game folder and its BF1-Bot-Elite-Deploy.fbmod in the files\mods folder'
+        yesNo = '[Y/n]'
+        askAmmo = '1) Unlimited ammo (bots too)?'
+        vehicles = '2) Vehicles:'; v0 = '     0 - as in the game'
+        v1 = '     1 - tanks x2              (tested)'
+        v2 = '     2 - tanks and planes x2   (tested less)'
+        askVehicles = '   Type 0, 1 or 2'; badVehicles = 'for vehicles type 0, 1 or 2'
+        askRespawn = '3) Fast respawn for soldiers and vehicles?'
+        pickFrosty = 'Choose the Frosty Mod Manager 1.0.6.3 folder (the one with FrostyModManager.exe)'
+        missing = 'this folder has no'; version = 'Frosty 1.0.6.3 is needed, but this one is'
+        otherCrypt = 'the game folder already has a different CryptBase.dll; nothing was changed'
+        noBuild = 'could not build the helper program'
+        working = 'Installing, this can take a few minutes. Do not close this window.'
+        failed = 'Frosty could not create the profile (see the lines above)'
+        weapons = 'Building the weapon settings...'; weaponsFailed = 'could not build the weapon settings (see the lines above)'
+        partial = 'the profile was not created completely'
+        done = 'DONE. You can play.'; press = 'Press Enter to close this window'
+    }
+    es = @{
+        error = 'ERROR'; title = '=== Complemento para el mod de bots sin conexión de Battlefield 1 ==='
+        warning = 'Solo para jugar sin conexión contra bots. Quítalo antes de jugar en línea.'
+        noFolder = 'no se eligió ninguna carpeta'
+        pickGame = 'Elige la carpeta de Battlefield 1 (la que tiene BF1OFFLINE.exe)'
+        noBotMod = 'en esta carpeta no está BF1OFFLINE.exe: instala primero el mod de bots y comprueba que funciona'
+        game = 'Juego'; closeGame = 'cierra primero el juego'
+        noLink = 'no se pudo quitar el enlace, no se borró nada más:'; noRemove = 'no se pudo borrar el perfil anterior:'
+        noEliteBots = 'los bots de élite requieren el parche IA bf1_bot-Optimize v0.5.21 en la carpeta del juego y su BF1-Bot-Elite-Deploy.fbmod en la carpeta files\mods'
+        yesNo = '[S/n]'
+        askAmmo = '1) ¿Munición ilimitada (también para los bots)?'
+        vehicles = '2) Vehículos:'; v0 = '     0 - como en el juego'
+        v1 = '     1 - tanques x2              (probado)'
+        v2 = '     2 - tanques y aviones x2    (probado menos)'
+        askVehicles = '   Escribe 0, 1 o 2'; badVehicles = 'para los vehículos escribe 0, 1 o 2'
+        askRespawn = '3) ¿Reaparición rápida de soldados y vehículos?'
+        pickFrosty = 'Elige la carpeta de Frosty Mod Manager 1.0.6.3 (la que tiene FrostyModManager.exe)'
+        missing = 'en esta carpeta no está'; version = 'se necesita Frosty 1.0.6.3, pero este es'
+        otherCrypt = 'la carpeta del juego ya tiene otro CryptBase.dll; no se cambió nada'
+        noBuild = 'no se pudo compilar el programa auxiliar'
+        working = 'Instalando, puede tardar unos minutos. No cierres esta ventana.'
+        failed = 'Frosty no pudo crear el perfil (mira las líneas de arriba)'
+        weapons = 'Preparando los ajustes de armas...'; weaponsFailed = 'no se pudieron preparar los ajustes de armas (mira las líneas de arriba)'
+        partial = 'el perfil no se creó por completo'
+        done = 'LISTO. Puedes jugar.'; press = 'Pulsa Enter para cerrar esta ventana'
+    }
+}
+if (-not $texts.ContainsKey($Lang)) { $Lang = 'en' }
+$t = $texts[$Lang]
+
+function Wait-Close { if ($Hold) { Write-Host ""; Read-Host $t.press | Out-Null } }
+function Stop-Install($text) { Write-Host ""; Write-Host "$($t.error): $text" -ForegroundColor Red; Wait-Close; exit 1 }
+
+function Select-Folder($title) {
+    Add-Type -AssemblyName System.Windows.Forms
+    Write-Host $title -ForegroundColor Cyan
+    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dialog.Description = $title
+    $dialog.ShowNewFolderButton = $false
+    if ($dialog.ShowDialog() -ne 'OK') { Stop-Install $t.noFolder }
+    return $dialog.SelectedPath
+}
+
+function Find-Game {
+    $steam = @('C:\Program Files (x86)\Steam', 'C:\Games\Steam', 'D:\Steam', 'D:\SteamLibrary', 'E:\SteamLibrary')
+    try { $steam += (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath } catch { }
+    foreach ($dir in @($steam)) {
+        $list = [IO.Path]::Combine($dir, 'steamapps\libraryfolders.vdf')
+        if (Test-Path -LiteralPath $list) {
+            foreach ($match in [regex]::Matches([IO.File]::ReadAllText($list), '"path"\s+"([^"]+)"')) { $steam += $match.Groups[1].Value.Replace('\\', '\') }
+        }
+    }
+    foreach ($dir in $steam) {
+        if (-not $dir) { continue }
+        $candidate = [IO.Path]::Combine($dir, 'steamapps\common\Battlefield 1')
+        if (Test-Path -LiteralPath ([IO.Path]::Combine($candidate, 'BF1OFFLINE.exe'))) { return $candidate }
+    }
+    return $null
+}
+
+# Data and Update inside a profile are LINKS to the real game folders. Only the links are removed first.
+function Remove-Profile($path) {
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    cmd /c "rmdir `"$path\Data`" 2>nul"
+    cmd /c "rmdir `"$path\Update`" 2>nul"
+    if (Test-Path -LiteralPath "$path\Data") { Stop-Install "$($t.noLink) $path\Data" }
+    cmd /c "rmdir /s /q `"$path`""
+    if (Test-Path -LiteralPath $path) { Stop-Install "$($t.noRemove) $path" }
+}
+
+
+Write-Host $t.title -ForegroundColor Yellow
+Write-Host $t.warning
+Write-Host ""
+
+if (-not $Game) { $Game = Find-Game }
+if (-not $Game) { $Game = Select-Folder $t.pickGame }
+$Game = $Game.TrimEnd('\')
+if (-not (Test-Path -LiteralPath "$Game\BF1OFFLINE.exe")) { Stop-Install $t.noBotMod }
+Write-Host "$($t.game): $Game"
+if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { Stop-Install $t.closeGame }
+
+Write-Host ""
+$fast = $Respawn -eq 'y'
+$mods = @()
+if ($Kits -eq 'y') { $mods += 'BF1-Points-K.fbmod'; $mods += 'BF1-Kits-No-Limit.fbmod' }
+# Ammo and cooldown change the same weapon files, so each combination is one mod.
+if ($Ammo -eq 'y' -and $Cooldown -eq 'y') { $mods += 'BF1-Unlimited-Ammo-Cooldown.fbmod' }
+elseif ($Ammo -eq 'y') { $mods += 'BF1-Unlimited-Reserve-Ammo.fbmod' }
+elseif ($Cooldown -eq 'y') { $mods += 'BF1-Cooldown.fbmod' }
+# Weapon settings of the menu (weapons.txt) become one mod built below with your Frosty. It starts from the
+# ammo mod's copies of the same files, so it comes right after it.
+$weaponsFile = Join-Path $files 'weapons.txt'
+$weaponsMod = 'BF1-Bots-Extra-Weapons.fbmod'
+$weaponsBase = @($mods | Where-Object { $_ -match 'Ammo|Cooldown' }) | Select-Object -First 1
+Remove-Item -LiteralPath (Join-Path $files "mods\$weaponsMod") -ErrorAction SilentlyContinue
+$customWeapons = (Test-Path -LiteralPath $weaponsFile) -and
+    @(Get-Content -LiteralPath $weaponsFile -Encoding UTF8 | Where-Object { $_ -match '^[WZF]\t' }).Count -gt 0
+if ($customWeapons) { $mods += $weaponsMod }
+# Elite kits (and the Infiltrator, 'Runner' in the files) in the class choice at deploy: only the kit files.
+# The swap mod is built on top of the elite classes mod (it holds the same kit files): it comes right after it and lets
+# every elite kit take the weapons of the other elite kits as its second weapon.
+if ($Elite -eq 'y') { $mods += 'BF1-Elite-Classes.fbmod'; $mods += 'BF1-Elite-Swap.fbmod' }
+# Elite armor: the elite classes take half of the damage they take in the game. Only the material tables of the levels
+# are changed (the armor is a damage multiplier between materials, the health stays 100 for every class).
+if ($Armor -eq 'y') { $mods += 'BF1-Elite-Armor.fbmod' }
+# Elite bots: the AI patch gives some bots an elite kit at spawn. It needs its own resources mod, made on this PC by the
+# patch's 'Prepare Elite Resources' tool and copied to files\mods, plus two of ours: the flamethrower gets a real magazine
+# (500 instead of -1, which the bot mod takes for no weapon) and its AI data lets the bots keep firing.
+if ($EliteBots -eq 'y') {
+    if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod'))) { Stop-Install $t.noEliteBots }
+    $mods += 'BF1-Bot-Elite-Deploy.fbmod'; $mods += 'BF1-Elite-Bot-AI.fbmod'; $mods += 'BF1-Elite-Bot-Flame-Ammo.fbmod'
+}
+# Sinai level files hold the final level, so this mod must stay last.
+if ($Sinai -ne '0') { $mods += "BF1-Sinai-$Sinai" + $(if ($Kits -eq 'y') { '-K' } else { '' }) + '.fbmod' }
+$profileDir = "$Game\ModData\$pack"
+$settingsFile = Join-Path $files 'settings.json'
+$addedCryptBase = $false
+$cryptHash = ''
+if (Test-Path -LiteralPath $settingsFile) {
+    $old = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $addedCryptBase = [bool]$old.addedCryptBase
+    $cryptHash = [string]$old.cryptHash
+}
+if (-not $DryRun) { Remove-Profile $profileDir }
+
+if ($mods.Count -gt 0) {
+    if (-not $Frosty) { $Frosty = Select-Folder $t.pickFrosty }
+    $Frosty = $Frosty.TrimEnd('\')
+    foreach ($need in 'FrostyModManager.exe', 'FrostyModSupport.dll', 'FrostySdk.dll', 'ThirdParty\CryptBase.dll', 'Profiles\BF1SDK.dll') {
+        if (-not (Test-Path -LiteralPath "$Frosty\$need")) { Stop-Install "$($t.missing) $need" }
+    }
+    $version = (Get-Item -LiteralPath "$Frosty\FrostyModManager.exe").VersionInfo.FileVersion
+    if ($version -ne '1.0.6.3') { Stop-Install "$($t.version) $version" }
+
+    $crypt = "$Game\CryptBase.dll"
+    $frostyCrypt = "$Frosty\ThirdParty\CryptBase.dll"
+    if ((Test-Path -LiteralPath $crypt) -and ((Get-FileHash -LiteralPath $crypt).Hash -ne (Get-FileHash -LiteralPath $frostyCrypt).Hash)) {
+        Stop-Install $t.otherCrypt
+    }
+
+    $work = Join-Path $files 'work'
+    New-Item -ItemType Directory -Force "$work\Profiles", "$work\ThirdParty", "$work\Caches", "$work\Plugins" | Out-Null
+    Copy-Item -LiteralPath "$Frosty\Profiles\BF1SDK.dll" "$work\Profiles\" -Force
+    Copy-Item -Path "$Frosty\ThirdParty\*" "$work\ThirdParty\" -Recurse -Force
+
+    $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+    $refs = @("$Frosty\FrostyCore.dll", "$Frosty\FrostySdk.dll", "$Frosty\FrostyModSupport.dll", "$Frosty\FrostyControls.dll",
+        "$fw\System.Core.dll", "$fw\Microsoft.CSharp.dll", "$fw\WPF\WindowsBase.dll", "$fw\WPF\PresentationCore.dll",
+        "$fw\WPF\PresentationFramework.dll", "$fw\System.Xaml.dll") | ForEach-Object { "/reference:$_" }
+    & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Apply.exe" $refs (Join-Path $files 'Apply.cs')
+    if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+
+    if ($customWeapons) {
+        & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
+        if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+        Write-Host ""
+        Write-Host $t.weapons -ForegroundColor Cyan
+        $base = if ($weaponsBase) { Join-Path $files "mods\$weaponsBase" } else { '' }
+        Push-Location $work
+        & "$work\Weapons.exe" $Frosty $Game $weaponsFile (Join-Path $files "mods\$weaponsMod") $base
+        $code = $LASTEXITCODE
+        Pop-Location
+        if ($code -ne 0) { Stop-Install $t.weaponsFailed }
+        # Nothing differed from the game: no weapon mod.
+        if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$weaponsMod"))) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
+    }
+
+    Write-Host ""
+    Write-Host $t.working -ForegroundColor Cyan
+    $extra = @(); if ($DryRun) { $extra = @('--check') }
+    Push-Location $work
+    & "$work\Apply.exe" $Frosty $Game (Join-Path $files 'mods') $pack $mods $extra
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { Stop-Install $t.failed }
+
+    if (-not $DryRun) {
+        if (-not (Test-Path -LiteralPath "$profileDir\Patch\layout.toc")) { Stop-Install $t.partial }
+        if (-not (Test-Path -LiteralPath $crypt)) {
+            Copy-Item -LiteralPath $frostyCrypt $crypt
+            $addedCryptBase = $true
+            $cryptHash = (Get-FileHash -LiteralPath $crypt).Hash
+        }
+    }
+}
+
+$arguments = ''
+if ($mods.Count -gt 0) { $arguments += " -dataPath `"ModData/$pack`"" }
+if ($fast) { $arguments += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
+# Always: most of the freezes we saw were at the round restart that follows the warm-up.
+$arguments += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
+if ($Score -in '2', '3', '5') { $arguments += " -SyncedBFSettings.TicketCountScale $Score.0" }
+$lines = @('@echo off', 'chcp 65001 >nul', "set `"GAME=$Game`"", 'if not exist "%GAME%\BF1OFFLINE.exe" goto missing')
+if ($mods.Count -gt 0) { $lines += "if not exist `"%GAME%\ModData\$pack\Patch\layout.toc`" goto missing" }
+$lines += "start `"`" /D `"%GAME%`" `"%GAME%\BF1OFFLINE.exe`"$arguments", 'exit /b 0', ':missing',
+    'echo Not installed. Run 1-install.bat first.', 'echo No instalado. Ejecuta primero 1-install.bat.', 'pause', 'exit /b 1'
+$play = Join-Path $root '2-play.bat'
+if ($DryRun) { $play = Join-Path $files 'work\2-play.bat'; New-Item -ItemType Directory -Force (Split-Path $play) | Out-Null }
+# 2-play.bat belongs to the main settings; a saved server is started from the menu.
+if ($Pack -eq 'BF1_Extra') { [IO.File]::WriteAllLines($play, [string[]]$lines, (New-Object Text.UTF8Encoding($false))) }
+
+if (-not $DryRun) {
+    @{ game = $Game; lang = $Lang; addedCryptBase = $addedCryptBase; cryptHash = $cryptHash } | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding UTF8
+}
+Write-Host ""
+Write-Host $t.done -ForegroundColor Green
+Wait-Close
+exit 0

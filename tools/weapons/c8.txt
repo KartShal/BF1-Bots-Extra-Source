@@ -1,0 +1,89 @@
+﻿elite	MG 08/15 (часовой)	Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815	200	430	1	1	6.5	Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway_Arditi,Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway
+elite	Villar Perosa (часовой)	Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa	25	900	2	0	5	Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa_Gunsway
+elite	Tankgewehr M1918	Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr	1	320	1	0	3.23	Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr_GunSway
+elite	Wex (огнемёт)	Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower		900	1	1	3.6	Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower_GunSway
+lmg	Lewis Gun	Gameplay/Weapons/LMG/LewisMG/LewisMG	47	550	1	1	5.5	Gameplay/Weapons/LMG/LewisMG/LewisMG_GunSway
+lmg	Madsen MG	Gameplay/Weapons/LMG/MadsenMG/MadsenMG	31	540	1	1	4	Gameplay/Weapons/LMG/MadsenMG/MadsenMG_GunSway
+lmg	Benet-Mercié (Hotchkiss M1909)	Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909	30	450	1	1	3.9	Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909_Gunsway
+lmg	MG15 n.A. (Bergmann 1915)	Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG	100	500	1	1	5.5	Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG_GunSway
+lmg	BAR M1918	Gameplay/Weapons/LMG/BARM1918/BARM1918	20	600	1	1	3.2	Gameplay/Weapons/LMG/BARM1918/BARM1918_Gunsway
+lmg	Huot Automatic	Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle	26	550	1	1	5.5	Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle_GunSway,Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG_GunSway
+lmg	Chauchat	Xpack1/Gameplay/Weapons/Chauchat/Chauchat2	20	359	1	1	3.4	Xpack1/Gameplay/Weapons/Chauchat/Chauchat_Gunsway
+lmg	Parabellum MG14/17	Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG	100	700	1	1	6	Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG_GunSway
+lmg	Perino Model 1908	Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908	120	450	1	1	3.9	Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908_Gunsway
+lmg	M1917 MG (Browning)	XPack3/Gameplay/Weapons/BrowningM1917/BrowningM1917	250	500	1	1	8.33333	Xpack3/Gameplay/Weapons/BrowningM1917/BrowningM1917_GunSway
+lmg	MG 08/18	XPack4/Gameplay/Weapons/MG0818/MG0818	100	600	1	1	7.133	XPack4/Gameplay/Weapons/MG0818/MG0818_Gunsway
+lmg	BAR M1918A2	Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2	20	600	1	1	3.2	Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2_Gunsway,Gameplay/Weapons/LMG/BARM1918/BARM1918_Gunsway
+lmg	Lewis (Winchester Burton)	Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton	20	830	1	1	3.2	Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton_Gunsway
+smg	MP 18	Gameplay/Weapons/SMG/MP18/MP18	32	550	1	0	3.3	Gameplay/Weapons/SMG/MP18/MP18_GunSway
+smg	Automatico M1918	Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918	25	900	1	0	3.4	Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918_Gunsway
+smg	Hellriegel 1915	Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915	60	650	1	1	3.3	Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915_GunSway
+smg	Ribeyrolles 1918	Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles	25	550	1	0	2.8	Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles_GunSway
+smg	Fedorov Avtomat	Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat	21	299	1	0	3.5	Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907_GunSway,Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat_GunSway
+smg	Maxim SMG	Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG	81	770	1	1	4.5	Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG_GunSway
+smg	M1917 Trench Carbine	XPack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench	20	299	1	0	1.366667	Xpack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench_Gunsway
+smg	SMG 08/18 (Chauchat SMG)	XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMGNew	9	449	1	0	4	XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMG_Gunsway
+smg	Fedorov-Degtyarev	Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev	21	299	1	0	3.5	Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907_GunSway,Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev_GunSway
+smg	M1919 Thompson	Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson	25	830	1	0	3.4	Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson_Gunsway
+smg	Annihilator	Y201/Gameplay/Weapons/M1919Thompson/M1919ThompsonAnnihilator	25	830	1	0	3.4	Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson_Gunsway
+semi	Cei-Rigotti	Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895	10	299	1	0	1.5	Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895_GunSway
+semi	Selbstlader 1906 (Luger 1906)	Gameplay/Weapons/SemiAuto/Luger1906/Luger1906	5	299	1	0	0.7	Gameplay/Weapons/SemiAuto/Luger1906/Luger1906_GunSway
+semi	Selbstlader M1916 (Mauser SL1916)	Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916	26	224.5	1	0	3.47	Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916_Gunsway
+semi	Mondragón	Gameplay/Weapons/SemiAuto/Mondragon/Mondragon	10	257	1	0	1.13333	Gameplay/Weapons/SemiAuto/Mondragon/Mondragon_GunSway
+semi	Autoloading 8 (Remington Model 8)	Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8	5	359	1	0	1.566667	Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8_GunSway
+semi	Model 10-A / M1907 SL (Winchester M1907)	Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907	21	299	1	0	3.5	Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907_GunSway
+semi	RSC 1917	Xpack1/Gameplay/Weapons/RSC1917/RSC1917	6	179.9	1	0	3.3	Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916_Gunsway,Xpack1/Gameplay/Weapons/RSC1917/RSC1917_Gunsway
+semi	General Liu Rifle	Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle	6	299	1	0	1.76	Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway,Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway_SPB
+semi	Farquhar-Hill	XPack3/Gameplay/Weapons/FarquharHill/FarquharHill	26	224.5	1	0	3.47	XPack3/Gameplay/Weapons/FarquharHill/FarquharHill_Gunsway,Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916_Gunsway
+semi	Howell Automatic	XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916	21	257	1	0	4	XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916_Gunsway
+bolt	Gewehr 98	Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98	5	900	1	0	1.5	Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98_GunSway
+bolt	SMLE MKIII	Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE	10	900	1	0	1.766667	Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE_GunSway
+bolt	Martini-Henry	Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry	1	900	1	0	2.3	Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry_GunSway
+bolt	M1903 (Springfield)	Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903	5	900	1	0	1.766667	Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway,Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway_Pedersen
+bolt	Gewehr M.95 (Steyr-Mannlicher)	Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895	5	900	1	0	2.2	Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895_GunSway
+bolt	Russian 1895 (Winchester M1895)	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895	5	900	1	0	1.566667	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway
+bolt	Russian 1895 (кавалерия)	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_Horse	5	1800	1	0	1.566667	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway
+bolt	Lebel Model 1886	Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886	1	900	1	0	1.5	Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886_GunSway
+bolt	Mosin-Nagant M91	Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891	5	900	1	0	1.566667	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway,Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891_GunSway
+bolt	Vetterli-Vitali M1870/87	Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870	10	900	1	0	1.766667	Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870_GunSway,Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE_GunSway
+bolt	Carcano M91 Carbine	XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891	5	900	1	0	2.6	Xpack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka_GunSway,Xpack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbine_GunSway
+bolt	Type 38 Arisaka	XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka	5	900	1	0	5	Xpack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka_GunSway
+bolt	M1917 Enfield	XPack4/Gameplay/Weapons/Enfield1917/Enfield1917	1	900	1	0	1.766667	XPack4/Gameplay/Weapons/Enfield1917/Enfield1917_GunSway
+bolt	Ross MKIII	XPack4/Gameplay/Weapons/RossMkIII/RossMkIII	1	900	1	0	0.76	XPack4/Gameplay/Weapons/RossMkIII/RossMkIII_GunSway
+bolt	Mosin-Nagant M38	Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38	5	900	1	0	1.566667	Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38_GunSway,Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway
+shotgun	M97 Trench Gun (Winchester 1897)	Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897	5	138	15	0	0.5	Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897_GunSway
+shotgun	Model 10-A (Remington M10)	Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10	6	900	20	0	0.5	Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway,Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway_Slug
+shotgun	12g Automatic (Browning A5)	Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5	5	257	12	0	0.67	Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5_GunSway
+shotgun	Sjögren Inertial	Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun	5	163	13	0	0.5333334	Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun_GunSway_Slug,Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun_GunSway
+shotgun	Model 1900 (Remington)	Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900	2	299	12	0	2.5	Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900_GunSway_Slug,Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900_GunSway
+pistol	M1911	Gameplay/Weapons/SideArms/ColtM1911/M1911	8	299	1	0	1.7	Gameplay/Weapons/SideArms/ColtM1911/M1911_Gunsway
+pistol	P08 Pistol (Luger)	Gameplay/Weapons/SideArms/LugerP08/LugerP08	9	299	1	0	2	Gameplay/Weapons/SideArms/LugerP08/LugerP08_Gunsway
+pistol	Mle 1903 Hammerless	Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless	9	449	1	0	1.7	Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless_GunSway
+pistol	No. 3 Revolver (Smith & Wesson)	Gameplay/Weapons/SideArms/SmithWesson/SmithWesson	6	163	1	0	2.3	Gameplay/Weapons/SideArms/SmithWesson/SmithWesson_Gunsway
+pistol	C96 (Mauser)	Gameplay/Weapons/SideArms/MauserC96/MauserC96	10	299	1	0	1.1	Gameplay/Weapons/SideArms/MauserC96/MauserC96_Gunsway
+pistol	Repetierpistole M1912	Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912	8	359	1	0	2.6	Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912_Gunsway
+pistol	Modello 1915 (Beretta)	Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915	9	449	1	0	1.4	Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915_GunSway
+pistol	Bodeo 1889	Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889	6	224	1	0	3	Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889_Gunsway
+pistol	Borchardt C93	Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93	9	359	1	0	2	Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93_Gunsway
+pistol	Bull Dog	Gameplay/Weapons/SideArms/Bulldog/Bulldog	6	257	1	0	6	Gameplay/Weapons/SideArms/Bulldog/Bulldog_Gunsway
+pistol	Frommer Stop	Gameplay/Weapons/SideArms/FrommerStop/FrommerStop	8	449	1	0	1.4	Gameplay/Weapons/SideArms/FrommerStop/FrommerStop_GunSway
+pistol	Gasser M1870	Gameplay/Weapons/SideArms/GasserM1870/GasserM1870	6	179	1	0	0	Gameplay/Weapons/SideArms/GasserM1870/GasserM1870_Gunsway
+pistol	Kolibri	Gameplay/Weapons/SideArms/Kolibri/Kolibri	8	449	1	0	3.8	Gameplay/Weapons/SideArms/Kolibri/Kolibri_GunSway
+pistol	Howdah Pistol (Lancaster)	Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah	4	257	13	0	3.5	Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah_Gunsway,Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun_GunSway
+pistol	Mars Automatic	Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol	11	199	1	0	2.93	Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol_Gunsway
+pistol	Taschenpistole M1914 (Mauser)	Gameplay/Weapons/SideArms/Mauser1914/Mauser1914	9	449	1	0	1.2	Gameplay/Weapons/SideArms/Mauser1914/Mauser1914_GunSway
+pistol	Auto Revolver (Webley-Fosbery)	Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev	6	224	1	0	3.17	Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev_Gunsway_455Webley
+pistol	Mle 1903 (FN)	Gameplay/Weapons/SideArms/FN1903/FN1903	8	359	1	0	2.7	Gameplay/Weapons/SideArms/FN1903/FN1903_Gunsway
+pistol	Nagant Revolver	Xpack2/Gameplay/Weapons/NagantM1895/NagantM1895	7	199	1	0	0	XPack2/Gameplay/Weapons/NagantM1895/NagantM1895_Gunsway
+pistol	Obrez Pistol	Xpack2/Gameplay/Weapons/Obrez/Obrez	5	900	1	0	0	Xpack2/Gameplay/Weapons/Obrez/Obrez_Gunsway
+pistol	Webley Mk VI	XPack4/Gameplay/Weapons/Webley_MK6/Webley_Mk6	6	199	1	0	2.85	XPack4/Gameplay/Weapons/Webley_MK6/Webley_MK6_Gunsway
+pistol	Peacekeeper (Single Action Army)	Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy	6	224	1	0	1	Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy_Gunsway
+vehicle	M1911 Extended	Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock	15	299	1	0	2.6	Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock_Gunsway
+vehicle	C93 Carbine	Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine	9	359	1	0	2	Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine_Gunsway
+vehicle	Mle 1903 Extended	Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock	11	359	1	0	2.8	Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock_Gunsway
+vehicle	Frommer Stop Auto	Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto	16	900	1	0	1.4	Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto_Gunsway
+vehicle	P08 Artillerie	Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery	33	299	1	0	2.6	Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery_GunSway
+vehicle	C96 Carbine (Mauser)	Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol	20	299	1	0	1.366667	Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol_Gunsway
+vehicle	Pieper M1893	Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine	9	224	1	0	4	Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine_GunSway
+vehicle	Sawn Off Shotgun	Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun	2	299	12	0	2.666667	Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun_GunSway
+vehicle	Repetierpistole M1912/P.16	Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16	16	900	1	0	1.833	Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16_Gunsway

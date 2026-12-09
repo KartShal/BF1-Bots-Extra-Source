@@ -1,0 +1,122 @@
+// Builds ModData\<pack> from .fbmod files with Frosty Mod Manager 1.0.6.3, without starting the game.
+// Usage: Apply.exe <frostyModManagerDir> <gameDir> <modsDir> <packName> <modFile> [<modFile> ...] [--check]
+// "--check" only loads everything and writes nothing into the game folder.
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading;
+using System.Windows;
+using System.Windows.Threading;
+using Frosty.Core;
+using Frosty.Core.Mod;
+using Frosty.ModSupport;
+using FrostySdk;
+using FrostySdk.Interfaces;
+using FrostySdk.Managers;
+
+namespace Apply {
+internal static class Program {
+    static string frosty;
+
+    [STAThread]
+    static int Main(string[] args) {
+        frosty = args[0];
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+        Console.OutputEncoding = new UTF8Encoding(false);
+        try { return Tool.Run(args); }
+        catch (Exception e) { Console.WriteLine(e); return 1; }
+    }
+
+    static Assembly Resolve(object sender, ResolveEventArgs e) {
+        string name = new AssemblyName(e.Name).Name;
+        if (name == "EbxClasses") return Assembly.LoadFrom(Path.Combine(frosty, "Profiles", "BF1SDK.dll"));
+        foreach (string dir in new[] { frosty, Path.Combine(frosty, "ThirdParty"), Path.Combine(frosty, "Plugins") }) {
+            string path = Path.Combine(dir, name + ".dll");
+            if (File.Exists(path)) return Assembly.LoadFrom(path);
+        }
+        return null;
+    }
+}
+
+// Frosty always ends by launching the game. The mod data is complete at the "applied" message,
+// so cancel there; "Launching Game" is a second guard that aborts before the launch call.
+internal sealed class Logger : ILogger {
+    public readonly CancellationTokenSource Cancel = new CancellationTokenSource();
+    public bool Applied;
+
+    public void Log(string text, params object[] args) {
+        if (text.StartsWith("progress:")) return;
+        Console.WriteLine(text);
+        if (text.StartsWith("Applied Mods in") || text == "Launching with previously generated data.") {
+            Applied = true;
+            Cancel.Cancel();
+        }
+        if (text == "Launching Game") throw new OperationCanceledException("game launch blocked");
+    }
+    public void LogWarning(string text, params object[] args) { Console.WriteLine("warning: " + text); }
+    public void LogError(string text, params object[] args) { Console.WriteLine("error: " + text); }
+}
+
+internal static class Tool {
+    internal static int Run(string[] args) {
+        string game = Path.GetFullPath(args[1]).TrimEnd('\\') + "\\";
+        string mods = Path.GetFullPath(args[2]);
+        string pack = args[3];
+        bool check = args.Contains("--check");
+        string[] files = args.Skip(4).Where(a => a != "--check").ToArray();
+
+        // Frosty shows a "you will be prompted for elevated privileges" dialog. Close it automatically.
+        Application window = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        DispatcherTimer closer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        closer.Tick += (s, e) => {
+            foreach (Window w in window.Windows.Cast<Window>().Where(w => w.GetType().Name == "FrostyMessageBox").ToList()) {
+                Console.WriteLine("closed a Frosty dialog");
+                w.Close();
+            }
+        };
+        closer.Start();
+
+        Logger logger = new Logger();
+        App.Logger = logger;
+        App.PluginManager = new PluginManager(logger, PluginManagerType.ModManager);
+        ProfilesLibrary.Initialize(App.PluginManager.Profiles);
+        if (!ProfilesLibrary.Initialize("bf1")) throw new InvalidDataException("BF1 profile did not load");
+        File.WriteAllText("scan-config.json", "{}");
+        Config.Load("scan-config.json");
+        App.FileSystem = new FileSystem(game);
+        foreach (var source in ProfilesLibrary.Sources) App.FileSystem.AddSource(source.Path, source.SubDirs);
+        App.FileSystem.Initialize();
+        TypeLibrary.Initialize();
+
+        foreach (string file in files) {
+            FrostyMod mod = new FrostyMod(Path.Combine(mods, file));
+            Console.WriteLine("mod: {0} ({1} resources)", mod.ModDetails.Title, mod.Resources.Count());
+        }
+
+        if (check) {
+            // Compile the executor methods now, so a missing dependency shows up before anything is written.
+            foreach (MethodInfo m in typeof(FrostyModExecutor).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                if (!m.IsGenericMethodDefinition && !m.IsAbstract) RuntimeHelpers.PrepareMethod(m.MethodHandle);
+            Frosty.Controls.FrostyMessageBox.Show("check", "check");
+            Console.WriteLine("check ok");
+            return 0;
+        }
+
+        try {
+            int code = new FrostyModExecutor().Run(App.FileSystem, logger.Cancel.Token, logger, mods, pack, "", files);
+            Console.WriteLine("executor stopped early with code {0}", code);
+            return 1;
+        } catch (OperationCanceledException) {
+            if (!logger.Applied) { Console.WriteLine("cancelled before the mod data was complete"); return 1; }
+        }
+
+        string data = Path.Combine(game, "ModData", pack);
+        if (!Directory.Exists(data) || !File.Exists(Path.Combine(data, "Patch", "layout.toc"))) throw new InvalidDataException("ModData is incomplete: " + data);
+        Console.WriteLine("ModData ready: " + data);
+        return 0;
+    }
+}
+}

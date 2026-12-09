@@ -1,0 +1,77 @@
+# layer  x  z  (stand to copy)   new x  new y  new z
+# British: +3 tanks along the line between the two base stands (the third one is the proven test place)
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -539.4 122.8 57.9
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -539.4 122.5 74.2
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -539.4 122.3 90.6
+# British: +3 horses between their two
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -546.3 108.9 -549.6 122.3 96.4
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -546.3 108.9 -552.9 122.2 83.8
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -546.3 108.9 -556.1 122.0 71.3
+# British: +3 planes in the air beside their three
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -817.9 207.9 75.6
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -817.9 207.9 36.9
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -842.8 207.9 119.7
+# Ottoman: +3 tanks along the line between the two base stands
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 309.1 140.0 -521.5
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 316.4 138.9 -523.3
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 323.6 137.7 -525.1
+# Ottoman: +3 horses between their two
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 316.6 -516.5 298.4 141.4 -515.8
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 316.6 -516.5 288.0 142.3 -515.4
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 316.6 -516.5 277.7 143.3 -514.9
+# Ottoman: +3 planes in the air, a second row 30 m aside
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 492.3 199.1 -756.1
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 453.3 199.1 -780.7
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 470.2 199.1 -770.3
+# ---- 8/9/8 step (2026-12-08): heights from soldier/tank positions in runtime_32908 ----
+# British: +3 tanks continuing the base line south (tanks drove there, flat)
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -539.4 123.7 25.9
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -539.4 122.4 9.6
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -539.4 123.7 -6.7
+# British: +3 horses 15-20 m east of the tank line (flat, walked by soldiers, not a tank lane)
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -546.3 108.9 -525.0 123.8 75.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -546.3 108.9 -519.0 125.6 67.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -546.3 108.9 -521.0 121.9 107.0
+# British: +3 planes, a third column 25 m further west
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -867.7 207.9 36.9
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -867.7 207.9 75.6
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -867.7 207.9 119.7
+# Ottoman: +3 tanks continuing the base line east
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 338.0 136.5 -528.7
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 345.2 136.4 -530.5
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 352.4 135.9 -532.3
+# Ottoman: +3 horses west/north-west of their horse line
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 316.6 -516.5 250.0 140.5 -507.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 316.6 -516.5 252.0 138.6 -489.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 316.6 -516.5 270.0 146.6 -475.0
+# Ottoman: +3 planes in the air, a row further from the map centre (>= 23 m from the others)
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 480.0 199.1 -820.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 505.0 199.1 -815.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 452.0 199.1 -818.0
+# ---- 15/15 step (2026-12-08): +7 tanks per base on flat ground tanks drove over (runtime_32908), +6 planes per base in the air ----
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -527.0 124.1 53.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -554.0 121.9 44.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -569.0 122.0 47.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -524.0 124.6 23.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -563.0 120.0 23.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -575.0 120.9 35.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -539.3 105.6 -569.0 121.7 77.0
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -817.9 207.9 -1.8
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -817.9 207.9 158.4
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -842.8 207.9 -1.8
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -842.8 207.9 158.4
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -867.7 207.9 -1.8
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -867.7 207.9 158.4
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 331.0 138.0 -513.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 346.0 136.7 -516.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 325.0 141.1 -501.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 310.0 140.9 -504.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 340.0 138.1 -501.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 292.0 140.6 -531.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 301.9 -519.7 319.0 138.6 -489.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 455.0 199.1 -845.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 455.0 199.1 -870.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 480.0 199.1 -845.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 480.0 199.1 -870.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 505.0 199.1 -845.0
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 505.0 199.1 -870.0

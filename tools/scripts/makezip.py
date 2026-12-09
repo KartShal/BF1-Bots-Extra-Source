@@ -1,0 +1,31 @@
+import sys, os, zipfile
+
+work = sys.argv[1]
+src = os.path.join(work, 'BF1-Bots-Extra')
+out = os.path.join(work, 'BF1-Bots-Extra.zip')
+
+# Only the published files; everything the menu creates on this PC stays out.
+names = ['README_EN.txt', 'README_ES.txt', 'START.bat', 'UNINSTALL.bat',
+         'files/Apply.cs', 'files/install.ps1', 'files/Ui.cs', 'files/Menu.cs', 'files/Servers.cs',
+         'files/Behaviour.cs', 'files/WeaponsMenu.cs', 'files/Weapons.cs', 'files/uninstall.ps1']
+names += sorted('files/mods/' + f for f in os.listdir(os.path.join(src, 'files', 'mods')) if f.endswith('.fbmod') and f not in ('BF1-Bots-Extra-Weapons.fbmod', 'BF1-Bot-Elite-Deploy.fbmod'))  # built on each PC: from weapons.txt / by the AI patch's own tool
+
+new = out + '.new'
+with zipfile.ZipFile(new, 'w', zipfile.ZIP_DEFLATED) as z:
+    for n in names:
+        z.write(os.path.join(src, *n.split('/')), 'BF1-Bots-Extra/' + n)
+os.replace(new, out)
+
+z = zipfile.ZipFile(out)
+print('entries', len(z.namelist()), 'mods', sum(n.endswith('.fbmod') for n in z.namelist()),
+      'bytes', os.path.getsize(out), 'test', z.testzip())
+
+words = ['user', 'Users\\User', 'Users/User', 'Работа с документами', 'Downloads\\']
+found = []
+for n in z.namelist():
+    data = z.read(n)
+    for w in words:
+        for enc in ('utf-8', 'utf-16-le'):
+            if w.encode(enc).lower() in data.lower():
+                found.append((n, w))
+print('personal strings:', found if found else 'none')

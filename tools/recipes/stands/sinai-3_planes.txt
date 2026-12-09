@@ -1,0 +1,6 @@
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -817.9 207.9 75.6
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -817.9 207.9 36.9
+levels/mp/mp_desert/conquest0/layer2_conquest0_team1 -817.9 119.7 -842.8 207.9 119.7
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 492.3 199.1 -756.1
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 453.3 199.1 -780.7
+levels/mp/mp_desert/conquest0/layer3_conquest0_team2 508.3 -781.6 470.2 199.1 -770.3

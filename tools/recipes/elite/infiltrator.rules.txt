@@ -1,0 +1,26 @@
+# asset	path	set|mul	number	only
+# Infiltrator (Runner) kits selectable at deploy
+Gameplay/Kits/AHURunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/AHURunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/BOLRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/BOLRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/FRARunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/FRARunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/GERRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/GERRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/ITARunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/ITARunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTMRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTMRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTTRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTTRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/RUSRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/RUSRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKGRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKGRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKMRunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKMRunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/USARunner	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/USARunner	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1

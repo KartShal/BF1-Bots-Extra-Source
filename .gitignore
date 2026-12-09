@@ -1,0 +1,23 @@
+# Built or written on this PC
+*.zip
+*.bak
+*.new
+BF1-Bots-Extra/2-play.bat
+BF1-Bots-Extra/files/menu.ini
+BF1-Bots-Extra/files/settings.json
+BF1-Bots-Extra/files/weapons.txt
+BF1-Bots-Extra/files/work/
+# Made on each PC: from weapons.txt, and by the AI patch's tool from the game's files
+BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Weapons.fbmod
+BF1-Bots-Extra/files/mods/BF1-Bot-Elite-Deploy.fbmod
+
+# Never here: the bot mod, game files, EA login (config.txt), game logs
+config.txt
+config.txt.*
+*.log
+*.dll
+*.exe
+
+# Old copies, superseded by this repository
+BF1-перенос/
+_FUCK_EA_App.reg

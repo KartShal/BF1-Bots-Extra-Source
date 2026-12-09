@@ -1,0 +1,89 @@
+elite	MG 08/15 (часовой)	Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815
+elite	Villar Perosa (часовой)	Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa
+elite	Tankgewehr M1918	Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr
+elite	Wex (огнемёт)	Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower
+lmg	Lewis Gun	Gameplay/Weapons/LMG/LewisMG/LewisMG
+lmg	Madsen MG	Gameplay/Weapons/LMG/MadsenMG/MadsenMG
+lmg	Benet-Mercié (Hotchkiss M1909)	Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909
+lmg	MG15 n.A. (Bergmann 1915)	Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG
+lmg	BAR M1918	Gameplay/Weapons/LMG/BARM1918/BARM1918
+lmg	Huot Automatic	Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle
+lmg	Chauchat	Xpack1/Gameplay/Weapons/Chauchat/Chauchat2
+lmg	Parabellum MG14/17	Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG
+lmg	Perino Model 1908	Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908
+lmg	M1917 MG (Browning)	XPack3/Gameplay/Weapons/BrowningM1917/BrowningM1917
+lmg	MG 08/18	XPack4/Gameplay/Weapons/MG0818/MG0818
+lmg	BAR M1918A2	Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2
+lmg	Lewis (Winchester Burton)	Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton
+smg	MP 18	Gameplay/Weapons/SMG/MP18/MP18
+smg	Automatico M1918	Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918
+smg	Hellriegel 1915	Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915
+smg	Ribeyrolles 1918	Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles
+smg	Fedorov Avtomat	Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat
+smg	Maxim SMG	Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG
+smg	M1917 Trench Carbine	XPack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench
+smg	SMG 08/18 (Chauchat SMG)	XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMGNew
+smg	Fedorov-Degtyarev	Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev
+smg	M1919 Thompson	Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson
+smg	Annihilator	Y201/Gameplay/Weapons/M1919Thompson/M1919ThompsonAnnihilator
+semi	Cei-Rigotti	Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895
+semi	Selbstlader 1906 (Luger 1906)	Gameplay/Weapons/SemiAuto/Luger1906/Luger1906
+semi	Selbstlader M1916 (Mauser SL1916)	Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916
+semi	Mondragón	Gameplay/Weapons/SemiAuto/Mondragon/Mondragon
+semi	Autoloading 8 (Remington Model 8)	Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8
+semi	Model 10-A / M1907 SL (Winchester M1907)	Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907
+semi	RSC 1917	Xpack1/Gameplay/Weapons/RSC1917/RSC1917
+semi	General Liu Rifle	Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle
+semi	Farquhar-Hill	XPack3/Gameplay/Weapons/FarquharHill/FarquharHill
+semi	Howell Automatic	XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916
+bolt	Gewehr 98	Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98
+bolt	SMLE MKIII	Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE
+bolt	Martini-Henry	Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry
+bolt	M1903 (Springfield)	Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903
+bolt	Gewehr M.95 (Steyr-Mannlicher)	Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895
+bolt	Russian 1895 (Winchester M1895)	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895
+bolt	Russian 1895 (кавалерия)	Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_Horse
+bolt	Lebel Model 1886	Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886
+bolt	Mosin-Nagant M91	Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891
+bolt	Vetterli-Vitali M1870/87	Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870
+bolt	Carcano M91 Carbine	XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891
+bolt	Type 38 Arisaka	XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka
+bolt	M1917 Enfield	XPack4/Gameplay/Weapons/Enfield1917/Enfield1917
+bolt	Ross MKIII	XPack4/Gameplay/Weapons/RossMkIII/RossMkIII
+bolt	Mosin-Nagant M38	Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38
+shotgun	M97 Trench Gun (Winchester 1897)	Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897
+shotgun	Model 10-A (Remington M10)	Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10
+shotgun	12g Automatic (Browning A5)	Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5
+shotgun	Sjögren Inertial	Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun
+shotgun	Model 1900 (Remington)	Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900
+pistol	M1911	Gameplay/Weapons/SideArms/ColtM1911/M1911
+pistol	P08 Pistol (Luger)	Gameplay/Weapons/SideArms/LugerP08/LugerP08
+pistol	Mle 1903 Hammerless	Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless
+pistol	No. 3 Revolver (Smith & Wesson)	Gameplay/Weapons/SideArms/SmithWesson/SmithWesson
+pistol	C96 (Mauser)	Gameplay/Weapons/SideArms/MauserC96/MauserC96
+pistol	Repetierpistole M1912	Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912
+pistol	Modello 1915 (Beretta)	Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915
+pistol	Bodeo 1889	Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889
+pistol	Borchardt C93	Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93
+pistol	Bull Dog	Gameplay/Weapons/SideArms/Bulldog/Bulldog
+pistol	Frommer Stop	Gameplay/Weapons/SideArms/FrommerStop/FrommerStop
+pistol	Gasser M1870	Gameplay/Weapons/SideArms/GasserM1870/GasserM1870
+pistol	Kolibri	Gameplay/Weapons/SideArms/Kolibri/Kolibri
+pistol	Howdah Pistol (Lancaster)	Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah
+pistol	Mars Automatic	Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol
+pistol	Taschenpistole M1914 (Mauser)	Gameplay/Weapons/SideArms/Mauser1914/Mauser1914
+pistol	Auto Revolver (Webley-Fosbery)	Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev
+pistol	Mle 1903 (FN)	Gameplay/Weapons/SideArms/FN1903/FN1903
+pistol	Nagant Revolver	Xpack2/Gameplay/Weapons/NagantM1895/NagantM1895
+pistol	Obrez Pistol	Xpack2/Gameplay/Weapons/Obrez/Obrez
+pistol	Webley Mk VI	XPack4/Gameplay/Weapons/Webley_MK6/Webley_Mk6
+pistol	Peacekeeper (Single Action Army)	Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy
+vehicle	M1911 Extended	Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock
+vehicle	C93 Carbine	Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine
+vehicle	Mle 1903 Extended	Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock
+vehicle	Frommer Stop Auto	Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto
+vehicle	P08 Artillerie	Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery
+vehicle	C96 Carbine (Mauser)	Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol
+vehicle	Pieper M1893	Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine
+vehicle	Sawn Off Shotgun	Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun
+vehicle	Repetierpistole M1912/P.16	Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16

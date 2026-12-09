@@ -1,0 +1,610 @@
+// Settings window for the BF1 offline bot mod add-on. It stores the choices, runs install.ps1 / uninstall.ps1
+// with administrator rights, and starts the game. Built on the target PC with the C# compiler of Windows (WPF).
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+internal static class Program {
+    [STAThread]
+    static void Main(string[] args) {
+        Ui.Init();
+        // The program is built into files\work; the add-on lives one level above.
+        string files = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
+        // Pictures of windows must not change the player's saved choices.
+        SettingsWindow.NoSave = args.Length >= 2 && args[0].StartsWith("--screenshot");
+        SettingsWindow menu = new SettingsWindow(files);
+        // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab]
+        if (args.Length >= 2 && args[0].StartsWith("--screenshot")) {
+            Window shot = menu;
+            if (args[0] == "--screenshot-servers") shot = new ServersWindow(menu, 0);
+            if (args[0] == "--screenshot-behaviour") shot = new BehaviourWindow(args.Length > 2 ? args[2] : menu.TweaksPath, 0);
+            if (args[0] == "--screenshot-weapons") {
+                WeaponsWindow weapons = new WeaponsWindow(files, 0);
+                if (args.Length > 2) weapons.ShowTab(int.Parse(args[2]));
+                shot = weapons;
+            }
+            Ui.Snapshot(shot, args[1]);
+            return;
+        }
+        menu.Closed += (s, e) => Application.Current.Shutdown();
+        menu.Show();
+        Application.Current.Run();
+    }
+}
+
+internal sealed class SettingsWindow : DarkWindow {
+    const string Pack = "BF1_Extra";
+    internal static bool NoSave;
+    readonly string files, store;
+    readonly Dictionary<string, string> saved = new Dictionary<string, string>();
+    readonly List<Action> translate = new List<Action>();
+    int language;
+    bool loading = true;
+
+    ComboBox languages, score, sinai;
+    CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots;
+    TextBox game, frosty;
+    Border statusBox;
+    TextBlock status, weaponsNote;
+    Button behaviour;
+
+    // Russian, English, Spanish.
+    static string[] T(string ru, string en, string es) { return new[] { ru, en, es }; }
+
+    public SettingsWindow(string files) : base(true, false) {
+        this.files = files;
+        store = Path.Combine(files, "menu.ini");
+        if (File.Exists(store))
+            foreach (string line in File.ReadAllLines(store, Encoding.UTF8)) {
+                int at = line.IndexOf('=');
+                if (at > 0) saved[line.Substring(0, at)] = line.Substring(at + 1);
+            }
+        string system = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        language = int.Parse(Read("language", system == "ru" ? "0" : system == "es" ? "2" : "1"));
+        Build();
+        loading = false;
+        Apply();
+        Changed();
+    }
+
+    string Read(string key, string otherwise) { string v; return saved.TryGetValue(key, out v) ? v : otherwise; }
+    bool On(string key, bool otherwise) { return Read(key, otherwise ? "y" : "n") == "y"; }
+    string Say(string[] text) { return text[language]; }
+    void Apply() { Dialog.SetLanguage(language); foreach (Action a in translate) a(); }
+
+    // Text that follows the chosen language.
+    T2 Caption<T2>(T2 element, string[] text) where T2 : FrameworkElement {
+        FrameworkElement e = element;
+        translate.Add(() => {
+            if (e is TextBlock) ((TextBlock)e).Text = Say(text);
+            else if (e is ContentControl) ((ContentControl)e).Content = Say(text);
+            else if (e is Border && e.Tag is TextBlock) ((TextBlock)e.Tag).Text = Say(text).ToUpperInvariant();
+        });
+        return element;
+    }
+
+    void Tip(FrameworkElement element, string[] text) { translate.Add(() => element.ToolTip = Say(text)); }
+
+    CheckBox Check(string key, bool otherwise, string[] text) {
+        CheckBox box = Caption(new CheckBox { IsChecked = On(key, otherwise) }, text);
+        box.Checked += (s, e) => Changed();
+        box.Unchecked += (s, e) => Changed();
+        return box;
+    }
+
+    Button Press(string[] text, Action action) { return Caption(Ui.Button("", action), text); }
+
+    Border Card(string[] title, UIElement content) { return Caption(Ui.Card("", content), title); }
+
+    void Build() {
+        translate.Add(() => {
+            Heading = Say(T("Настройки игры с ботами", "Bot game settings", "Ajustes de la partida con bots"));
+            Subtitle("● " + Say(T("Только для игры с ботами без сети", "Only for offline play with bots", "Solo para jugar sin conexión contra bots")), Ui.Warn);
+        });
+
+        // Header: bot behaviour (only with the AI patch), servers, language.
+        behaviour = Press(T("Поведение ботов…", "Bot behaviour…", "Conducta bots…"), Behaviour);
+        Tip(behaviour, T("Настройки ИИ-патча bf1_bot-Optimize: урон, запреты, классы ботов, техника.",
+            "Settings of the bf1_bot-Optimize AI patch: damage, bans, bot classes, vehicles.",
+            "Ajustes del parche de IA bf1_bot-Optimize: daño, prohibiciones, clases, vehículos."));
+        Button servers = Press(T("Настроить серверы…", "Server settings…", "Ajustar servidores…"), Servers);
+        foreach (Button b in new[] { behaviour, servers }) { b.Height = 32; b.Margin = new Thickness(0, 0, 8, 0); }
+        languages = Ui.Combo(new[] { "Русский", "English", "Español" }, language);
+        languages.Width = 110;
+        languages.SelectionChanged += (s, e) => { if (loading) return; language = languages.SelectedIndex; Apply(); Changed(); };
+        HeaderRight.Children.Add(behaviour);
+        HeaderRight.Children.Add(servers);
+        HeaderRight.Children.Add(languages);
+
+        // Weapons
+        ammo = Check("ammo", true, T("Бесконечные патроны (и у ботов)", "Unlimited ammo (bots too)", "Munición ilimitada (también bots)"));
+        cooldown = Check("cooldown", false, T("Кулдаун гранат и гаджетов", "Grenade and gadget cooldown", "Granadas y gadgets con espera"));
+        Tip(cooldown, T("С бесконечными патронами гранаты и гаджеты пополняются со временем, а не сразу.",
+            "With unlimited ammo, grenades and gadgets refill over time instead of at once.",
+            "Con munición ilimitada, granadas y gadgets se recargan con el tiempo y no al instante."));
+        Button weaponSettings = Press(T("Настроить оружие…", "Weapon settings…", "Ajustar armas…"), Weapons);
+        weaponSettings.HorizontalAlignment = HorizontalAlignment.Left;
+        weaponSettings.Margin = new Thickness(0, 10, 0, 6);
+        weaponSettings.MinWidth = 190;
+        weaponsNote = Ui.Note("");
+        Border weapons = Card(T("Оружие", "Weapons", "Armas"), Ui.Stack(ammo, cooldown, weaponSettings, weaponsNote));
+
+        // Vehicles
+        sinai = Ui.Combo(new string[0], 0);
+        int sinaiStart = Math.Max(0, Array.IndexOf(Options.SinaiLevels, Read("sinai", "0")));
+        translate.Add(() => {
+            int chosen = sinai.Items.Count > 0 ? sinai.SelectedIndex : sinaiStart;
+            bool before = loading;
+            loading = true;
+            Ui.Fill(sinai, new[] {
+                Say(T("выкл", "off", "no")),
+                Say(T("5 танков, 6 самолётов, 5 коней", "5 tanks, 6 planes, 5 horses", "5 tanques, 6 aviones, 5 caballos")),
+                Say(T("8 танков, 9 самолётов, 8 коней", "8 tanks, 9 planes, 8 horses", "8 tanques, 9 aviones, 8 caballos")) }, chosen);
+            loading = before;
+        });
+        sinai.SelectionChanged += (s, e) => Changed();
+        Border vehicles = Card(T("Техника", "Vehicles", "Vehículos"), Ui.Stack(
+            Ui.Margin(Caption(Ui.Label(""), T("Синай, Захват: больше техники", "Sinai Conquest: more vehicles", "Sinaí Conquista: más vehículos")), 0, 0, 0, 8),
+            sinai,
+            Ui.Margin(Caption(Ui.Note(""), T("Только эта карта и режим. Другие карты как в игре.", "Only this map and mode. Other maps as in the game.", "Solo este mapa y modo. Otros mapas como el juego.")), 0, 10, 0, 0)));
+
+        // Elite classes
+        kits = Check("kits", true, T("Больше наборов, возвращаются через минуту", "More kits, they return after a minute", "Más equipos, vuelven al cabo de un minuto"));
+        Tip(kits, T("По два набора в ящике, после взятия возвращаются через минуту. Боты наборы не берут.",
+            "Two kits in every crate, they come back a minute after being taken. Bots do not take kits.",
+            "Dos equipos por caja, vuelven un minuto después de cogerlos. Los bots no los cogen."));
+        eliteDeploy = Check("elite", false, T("Элитные классы в выборе класса", "Elite classes at deploy", "Clases de élite al desplegar"));
+        Tip(eliteDeploy, T("Рейдер, огнемётчик, часовой, танкобой и инфильтратор появляются в выборе класса, как обычные классы. Наборы на карте остаются. Второе оружие можно взять из оружия других элитных классов.",
+            "Trench Raider, Flame Trooper, Sentry, Tank Hunter and Infiltrator appear in the class choice like the usual classes. Kits on the map stay. The second weapon can be taken from the weapons of the other elite classes.",
+            "Asaltante, Lanzallamas, Centinela, Cazatanques e Infiltrado aparecen al elegir clase como las clases normales. Los equipos del mapa siguen. El segundo arma puede ser un arma de las otras clases de élite."));
+        eliteArmor = Check("armor", false, T("Броня элитных классов ×2", "Elite class armor ×2", "Armadura de las clases de élite ×2"));
+        Tip(eliteArmor, T("Элитные классы получают вдвое меньше урона, чем в игре (пули, ближний бой, взрывы). Здоровье у всех остаётся 100: меняется только броня элиток. Действует и на ботов-элиток, если они есть, и на наборы на карте.",
+            "Elite classes take half of the damage they take in the game (bullets, melee, explosions). Health stays 100 for every class: only the armor of the elite classes changes. Works for the kits on the map too.",
+            "Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo, explosiones). La vida sigue en 100 para todas las clases: solo cambia la armadura de las clases de élite. Vale también para los equipos del mapa."));
+        eliteBots = Check("ebots", false, T("Элитные боты (нужен ИИ-патч)", "Elite bots (needs the AI patch)", "Bots de élite (requiere el parche IA)"));
+        Tip(eliteBots, T("До 3 ботов в каждой команде выходят часовым, огнемётчиком, рейдером или инфильтратором. Нужен ИИ-патч bf1_bot-Optimize v0.5.21 и его файл BF1-Bot-Elite-Deploy.fbmod в папке files\\mods (делается его программой «Подготовить элитные ресурсы»). Класс и число ботов задаются в настройках патча.",
+            "Up to 3 bots per team come as Sentry, Flame Trooper, Trench Raider or Infiltrator. Needs the AI patch bf1_bot-Optimize v0.5.21 and its file BF1-Bot-Elite-Deploy.fbmod in the files\\mods folder (made by its 'Prepare Elite Resources' tool). Classes and number are set in the patch settings.",
+            "Hasta 3 bots por equipo salen como Centinela, Lanzallamas, Asaltante o Infiltrado. Requiere el parche IA bf1_bot-Optimize v0.5.21 y su archivo BF1-Bot-Elite-Deploy.fbmod en la carpeta files\\mods (lo crea su herramienta 'Prepare Elite Resources'). Clases y número se ajustan en el parche."));
+        Border elite = Card(T("Элитные классы", "Elite classes", "Clases de élite"), Ui.Stack(kits, eliteDeploy, eliteArmor, eliteBots,
+            Ui.Margin(Caption(Ui.Note(""), T("Рейдер, огнемётчик, часовой, танкобой, инфильтратор", "Raider, Flame Trooper, Sentry, Tank Hunter, Infiltrator", "Asaltante, Lanzallamas, Centinela, Cazatanques, Infiltrado")), 48, 0, 0, 0)));
+
+        // Match
+        respawn = Check("respawn", true, T("Быстрое возрождение (втрое)", "Fast respawn (three times)", "Reaparición rápida (el triple)"));
+        score = Ui.Combo(new string[0], 0);
+        int scoreStart = Math.Max(0, Array.IndexOf(Options.Scores, Read("score", "1")));
+        translate.Add(() => {
+            int chosen = score.Items.Count > 0 ? score.SelectedIndex : scoreStart;
+            bool before = loading;
+            loading = true;
+            Ui.Fill(score, new[] { Say(T("как в игре", "as in the game", "como el juego")) }.Concat(Options.Scores.Skip(1).Select(f => "×" + f + " (TDM " + f + "00)")), chosen);
+            loading = before;
+        });
+        score.SelectionChanged += (s, e) => Changed();
+        TextBlock points = Caption(Ui.Label(""), T("Очки, все режимы", "Score, all modes", "Puntos, cada modo"));
+        points.Width = 130;
+        DockPanel scoreRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        scoreRow.Children.Add(points);
+        scoreRow.Children.Add(score);
+        // The game's own ticket scale, passed at start: no reinstall needed. TDM is 100 points at ×1.
+        Tip(scoreRow, T("Сколько очков или билетов нужно для победы. Действует на все режимы, применяется при нажатии «ИГРАТЬ».",
+            "Points or tickets needed to win. Applies to every mode and takes effect when you press PLAY.",
+            "Puntos o tiques para ganar. Vale para todos los modos y se aplica al pulsar JUGAR."));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(respawn, scoreRow));
+
+        // Folders
+        game = Ui.Field(Read("game", FindGame()), true);
+        frosty = Ui.Field(Read("frosty", FindFrosty()), true);
+        Border folders = Card(T("Папки", "Folders", "Carpetas"), Ui.Stack(
+            FolderRow(T("Игра", "Game", "Juego"), game, "BF1OFFLINE.exe"),
+            FolderRow(T("Frosty", "Frosty", "Frosty"), frosty, "FrostyModManager.exe")));
+
+        Grid cards = Ui.Columns(1, 1);
+        for (int i = 0; i < 3; i++) cards.RowDefinitions.Add(new RowDefinition());
+        cards.Margin = new Thickness(12, 12, 12, 0);
+        cards.Children.Add(Ui.At(weapons, 0, 0));
+        cards.Children.Add(Ui.At(vehicles, 1, 0));
+        cards.Children.Add(Ui.At(elite, 0, 1));
+        cards.Children.Add(Ui.At(match, 1, 1));
+        cards.Children.Add(Ui.At(folders, 0, 2, 2));
+
+        // Status and actions
+        status = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold };
+        statusBox = new Border { Margin = new Thickness(18, 8, 18, 0), Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = status };
+
+        Grid actions = Ui.Columns(1, 1.4, 1);
+        actions.Margin = new Thickness(12, 8, 12, 0);
+        Button install = Press(T("Установить", "Install", "Instalar"), Install);
+        Button play = Caption(Ui.Primary("", Play), T("ИГРАТЬ", "PLAY", "JUGAR"));
+        Button remove = Press(T("Удалить мод", "Remove mod", "Quitar mod"), Uninstall);
+        install.Height = remove.Height = 58;
+        install.FontSize = remove.FontSize = 14;
+        actions.Children.Add(Ui.At(install, 0));
+        actions.Children.Add(Ui.At(play, 1));
+        actions.Children.Add(Ui.At(remove, 2));
+
+        Grid more = Ui.Columns(1, 1, 1);
+        more.Margin = new Thickness(12, 0, 12, 14);
+        more.Children.Add(Ui.At(Press(T("Настроить ботов", "Bot settings", "Ajustes de bots"), Bots), 0));
+        more.Children.Add(Ui.At(Press(T("Включить всё", "Turn all on", "Activar todo"), () => Everything(true)), 1));
+        more.Children.Add(Ui.At(Press(T("Как в игре", "Original game", "Como el juego"), () => Everything(false)), 2));
+
+        StackPanel body = new StackPanel { Width = 780 };
+        body.Children.Add(cards);
+        body.Children.Add(statusBox);
+        body.Children.Add(actions);
+        body.Children.Add(more);
+        Body = body;
+    }
+
+    DockPanel FolderRow(string[] name, TextBox box, string need) {
+        DockPanel row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        TextBlock label = Caption(Ui.Label(""), name);
+        label.Width = 60;
+        label.Foreground = Ui.Muted;
+        Button pick = Ui.Button("…", () => Pick(box, need));
+        pick.Width = 40; pick.Height = 30; pick.Padding = new Thickness(0); pick.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(label, Dock.Left);
+        DockPanel.SetDock(pick, Dock.Right);
+        row.Children.Add(label);
+        row.Children.Add(pick);
+        row.Children.Add(box);
+        return row;
+    }
+
+    void Everything(bool on) {
+        loading = true;
+        ammo.IsChecked = kits.IsChecked = respawn.IsChecked = on;
+        sinai.SelectedIndex = on ? 2 : 0;
+        // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
+        if (!on) { cooldown.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.SelectedIndex = 0; }
+        loading = false;
+        Changed();
+    }
+
+    string Sinai { get { return Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)]; } }
+    string Score { get { return Options.Scores[Math.Max(0, score.SelectedIndex)]; } }
+    static string YN(CheckBox box) { return Ui.On(box) ? "y" : "n"; }
+
+    internal Options CurrentOptions() {
+        return new Options {
+            Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score,
+            Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Weapons = WeaponSettings.Signature(files)
+        };
+    }
+
+    // Elite bots need the AI patch in the game folder and its resources mod in files\mods.
+    internal bool EliteBotsReady {
+        get { return File.Exists(Path.Combine(game.Text, "bf1bot.dll")) && File.Exists(Path.Combine(files, "mods", Options.EliteBotsMod)); }
+    }
+    string Wanted { get { return CurrentOptions().Wanted; } }
+    bool NeedsMods { get { return CurrentOptions().NeedsMods; } }
+
+    bool Installed {
+        get {
+            if (!NeedsMods) return true;
+            return Read("installed", "") == Wanted && File.Exists(Path.Combine(game.Text, "ModData", Pack, "Patch", "layout.toc"))
+                && File.Exists(Path.Combine(game.Text, "CryptBase.dll"));
+        }
+    }
+
+    void Changed() {
+        if (loading) return;
+        behaviour.Visibility = File.Exists(TweaksPath) && File.Exists(Path.Combine(game.Text, "bf1bot.dll")) ? Visibility.Visible : Visibility.Collapsed;
+        // Without the patch the tick can only be switched off.
+        eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
+        WeaponSettings chosen = WeaponSettings.Load(files);
+        weaponsNote.Text = chosen.Empty ? Say(T("всё как в игре", "all as in the game", "todo como el juego"))
+            : Say(T("изменено: стволов ", "changed: guns ", "cambiado: armas ")) + chosen.Weapons.Count + Say(T(", прицелов ", ", sights ", ", miras ")) + chosen.Zooms.Count
+              + (chosen.Flame.Length > 0 ? Say(T(", огнемёт", ", flamethrower", ", lanzallamas")) : "");
+        bool ready = Installed;
+        status.Text = ready
+            ? "✔  " + Say(T("Готово: можно играть.", "Ready: you can play.", "Listo: puedes jugar."))
+            : "⚠  " + Say(T("Настройки изменены: нажмите «Установить».", "Settings changed: press Install.", "Ajustes cambiados: pulsa Instalar."));
+        status.Foreground = ready ? Ui.Hex("#7FD69A") : Ui.Hex("#F59A50");
+        statusBox.Background = ready ? Ui.Hex("#14241A") : Ui.Hex("#2A1E12");
+        statusBox.BorderBrush = ready ? Ui.Hex("#2F6B3E") : Ui.Hex("#6B4216");
+        Save();
+    }
+
+    void Save() {
+        if (NoSave) return;
+        saved["language"] = language.ToString();
+        saved["ammo"] = YN(ammo); saved["sinai"] = Sinai; saved["cooldown"] = YN(cooldown);
+        saved["kits"] = YN(kits); saved["respawn"] = YN(respawn); saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
+        saved["ebots"] = YN(eliteBots);
+        foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
+        saved["score"] = Score;
+        saved["game"] = game.Text; saved["frosty"] = frosty.Text;
+        File.WriteAllLines(store, saved.Select(p => p.Key + "=" + p.Value).ToArray(), Encoding.UTF8);
+    }
+
+    void Pick(TextBox box, string need) {
+        using (System.Windows.Forms.FolderBrowserDialog dialog = new System.Windows.Forms.FolderBrowserDialog { Description = need, ShowNewFolderButton = false }) {
+            if (Directory.Exists(box.Text)) dialog.SelectedPath = box.Text;
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            if (!File.Exists(Path.Combine(dialog.SelectedPath, need))) {
+                Dialog.Show(this, need + " ?", "BF1 Bots Extra", DialogKind.Warning);
+                return;
+            }
+            box.Text = dialog.SelectedPath;
+            Changed();
+        }
+    }
+
+    static string FindGame() {
+        var steam = new List<string> { @"C:\Program Files (x86)\Steam", @"C:\Games\Steam", @"D:\Steam", @"D:\SteamLibrary", @"E:\SteamLibrary" };
+        object registry = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null);
+        if (registry != null) steam.Add(registry.ToString().Replace('/', '\\'));
+        foreach (string dir in steam.ToList()) {
+            string list = Path.Combine(dir, @"steamapps\libraryfolders.vdf");
+            if (File.Exists(list))
+                foreach (Match m in Regex.Matches(File.ReadAllText(list), "\"path\"\\s+\"([^\"]+)\"")) steam.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+        }
+        foreach (string dir in steam) {
+            string candidate = Path.Combine(dir, @"steamapps\common\Battlefield 1");
+            if (File.Exists(Path.Combine(candidate, "BF1OFFLINE.exe"))) return candidate;
+        }
+        return "";
+    }
+
+    // Looks a few folders deep in the usual places for Frosty Mod Manager 1.0.6.3.
+    static string FindFrosty() {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var queue = new Queue<KeyValuePair<string, int>>();
+        foreach (string start in new[] { Path.Combine(home, "Downloads"), Environment.GetFolderPath(Environment.SpecialFolder.Desktop), @"C:\Games", @"C:\Frosty" })
+            queue.Enqueue(new KeyValuePair<string, int>(start, 0));
+        int visited = 0;
+        while (queue.Count > 0 && visited++ < 600) {
+            var next = queue.Dequeue();
+            try {
+                string exe = Path.Combine(next.Key, "FrostyModManager.exe");
+                if (File.Exists(exe) && FileVersionInfo.GetVersionInfo(exe).FileVersion == "1.0.6.3") return next.Key;
+                if (next.Value < 3 && Directory.Exists(next.Key))
+                    foreach (string child in Directory.GetDirectories(next.Key).Where(d => next.Value > 0 || d.IndexOf("frosty", StringComparison.OrdinalIgnoreCase) >= 0))
+                        queue.Enqueue(new KeyValuePair<string, int>(child, next.Value + 1));
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+        }
+        return "";
+    }
+
+    void Message(Window owner, string[] text) { Dialog.Show(owner ?? this, Say(text), "BF1 Bots Extra", DialogKind.Info); }
+
+    bool GameOk() {
+        if (File.Exists(Path.Combine(game.Text, "BF1OFFLINE.exe"))) return true;
+        Message(this, T("Укажите папку игры, где лежит BF1OFFLINE.exe.", "Choose the game folder with BF1OFFLINE.exe.", "Elige la carpeta del juego con BF1OFFLINE.exe."));
+        return false;
+    }
+
+    static bool GameRunning() { return Process.GetProcessesByName("BF1OFFLINE").Length + Process.GetProcessesByName("bf1").Length > 0; }
+
+    bool GameClosed() {
+        if (!GameRunning()) return true;
+        Message(this, T("Сначала закройте игру.", "Close the game first.", "Cierra primero el juego."));
+        return false;
+    }
+
+    static string Quote(string value) { return "\"" + value.TrimEnd('\\') + "\""; }
+
+    // Returns the script's exit code, or -1 if administrator rights were refused.
+    int Elevated(string script, string arguments, Window owner) {
+        var start = new ProcessStartInfo("powershell.exe",
+            "-NoProfile -ExecutionPolicy Bypass -File " + Quote(Path.Combine(files, script)) + arguments) { UseShellExecute = true, Verb = "runas" };
+        try {
+            using (Process process = Process.Start(start)) {
+                owner.IsEnabled = false;
+                while (!process.WaitForExit(100)) Ui.DoEvents();
+                return process.ExitCode;
+            }
+        }
+        catch (Win32Exception) { return -1; }
+        finally { owner.IsEnabled = true; owner.Activate(); }
+    }
+
+    bool FrostyOk(Options options, Window owner) {
+        if (!options.NeedsMods || File.Exists(Path.Combine(frosty.Text, "FrostyModManager.exe"))) return true;
+        Message(owner, T("Укажите папку Frosty Mod Manager 1.0.6.3.", "Choose the Frosty Mod Manager 1.0.6.3 folder.", "Elige la carpeta de Frosty Mod Manager 1.0.6.3."));
+        return false;
+    }
+
+    int RunInstall(Options options, string pack, Window owner) {
+        string arguments = " -Lang " + new[] { "ru", "en", "es" }[language] + " -Game " + Quote(game.Text)
+            + (options.NeedsMods ? " -Frosty " + Quote(frosty.Text) : "") + options.InstallFlags + " -Pack " + pack + " -Hold";
+        return Elevated("install.ps1", arguments, owner);
+    }
+
+    void Install() {
+        Options options = CurrentOptions();
+        if (!GameOk() || !GameClosed() || !FrostyOk(options, this)) return;
+        saved["installed"] = "";
+        Save();
+        if (RunInstall(options, Pack, this) == 0) saved["installed"] = options.Wanted;
+        Changed();
+    }
+
+    void Uninstall() {
+        if (!GameOk() || !GameClosed()) return;
+        if (!Dialog.Show(this, Say(T("Убрать мод из папки игры? Наборы серверов в игре тоже удалятся, их настройки в меню останутся.",
+            "Remove the mod from the game folder? The built server sets are removed too; their settings stay in the menu.",
+            "¿Quitar el mod de la carpeta del juego? También se borran los conjuntos de servidores; sus ajustes quedan en el menú.")), "BF1 Bots Extra", DialogKind.YesNo)) return;
+        if (Elevated("uninstall.ps1", " -Game " + Quote(game.Text) + " -Hold", this) == 0) {
+            saved["installed"] = "";
+            foreach (string key in saved.Keys.Where(k => k.StartsWith("built.")).ToList()) saved.Remove(key);
+        }
+        Changed();
+    }
+
+    void Start(string arguments) {
+        Process.Start(new ProcessStartInfo(Path.Combine(game.Text, "BF1OFFLINE.exe"), arguments) { WorkingDirectory = game.Text, UseShellExecute = false });
+    }
+
+    void Play() {
+        if (!GameOk() || !GameClosed()) return;
+        if (!Installed) {
+            Message(this, T("Сначала нажмите «Установить».", "Press Install first.", "Pulsa primero Instalar."));
+            return;
+        }
+        Options options = CurrentOptions();
+        options.ApplyPatch(game.Text);
+        Start(options.LaunchArguments(Pack));
+    }
+
+    bool Built(string pack) {
+        return File.Exists(Path.Combine(game.Text, "ModData", pack, "Patch", "layout.toc")) && File.Exists(Path.Combine(game.Text, "CryptBase.dll"));
+    }
+
+    // Starts a saved server. Its mods get their own folder, built once; the main installation is not touched.
+    internal bool PlayServer(Options options, string what, Window owner) {
+        if (!GameOk() || !GameClosed()) return false;
+        // Weapon settings are the same for every server: they are part of what has to be built.
+        options.Weapons = WeaponSettings.Signature(files);
+        string pack = Pack;
+        if (options.NeedsMods && !(Read("installed", "") == options.Wanted && Built(Pack))) {
+            pack = Pack + "_" + options.Code;
+            if (!(On("built." + pack, false) && Built(pack))) {
+                if (!FrostyOk(options, owner)) return false;
+                if (!Dialog.Show(owner, Say(T("Такой набор модов ставится в первый раз: это несколько минут и около 200 МБ на диске. Установить?",
+                    "This set of mods is built for the first time: a few minutes and about 200 MB of disk space. Install?",
+                    "Este conjunto de mods se crea por primera vez: unos minutos y unos 200 MB de disco. ¿Instalar?")), "BF1 Bots Extra", DialogKind.YesNo)) return false;
+                saved.Remove("built." + pack);
+                Save();
+                if (RunInstall(options, pack, owner) != 0) return false;
+                saved["built." + pack] = "y";
+                Save();
+                Changed();
+            }
+        }
+        if (!Dialog.Show(owner, Say(T("Запускаю. В игре выберите:\n\n", "Starting. In the game choose:\n\n", "Iniciando. En el juego elige:\n\n")) + what,
+            "BF1 Bots Extra", DialogKind.OkCancel)) return false;
+        options.ApplyPatch(game.Text);
+        Start(options.LaunchArguments(pack));
+        return true;
+    }
+
+    internal Dictionary<string, Options> LoadServers() {
+        var servers = new Dictionary<string, Options>();
+        foreach (var pair in saved.Where(p => p.Key.StartsWith("server."))) {
+            Options options = Options.Parse(pair.Value);
+            if (options != null) servers[pair.Key.Substring(7)] = options;
+        }
+        return servers;
+    }
+
+    internal void SaveServers(Dictionary<string, Options> servers) {
+        foreach (string key in saved.Keys.Where(k => k.StartsWith("server.")).ToList()) saved.Remove(key);
+        foreach (var pair in servers) saved["server." + pair.Key] = pair.Value.Store();
+        Save();
+    }
+
+    void Servers() {
+        ServersWindow window = new ServersWindow(this, language) { Owner = this };
+        window.ShowDialog();
+    }
+
+    void Weapons() {
+        WeaponsWindow window = new WeaponsWindow(files, language) { Owner = this };
+        if (window.ShowDialog() == true) Changed();
+    }
+
+    internal string TweaksPath { get { return Path.Combine(game.Text, "bf1bot_tweaks.ini"); } }
+
+    void Behaviour() {
+        if (!GameOk()) return;
+        BehaviourWindow window = new BehaviourWindow(TweaksPath, language) { Owner = this };
+        window.ShowDialog();
+    }
+
+    void Bots() {
+        if (!GameOk()) return;
+        string console = Directory.GetFiles(game.Text, "BF1_BotConfigConsole*.exe").OrderByDescending(f => f).FirstOrDefault();
+        if (console == null) {
+            Message(this, T("Консоли настройки ботов в папке игры нет.", "There is no bot config console in the game folder.", "No hay consola de bots en la carpeta del juego."));
+            return;
+        }
+        Process.Start(new ProcessStartInfo(console) { WorkingDirectory = game.Text, UseShellExecute = true });
+    }
+}
+
+// The settings of one match: what the ticks of the main window hold, or what a saved server holds.
+internal sealed class Options {
+    public static readonly string[] Scores = { "1", "2", "3", "5" };
+    // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
+    public static readonly string[] SinaiLevels = { "0", "565", "898" };
+    public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots;
+    public string Sinai = "0", Score = "1";
+    // Made on each PC by the AI patch's own tool (from the game files), so it is not in the zip.
+    public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
+    // Fingerprint of files\weapons.txt, "" when the weapons are as in the game. Not stored with a server.
+    public string Weapons = "";
+
+    static string YN(bool on) { return on ? "y" : "n"; }
+
+    // What has to be built into the game folder. Respawn and score are not part of it: they are passed at start.
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
+    public bool NeedsMods { get { return Wanted != "n,0,n"; } }
+    // Short name of this combination, for its own folder in ModData.
+    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots", "b").Replace(",", ""); } }
+
+    public string InstallFlags {
+        get {
+            return " -Ammo " + YN(Ammo) + " -Sinai " + Sinai
+                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Score " + Score;
+        }
+    }
+
+    // The AI patch reads its settings file at start and is used by every set of mods: elite bots are switched on only
+    // for a set that holds their resources (without them the patch has nothing to give the bots).
+    public void ApplyPatch(string game) {
+        string ini = Path.Combine(game, "bf1bot_tweaks.ini");
+        if (!File.Exists(ini) || !File.Exists(Path.Combine(game, "bf1bot.dll"))) return;
+        try {
+            IniFile file = new IniFile(ini);
+            string want = EliteBots ? "1" : "0";
+            if (file.Get("elite_kits", "enabled", "0") == want) return;
+            file.Set("elite_kits", "enabled", want);
+            file.Save();
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    public string LaunchArguments(string pack) {
+        string arguments = NeedsMods ? "-dataPath \"ModData/" + pack + "\"" : "";
+        if (Respawn) arguments += " -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33";
+        // Always: most of the freezes we saw were at the round restart that follows the warm-up.
+        arguments += " -Game.DisablePreRound true -GameSettings.DisablePreRound true";
+        if (Score != "1") arguments += " -SyncedBFSettings.TicketCountScale " + Score + ".0";
+        return arguments;
+    }
+
+    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots) }); }
+
+    // Reads the current 9 fields (with elite bots), the older 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
+    // the two kinds of 9 differ in the 6th field, a score now and y/n (cavalry) then.
+    public static Options Parse(string text) {
+        string[] p = text.Split(',');
+        bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
+        if (p.Length >= 6 && p.Length <= 9 && !oldNine)
+            return new Options {
+                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Scores.Contains(p[5]) ? p[5] : "1",
+                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y"
+            };
+        if (oldNine)
+            return new Options {
+                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = "0", Kits = p[6] == "y", Respawn = p[7] == "y", Score = Scores.Contains(p[8]) ? p[8] : "1"
+            };
+        return null;
+    }
+    static string Level(string value) { return SinaiLevels.Contains(value) ? value : "0"; }
+}
+

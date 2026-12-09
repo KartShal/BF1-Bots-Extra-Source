@@ -1,0 +1,51 @@
+﻿param([string]$Game, [switch]$Hold)
+# Removes what the installer added: the ModData\BF1_Extra and BF1_Extra_<code> profiles and CryptBase.dll (only if the installer added it).
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+$files = $PSScriptRoot
+$root = Split-Path $files
+
+$settingsFile = Join-Path $files 'settings.json'
+$settings = $null
+if (Test-Path -LiteralPath $settingsFile) { $settings = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json }
+
+# Message in the language chosen at install time; English and Spanish if that is not known.
+function Say($english, $spanish, $russian, $color) {
+    $lang = if ($settings) { [string]$settings.lang } else { '' }
+    $text = if ($lang -eq 'es') { $spanish } elseif ($lang -eq 'en') { $english } elseif ($lang -eq 'ru') { $russian } else { "$english / $spanish" }
+    Write-Host $text -ForegroundColor $color
+}
+function Wait-Close { if ($Hold) { Read-Host 'Enter' | Out-Null } }
+function Stop-Uninstall($english, $spanish, $russian) { Say "ERROR: $english" "ERROR: $spanish" "ОШИБКА: $russian" Red; Wait-Close; exit 1 }
+if (-not $Game -and $settings) { $Game = $settings.game }
+if (-not $Game) { $Game = Read-Host 'Path to the Battlefield 1 folder / Ruta de la carpeta de Battlefield 1' }
+$Game = $Game.Trim('"').TrimEnd('\')
+if (-not (Test-Path -LiteralPath "$Game\BF1OFFLINE.exe")) { Stop-Uninstall 'this is not a Battlefield 1 folder with the bot mod' 'esta no es una carpeta de Battlefield 1 con el mod de bots' 'это не папка Battlefield 1 с бот-модом' }
+if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { Stop-Uninstall 'close the game first' 'cierra primero el juego' 'сначала закройте игру' }
+
+# Data and Update inside a profile are LINKS to the real game folders. Only the links are removed first.
+$profiles = @()
+if (Test-Path -LiteralPath "$Game\ModData") {
+    $profiles = @(Get-ChildItem -LiteralPath "$Game\ModData" -Directory -Force | Where-Object { $_.Name -match '^BF1_Extra(_[a-z0-9]+)?$' })
+}
+foreach ($folder in $profiles) {
+    $path = $folder.FullName
+    cmd /c "rmdir `"$path\Data`" 2>nul"
+    cmd /c "rmdir `"$path\Update`" 2>nul"
+    if (Test-Path -LiteralPath "$path\Data") { Stop-Uninstall "could not remove the link $path\Data, nothing else was deleted" "no se pudo quitar el enlace $path\Data, no se borró nada más" "не удалось убрать ссылку $path\Data, больше ничего не удалялось" }
+    cmd /c "rmdir /s /q `"$path`""
+    if (Test-Path -LiteralPath $path) { Stop-Uninstall "could not delete $path" "no se pudo borrar $path" "не удалось удалить $path" }
+}
+if ((Test-Path -LiteralPath "$Game\ModData") -and -not (Get-ChildItem -LiteralPath "$Game\ModData" -Force)) { cmd /c "rmdir `"$Game\ModData`"" }
+
+$crypt = "$Game\CryptBase.dll"
+if ($settings -and $settings.addedCryptBase -and (Test-Path -LiteralPath $crypt) -and ((Get-FileHash -LiteralPath $crypt).Hash -eq $settings.cryptHash)) {
+    Remove-Item -LiteralPath $crypt -Force
+}
+foreach ($file in (Join-Path $root '2-play.bat'), $settingsFile) { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force } }
+Say 'Removed.' 'Eliminado.' 'Удалено.' Green
+if (Test-Path -LiteralPath $crypt) {
+    Say 'CryptBase.dll was left: it was in the game folder before the installation. Check it yourself before playing online.' 'Se dejó CryptBase.dll: ya estaba en la carpeta del juego antes de instalar. Revísalo antes de jugar en línea.' 'CryptBase.dll оставлен: он был в папке игры до установки. Перед сетевой игрой проверьте это сами.' Yellow
+}
+Wait-Close
+exit 0

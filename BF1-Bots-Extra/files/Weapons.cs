@@ -1,0 +1,408 @@
+﻿// Builds the weapon mod of the BF1 Bots Extra menu from files\weapons.txt, on the player's PC.
+// It changes chosen values inside the game's ORIGINAL file bytes (nothing is re-serialized) and writes one .fbmod.
+// Usage: Weapons.exe <frostyDir> <gameDir> <weapons.txt> <out.fbmod> [base.fbmod]
+//   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius
+//                        (blast and radius change the gun's explosive projectile, found through its firing data)
+//                        Z <zoom asset> <new magnification>
+//                        F <flamethrower fire damage factor>
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Globalization;
+using System.Threading;
+using Frosty.Core;
+using Frosty.Core.Mod;
+using FrostySdk;
+using FrostySdk.Ebx;
+using FrostySdk.Interfaces;
+using FrostySdk.IO;
+using FrostySdk.Managers;
+
+namespace BotsExtraWeapons {
+internal static class Program {
+    static string frosty;
+
+    [STAThread]
+    static int Main(string[] args) {
+        frosty = args[0];
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+        Console.OutputEncoding = new UTF8Encoding(false);
+        try { return Tool.Run(args); }
+        catch (Exception e) { Console.WriteLine(e); return 1; }
+    }
+
+    static Assembly Resolve(object sender, ResolveEventArgs e) {
+        string name = new AssemblyName(e.Name).Name;
+        if (name == "EbxClasses") return Assembly.LoadFrom(Path.Combine(frosty, "Profiles", "BF1SDK.dll"));
+        foreach (string dir in new[] { frosty, Path.Combine(frosty, "ThirdParty"), Path.Combine(frosty, "Plugins") }) {
+            string path = Path.Combine(dir, name + ".dll");
+            if (File.Exists(path)) return Assembly.LoadFrom(path);
+        }
+        return null;
+    }
+}
+
+internal sealed class Logger : ILogger {
+    public void Log(string text, params object[] args) { }
+    public void LogWarning(string text, params object[] args) { }
+    public void LogError(string text, params object[] args) { Console.WriteLine("error: " + text); }
+}
+
+internal sealed class Weapon {
+    public EbxAssetEntry Entry;
+    public byte[] Patched;
+    public EbxAsset Asset;
+    public Guid File;
+}
+
+internal static class Tool {
+    static void Need(bool ok, string message) { if (!ok) throw new InvalidDataException(message); }
+
+    static void Load(string game) {
+        Logger logger = new Logger();
+        App.Logger = logger;
+        App.PluginManager = new PluginManager(logger, PluginManagerType.Editor);
+        ProfilesLibrary.Initialize(App.PluginManager.Profiles);
+        Need(ProfilesLibrary.Initialize("bf1"), "BF1 profile did not load");
+        File.WriteAllText("scan-config.json", "{}");
+        Config.Load("scan-config.json");
+        App.FileSystem = new FileSystem(game);
+        foreach (var source in ProfilesLibrary.Sources) App.FileSystem.AddSource(source.Path, source.SubDirs);
+        App.FileSystem.Initialize();
+        App.ResourceManager = new ResourceManager(App.FileSystem);
+        App.ResourceManager.SetLogger(logger);
+        App.ResourceManager.Initialize();
+        App.AssetManager = new AssetManager(App.FileSystem, App.ResourceManager);
+        TypeLibrary.Initialize();
+        App.AssetManager.SetLogger(logger);
+        App.AssetManager.Initialize(true);
+    }
+
+    static EbxAsset Parse(byte[] data, out IList classes, out IList fields) {
+        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystem)) {
+            EbxAsset asset = reader.ReadAsset<EbxAsset>();
+            classes = (IList)typeof(EbxReader).GetField("classTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+            fields = (IList)typeof(EbxReader).GetField("fieldTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+            return asset;
+        }
+    }
+
+    static int IndexOf(byte[] data, byte[] needle, int limit) {
+        for (int p = 0; p + needle.Length <= limit; p++) {
+            int i = 0;
+            while (i < needle.Length && data[p + i] == needle[i]) i++;
+            if (i == needle.Length) return p;
+        }
+        return -1;
+    }
+
+    // Frosty's writer re-serialized every file. Put the patched original bytes in their place.
+    static void Replace(string path, List<Weapon> weapons) {
+        byte[] mod = File.ReadAllBytes(path);
+        int table = (int)BitConverter.ToInt64(mod, 12), count = BitConverter.ToInt32(mod, 20);
+        Need(count == weapons.Count, "mod data table holds " + count + " entries");
+        int start = table + 16 * count;
+        byte[] header = new byte[table];
+        Array.Copy(mod, header, table);
+        var blobs = new List<byte[]>();
+        for (int i = 0; i < count; i++) {
+            int offset = (int)BitConverter.ToInt64(mod, table + 16 * i), size = (int)BitConverter.ToInt64(mod, table + 16 * i + 8);
+            byte[] old = new byte[size];
+            Array.Copy(mod, start + offset, old, 0, size);
+            byte[] plain;
+            using (CasReader cas = new CasReader(new MemoryStream(old))) plain = cas.Read();
+            IList a, b;
+            Guid file = Parse(plain, out a, out b).FileGuid;
+            Weapon weapon = weapons.Single(w => w.File == file);
+
+            byte[] blob = Utils.CompressFile(weapon.Patched);
+            int at = IndexOf(header, Utils.GenerateSha1(old).ToByteArray(), header.Length);
+            Need(at >= 0 && BitConverter.ToInt64(header, at + 20) == plain.Length, "resource record not found for " + weapon.Entry.Name);
+            Utils.GenerateSha1(blob).ToByteArray().CopyTo(header, at);
+            BitConverter.GetBytes((long)weapon.Patched.Length).CopyTo(header, at + 20);
+            blobs.Add(blob);
+        }
+        using (BinaryWriter w = new BinaryWriter(File.Create(path))) {
+            w.Write(header);
+            long offset = 0;
+            foreach (byte[] blob in blobs) { w.Write(offset); w.Write((long)blob.Length); offset += blob.Length; }
+            foreach (byte[] blob in blobs) w.Write(blob);
+        }
+    }
+
+
+    // Every float of a file by its path, e.g. "GunSwayData#1.Stand.Zoom.BaseValue.MinAngle". Links are not followed.
+    static Dictionary<string, object> Floats(EbxAsset asset) {
+        var found = new Dictionary<string, object>();
+        int index = 0;
+        foreach (object o in asset.Objects) Walk(o, o.GetType().Name + "#" + index++, found, 0);
+        return found;
+    }
+
+    static void Walk(object o, string path, Dictionary<string, object> found, int depth) {
+        if (o == null || depth > 12) return;
+        if (o is float || o is int || o is uint) { found[path] = o; return; }
+        Type t = o.GetType();
+        if (t.IsPrimitive || t.IsEnum || o is string || o is PointerRef || o is Guid || t.Name == "CString" || t.Name == "ResourceRef") return;
+        IList list = o as IList;
+        if (list != null) {
+            for (int i = 0; i < list.Count; i++) Walk(list[i], path + "[" + i + "]", found, depth + 1);
+            return;
+        }
+        foreach (PropertyInfo p in t.GetProperties()) {
+            if (p.Name.StartsWith("__") || p.GetIndexParameters().Length > 0) continue;
+            Walk(p.GetValue(o, null), path + "." + p.Name, found, depth + 1);
+        }
+    }
+
+    // Writes a marker at every aligned place and notes which single value answered: path -> byte offset.
+    static Dictionary<string, int> Offsets(byte[] original, Dictionary<string, object> values, HashSet<string> wanted) {
+        const float Marker = 123456.75f;
+        const int IntMarker = 987654321;
+        bool ints = wanted.Any(k => values[k] is int || values[k] is uint), floats = wanted.Any(k => values[k] is float);
+        var patterns = new HashSet<int>(wanted.Select(k => values[k] is float ? BitConverter.ToInt32(BitConverter.GetBytes((float)values[k]), 0) : unchecked((int)Convert.ToInt64(values[k]))));
+        var found = new Dictionary<string, int>();
+        for (int at = BitConverter.ToInt32(original, 4); at + 4 <= original.Length && found.Count < wanted.Count; at += 4) {
+            int raw = BitConverter.ToInt32(original, at);
+            if (!patterns.Contains(raw)) continue;          // only places that hold one of the wanted current values
+            foreach (bool asInt in new[] { false, true }) {
+                if (asInt ? !ints : !floats) continue;
+                byte[] test = (byte[])original.Clone();
+                if (asInt) BitConverter.GetBytes(IntMarker).CopyTo(test, at); else BitConverter.GetBytes(Marker).CopyTo(test, at);
+                List<string> hits;
+                try {
+                    IList a, b;
+                    hits = Floats(Parse(test, out a, out b)).Where(x => asInt ? ((x.Value is int || x.Value is uint) && Convert.ToInt64(x.Value) == IntMarker) : (x.Value is float && (float)x.Value == Marker)).Select(x => x.Key).ToList();
+                }
+                catch (Exception) { continue; }
+                if (hits.Count != 1 || !wanted.Contains(hits[0])) continue;
+                Need(!found.ContainsKey(hits[0]), "one value answers to two places: " + hits[0]);
+                found[hits[0]] = at;
+                break;
+            }
+        }
+        return found;
+    }
+
+    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; }
+
+    static readonly double Half55 = Math.Tan(27.5 * Math.PI / 180);
+    static double Num(string text) { return double.Parse(text, CultureInfo.InvariantCulture); }
+
+    static void Add(List<Rule> rules, string asset, string path, string how, double number) {
+        rules.Add(new Rule { Asset = asset, Path = new Regex(path), How = how, Number = number });
+    }
+
+    static Dictionary<string, object> Values(AssetManager am, string asset) {
+        EbxAssetEntry entry = am.GetEbxEntry(asset);
+        if (entry == null) return null;
+        using (Stream s = am.GetEbxStream(entry))
+        using (MemoryStream copy = new MemoryStream()) {
+            s.CopyTo(copy);
+            IList a, b;
+            return Floats(Parse(copy.ToArray(), out a, out b));
+        }
+    }
+
+    // The projectile files a gun fires (FiringFunctionData.Shot.ProjectileData), e.g. a grenade with its explosion.
+    static List<string> Projectiles(AssetManager am, string asset) {
+        var found = new List<string>();
+        EbxAssetEntry entry = am.GetEbxEntry(asset);
+        Need(entry != null, "no such file: " + asset);
+        byte[] data;
+        using (Stream s = am.GetEbxStream(entry))
+        using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); data = copy.ToArray(); }
+        IList a, b;
+        foreach (object o in Parse(data, out a, out b).Objects) {
+            if (o == null || o.GetType().Name != "FiringFunctionData") continue;
+            object shot = o.GetType().GetProperty("Shot").GetValue(o, null);
+            object link = shot.GetType().GetProperty("ProjectileData").GetValue(shot, null);
+            if (!(link is PointerRef)) continue;
+            PointerRef pr = (PointerRef)link;
+            if (pr.Type != PointerRefType.External) continue;
+            EbxAssetEntry target = am.GetEbxEntry(pr.External.FileGuid);
+            // Only exploding projectiles: plain bullets are shared by many guns.
+            if (target != null && !found.Contains(target.Name) && Values(am, target.Name).Keys.Any(k => k.StartsWith("VeniceExplosionEntityData#")))
+                found.Add(target.Name);
+        }
+        if (found.Count == 0) Console.WriteLine("no exploding projectile in " + asset.Split('/').Last() + ": blast and radius skipped");
+        return found;
+    }
+
+    // The menu's choices -> exact value rules.
+    static List<Rule> Translate(AssetManager am, string file) {
+        var rules = new List<Rule>();
+        const string Fire = @"^FiringFunctionData#\d+\.";
+        foreach (string raw in File.ReadAllLines(file, Encoding.UTF8)) {
+            string line = raw.Trim('\uFEFF', ' ', '\r');
+            if (line.Length == 0 || line.StartsWith("#")) continue;
+            string[] p = line.Split('\t');
+            try {
+                if (p[0] == "W") {
+                    string asset = p[1];
+                    string[] sways = p[2].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string pair in p.Skip(3)) {
+                        int at = pair.IndexOf('=');
+                        if (at <= 0) continue;
+                        string key = pair.Substring(0, at);
+                        double v = Num(pair.Substring(at + 1));
+                        switch (key) {
+                            case "mag": Add(rules, asset, @"\.MagazineCapacity$", "mag", v); break;
+                            case "rof":
+                                Add(rules, asset, Fire + @"FireLogic\.(RateOfFire|RateOfFireForBurst)$", "set", v);
+                                Add(rules, asset, @"\.AnimationSettings\.KickbackSpeedFactor$", "kick", v);
+                                break;
+                            case "reload":
+                                if (v > 0) Add(rules, asset, Fire + @"FireLogic\.ReloadInfoArray\[\d+\]\.(ReloadTime|ReloadTimeBulletsLeft|ReloadTimerArray\[\d+\])$", "mulpos", 1 / v);
+                                break;
+                            case "bolt":
+                                if (v > 0) Add(rules, asset, @"\.BoltAction\.(BoltActionTime|BoltActionDelay)$", "mulpos", 1 / v);
+                                break;
+                            case "speed":
+                                if (v > 0) Add(rules, asset, @"\.InitialSpeed\.z$", "mulpos", v);
+                                break;
+                            case "recoil":
+                                Add(rules, asset, Fire + @"FireLogic\.Recoil\.(Min|Max)RecoilAngle[XYZ]$", "mul", v);
+                                foreach (string s in sways) Add(rules, s, @"\.(RecoilAmplitudeIncPerShot|HorizontalRecoilAmplitudeIncPerShotMin|HorizontalRecoilAmplitudeIncPerShotMax)$", "mul", v);
+                                break;
+                            case "spread":
+                                Add(rules, asset, Fire + @"WeaponDispersion\.(.*\.(MinAngle|MaxAngle|IncreasePerShot)|MoveDispersionAngle|JumpDispersionAngle|MoveZoomedDispersionAngle|ProneTransitionDispersionAngle)$", "mul", v);
+                                foreach (string s in sways) Add(rules, s, @"\.(MinAngle|MaxAngle|IncreasePerShot)$", "mul", v);
+                                break;
+                            case "pellets": Add(rules, asset, @"\.Shot\.NumberOfBulletsPerShell$", "pellets", v); break;
+                            case "heat": if (v == 0) Add(rules, asset, @"\.OverHeat\.HeatPerBullet$", "set", 0); break;
+                            case "blast":
+                                foreach (string s in Projectiles(am, asset)) {
+                                    Add(rules, s, @"^VeniceExplosionEntityData#\d+\.BlastDamage$", "mul", v);
+                                    Add(rules, s, @"^(BulletEntityData|MissileEntityData)#\d+\.(StartDamage|EndDamage|Damage)$", "mul", v);
+                                }
+                                break;
+                            case "radius":
+                                if (v > 0) foreach (string s in Projectiles(am, asset))
+                                    Add(rules, s, @"^VeniceExplosionEntityData#\d+\.(BlastRadius|InnerBlastRadius|ShockwaveRadius)$", "mulpos", v);
+                                break;
+                        }
+                    }
+                }
+                else if (p[0] == "Z") {
+                    var values = Values(am, p[1]);
+                    Need(values != null, "no such file: " + p[1]);
+                    var fov = values.FirstOrDefault(x => x.Key.EndsWith(".FieldOfView") && x.Value is float);
+                    Need(fov.Key != null, "no field of view in " + p[1]);
+                    double oldX = Half55 / Math.Tan((float)fov.Value / 2 * Math.PI / 180);
+                    double k = oldX / Num(p[2]);
+                    Add(rules, p[1], @"\.(FieldOfView|FieldOfViewSP)$", "fov", k);
+                    Add(rules, p[1], @"\.LookSpeedMultiplier$", "mul", k);
+                }
+                else if (p[0] == "F") {
+                    double v = Num(p[1]);
+                    foreach (string s in new[] { "", "_SP_Player" })
+                        Add(rules, "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower_projectile" + s, @"\.(DoTTickDamage|BlastDamage)$", "mul", v);
+                }
+            }
+            catch (Exception problem) { Console.WriteLine("skipped line: " + line + " (" + problem.Message + ")"); }
+        }
+        return rules;
+    }
+
+    // What one rule makes of the values it matched. Returns path -> new value.
+    static Dictionary<string, double> Wanted(Rule rule, List<KeyValuePair<string, double>> matched) {
+        var result = new Dictionary<string, double>();
+        IEnumerable<KeyValuePair<string, double>> chosen = matched;
+        if (rule.How == "mag") {
+            // The real magazine sizes; 1 only if the gun has nothing bigger (single shot), never -1 or 0.
+            chosen = matched.Any(x => x.Value > 1) ? matched.Where(x => x.Value > 1) : matched.Where(x => x.Value == 1);
+        }
+        if (rule.How == "pellets") chosen = matched.Any(x => x.Value > 1) ? matched.Where(x => x.Value > 1) : matched;
+        foreach (var x in chosen) {
+            double now = x.Value, want;
+            switch (rule.How) {
+                case "mag": case "pellets": case "set": want = rule.Number; break;
+                case "mul": want = now * rule.Number; break;
+                case "mulpos": if (now <= 0) continue; want = now * rule.Number; break;
+                case "kick": want = Math.Max(now, rule.Number / 600); break;
+                case "fov": want = 2 * Math.Atan(Math.Tan(now / 2 * Math.PI / 180) * rule.Number) * 180 / Math.PI; break;
+                default: continue;
+            }
+            result[x.Key] = want;
+        }
+        return result;
+    }
+
+    internal static int Run(string[] args) {
+        Load(args[1]);
+        AssetManager am = App.AssetManager;
+        string path = Path.GetFullPath(args[3]);
+        if (File.Exists(path)) File.Delete(path);
+        var rules = Translate(am, args[2]);
+        var files = new List<Weapon>();
+        FrostyMod source = args.Length > 4 && File.Exists(args[4]) ? new FrostyMod(Path.GetFullPath(args[4])) : null;
+        foreach (var byAsset in rules.GroupBy(r => r.Asset, StringComparer.OrdinalIgnoreCase)) {
+            try {
+                EbxAssetEntry entry = am.GetEbxEntry(byAsset.Key);
+                Need(entry != null, "no such file");
+                byte[] original;
+                var held = source == null ? null : source.Resources.SingleOrDefault(r => r.Type != ModResourceType.Embedded && String.Equals(r.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
+                if (held != null) {
+                    using (CasReader cas = new CasReader(new MemoryStream(source.GetResourceData(held)))) original = cas.Read();
+                } else {
+                    using (Stream s = am.GetEbxStream(entry))
+                    using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); original = copy.ToArray(); }
+                }
+                IList a, b;
+                Dictionary<string, object> before = Floats(Parse(original, out a, out b));
+                var target = new Dictionary<string, object>();
+                foreach (Rule rule in byAsset) {
+                    var matched = before.Where(x => rule.Path.IsMatch(x.Key)).Select(x => new KeyValuePair<string, double>(x.Key, Convert.ToDouble(x.Value))).ToList();
+                    foreach (var pair in Wanted(rule, matched)) {
+                        object old = before[pair.Key];
+                        double want = pair.Value;
+                        if (!(old is float)) want = Math.Max(0, Math.Round(want));
+                        object value = old is int ? (object)(int)want : old is uint ? (object)(uint)want : (object)(float)want;
+                        if (!value.Equals(old)) target[pair.Key] = value; else target.Remove(pair.Key);
+                    }
+                }
+                if (target.Count == 0) continue;
+                Dictionary<string, int> places = Offsets(original, before, new HashSet<string>(target.Keys));
+                Need(places.Count == target.Count, string.Format("found {0} of {1} values", places.Count, target.Count));
+
+                byte[] patched = (byte[])original.Clone();
+                foreach (var pair in target) (pair.Value is int ? BitConverter.GetBytes((int)pair.Value) : pair.Value is uint ? BitConverter.GetBytes((uint)pair.Value) : BitConverter.GetBytes((float)pair.Value)).CopyTo(patched, places[pair.Key]);
+                EbxAsset result = Parse(patched, out a, out b);
+                Dictionary<string, object> after = Floats(result);
+                Need(after.Count == before.Count, "value count changed");
+                object expected;
+                foreach (var pair in before)
+                    Need(after[pair.Key].Equals(target.TryGetValue(pair.Key, out expected) ? expected : pair.Value), "wrong value of " + pair.Key);
+                Console.WriteLine("{0}: {1} values", entry.Name.Split('/').Last(), target.Count);
+                files.Add(new Weapon { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid });
+            }
+            catch (Exception problem) { Console.WriteLine("skipped {0}: {1}", byAsset.Key.Split('/').Last(), problem.Message); }
+        }
+        if (files.Count == 0) { Console.WriteLine("nothing to change"); return 0; }
+
+        foreach (Weapon w in files) am.ModifyEbx(w.Entry.Name, w.Asset);
+        ModSettings settings = new ModSettings { Title = "BF1 Bots Extra Weapons", Author = "BF1 Bots Extra", Category = "Gameplay", Version = "1.0",
+            Description = "Weapon settings chosen in the menu. Bots too." };
+        new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
+        Replace(path, files);
+
+        FrostyMod mod = new FrostyMod(path);
+        var stored = mod.Resources.Where(r => r.Type != ModResourceType.Embedded).ToList();
+        Need(stored.Count == files.Count, "mod holds unexpected resources: " + stored.Count);
+        foreach (Weapon w in files) {
+            var file = stored.Single(r => String.Equals(r.Name, w.Entry.Name, StringComparison.OrdinalIgnoreCase));
+            byte[] blob = mod.GetResourceData(file);
+            using (CasReader cas = new CasReader(new MemoryStream(blob))) Need(cas.Read().SequenceEqual(w.Patched), "stored bytes differ for " + w.Entry.Name);
+            Need(file.Sha1 == Utils.GenerateSha1(blob) && file.Size == w.Patched.Length, "resource record is wrong for " + w.Entry.Name);
+        }
+        Console.WriteLine("weapon mod: {0} files", stored.Count);
+        return 0;
+    }
+}
+}

@@ -1,0 +1,98 @@
+# asset	path	set|mul	number	only
+# elite kits selectable at deploy: Category Hero(1)->Default(0), client may choose
+Gameplay/Kits/AHUAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/AHUAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/AHUFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/AHUFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/AHURaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/AHURaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/AHUSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/AHUSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/BOLAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/BOLAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/BOLFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/BOLFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/BOLRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/BOLRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/BOLSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/BOLSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/FRAAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/FRAAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/FRAFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/FRAFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/FRARaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/FRARaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/FRASentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/FRASentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/GERAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/GERAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/GERFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/GERFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/GERRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/GERRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/GERSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/GERSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/ITAAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/ITAAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/ITAFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/ITAFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/ITARaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/ITARaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/ITASentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/ITASentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTMAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTMAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTMFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTMFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTMRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTMRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTMSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTMSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTTAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTTAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTTFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTTFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTTRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTTRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/OTTSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/OTTSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/RUSAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/RUSAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/RUSFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/RUSFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/RUSRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/RUSRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/RUSSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/RUSSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKGAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKGAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKGFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKGFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKGRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKGRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKGSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKGSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKMAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKMAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKMFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKMFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKMRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKMRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKMSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKMSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKRaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKRaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/UKSentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/UKSentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/USAAntiTank	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/USAAntiTank	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/USAFlamethrower	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/USAFlamethrower	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/USARaider	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/USARaider	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1
+Gameplay/Kits/USASentry	^VeniceSoldierCustomizationAsset#0\.Category$	set	0	1
+Gameplay/Kits/USASentry	^VeniceSoldierCustomizationAsset#0\.AllowedAsClientAuthorative$	set	1

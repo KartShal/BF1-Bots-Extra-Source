@@ -1,0 +1,150 @@
+﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
+Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
+Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
+modo Conquista.
+
+
+!!! LEE ESTO PRIMERO !!!
+
+1. SOLO para jugar sin conexión contra bots. No lo uses en partidas oficiales en línea:
+   pueden bloquear tu cuenta. Pulsa "Quitar mod" antes de jugar en línea.
+
+2. NO incluye el juego ni el mod de bots. Es solo un complemento.
+
+3. Sobre el mod de bots (no es nuestro): en el ordenador donde se probó, Windows Defender
+   marcó su archivo dinput8.dll como troyano (Trojan:Win32/Ravartar!rfn). No pudimos
+   averiguar si es una falsa alarma. Instalar el mod de bots es decisión tuya.
+
+4. El mod de bots guarda tu correo y contraseña de EA en texto sin cifrar en el archivo
+   config.txt de la carpeta del juego. Nunca envíes ese archivo ni la carpeta del juego a
+   nadie. Usa una contraseña distinta para la cuenta y activa la verificación en dos pasos.
+
+
+QUÉ NECESITAS
+
+- Battlefield 1. IMPORTANTE: en diciembre de 2026 salió en Steam una actualización del
+  juego. Este complemento solo se ha probado en la versión ANTERIOR, y el mod de bots puede
+  dejar de funcionar al actualizar. Si aún no has actualizado: Steam > Battlefield 1 >
+  Propiedades > Actualizaciones > actualizar solo al iniciar el juego, e inicia la partida
+  con el botón "JUGAR", no desde Steam.
+- El mod de bots BF1BOT 3779779 PRE-ALPHA v0.3, instalado y funcionando
+  (en la carpeta del juego está BF1OFFLINE.exe).
+- Frosty Mod Manager versión 1.0.6.3.
+  Página oficial: https://github.com/CadeEvs/FrostyToolsuite/releases
+  Solo descomprímelo en cualquier carpeta. No hace falta abrirlo, y NO pulses Launch
+  dentro de él: eso inicia el juego normal con mods.
+- Permisos de administrador (solo se piden al instalar o quitar).
+
+
+CÓMO SE USA
+
+1. Descomprime este archivo en una carpeta sencilla, por ejemplo C:\BF1-Extra
+2. Haz doble clic en START.bat. Se abre una ventana de ajustes.
+3. Elige el idioma (arriba a la derecha). Marca lo que quieras. Si una carpeta está vacía,
+   pulsa "..."
+4. Pulsa "Instalar", pulsa "Sí" en el aviso de Windows y espera a LISTO.
+   La primera vez puede tardar varios minutos.
+5. Pulsa "JUGAR".
+
+Si cambias una casilla, pulsa "Instalar" otra vez (cierra antes el juego).
+La reaparición rápida y la lista de puntos funcionan al momento, sin instalar.
+
+
+LAS OPCIONES
+
+Munición ilimitada
+   La reserva nunca se acaba (desaparece el número), pero sigues recargando. Bots también.
+
+Granadas y gadgets con espera (opcional, desactivado al principio)
+   Las granadas y los gadgets tienen su cantidad normal y vuelven solos al cabo de un tiempo
+   (entre unos 20 y 50 segundos), sin caja de munición. Si además marcas "Munición
+   ilimitada", solo las armas de fuego son ilimitadas. Bots también. El botón "Activar todo"
+   no marca esta casilla.
+
+Sinaí Conquista: más vehículos: no / 5-6-5 / 8-9-8
+   Nuevos puestos de vehículos en las dos bases principales de Desierto del Sinaí, solo en
+   Conquista: 5 tanques, 6 aviones y 5 caballos por base, o 8 tanques, 9 aviones y 8 caballos.
+   Son vehículos de verdad, los bots también los usan. Los demás mapas y modos quedan como
+   en el juego. Ambos conjuntos probados con bots y un reinicio de ronda.
+
+Más equipos de élite
+   Un segundo equipo en cada caja, vuelven al cabo de un minuto. Mientras llevas uno no ves
+   el siguiente; aparece cuando mueres o vuelves a desplegarte. Los bots no los recogen.
+
+Clases de élite al desplegar (opcional, desactivado al principio)
+   Asaltante, Lanzallamas, Centinela, Cazatanques e Infiltrado (lanzagranadas y pistola de
+   bengalas) aparecen al elegir clase cuando despliegas, como las clases normales. Los
+   equipos del mapa siguen. El segundo arma de cada una puede ser un arma de las otras clases
+   de élite: Villar-Perosa, MG 08/15, Tankgewehr, lanzallamas, lanzagranadas del Infiltrado,
+   escopeta recortada o revólver. El arma principal no cambia. Probado con bots y un reinicio
+   de ronda.
+
+Armadura de las clases de élite x2 (opcional, desactivado al principio)
+   Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo,
+   explosiones). La vida sigue en 100 para todas las clases; solo cambia la armadura de las
+   clases de élite, así que las clases normales quedan como en el juego. Vale para los equipos
+   del mapa y para las clases de élite al desplegar. El mecanismo (la armadura es un
+   multiplicador de daño en los materiales de cada mapa) se probó en el juego; el valor x2
+   todavía no se ha jugado mucho tiempo.
+
+Bots de élite (opcional, requiere el parche IA)
+   Hasta 3 bots por equipo salen como Centinela, Lanzallamas, Asaltante o Infiltrado.
+   La casilla solo funciona si el parche IA de la comunidad bf1_bot-Optimize v0.5.21 está
+   instalado en la carpeta del juego Y su archivo BF1-Bot-Elite-Deploy.fbmod está en la carpeta
+   files\mods de este complemento: créalo con la herramienta "Prepare Elite Resources" del
+   parche, no viene en este archivo. Las clases, el número por equipo y la pausa entre bots de
+   élite se ajustan en el parche (bf1bot_tweaks.ini, sección [elite_kits]); el menú solo los
+   activa o desactiva al pulsar JUGAR. Incluye dos mods pequeños: el lanzallamas recibe un
+   cargador de 500 (con el infinito los bots no disparaban; tu HUD también muestra el cargador)
+   y su IA sigue disparando. Los bots Cazatanques disparan pero casi nunca aciertan (la puntería
+   del mod de bots), así que deja AntiTank fuera de las clases.
+
+Reaparición rápida
+   Los soldados y los vehículos vuelven unas tres veces más rápido.
+
+Puntos, cada modo: como el juego / x2 / x3 / x5
+   Cuántos puntos o tiques hacen falta para ganar. Duelo por equipos: 100 pasa a 200, 300 o 500.
+   Es un solo ajuste del juego, así que vale para todos los modos. Probado con x3.
+
+Ajustar armas…
+   Para cualquier arma, también las de élite: cargador, cadencia, velocidad de recarga y
+   de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sin sobrecalentamiento. Una celda vacía
+   significa "como el juego". La pestaña "Miras" cambia el aumento: por ejemplo, todas las
+   miras 10x pasan a 20x. También se puede subir el daño del fuego del lanzallamas
+   y el daño y radio de explosión del lanzagranadas del Infiltrado. Vale en
+   todos los mapas, también para los bots. Después pulsa "Instalar": el instalador crea el mod
+   de armas con tu Frosty (unos minutos la primera vez).
+
+El calentamiento antes de la ronda siempre está desactivado (argumentos -Game.DisablePreRound y
+-GameSettings.DisablePreRound): la mayoría de los bloqueos que vimos ocurrieron al reiniciar la ronda después de él.
+
+QUÉ SE HA PROBADO: todo marcado con Sinaí 8-9-8 y con la espera, y conjuntos más pequeños. No
+se han jugado todas las combinaciones. Fuera del Sinaí casi no se ha probado.
+El parche de IA de la comunidad bf1_bot-Optimize: v0.4.1 y v0.5.21 se cerraban al reiniciar la
+ronda tras el calentamiento. Sin calentamiento, v0.5.21 funcionó bien (bots de élite en el
+Sinaí, 30 bots), pero en un ordenador el juego a veces se quedó en pantalla negra al "salir al
+menú": entonces cierra el juego. Los bots de élite junto con todas las demás casillas se han
+instalado, aún no se han jugado mucho.
+
+
+BOTS
+
+- Elige el número de bots en los ajustes del mod de bots, o escribe en el chat del juego:
+  !setbot 64
+- "Ajustes de bots" abre la consola del propio mod si está en la carpeta del juego. Sube
+  "Vehicle crew cap per team" de 14 a 24-32 para que los bots usen los vehículos extra.
+
+
+SI ALGO FALLA
+
+- Se cierra o se congela (sobre todo al reiniciar la ronda): ve desmarcando cosas una a una
+  y pulsa "Instalar" otra vez: primero las clases de élite, luego los vehículos del Sinaí y
+  por último la espera y la munición. Ajustes de armas: "Restablecer todo" en su ventana.
+- No cambió nada: inicia el juego con el botón "JUGAR".
+- Cuenta a quien te dio este archivo: mapa, modo, qué estaba marcado y cuándo falló.
+  NO envíes config.txt.
+
+
+La instalación no cambia los archivos originales del juego: crea la carpeta
+ModData\BF1_Extra y añade el archivo CryptBase.dll de tu Frosty. El código del menú y del
+instalador es abierto y está en la carpeta "files".
