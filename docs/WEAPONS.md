@@ -36,11 +36,12 @@
 | C96 с глушителем | `Gameplay/Weapons/SideArms/MauserC96/U_MauserC96_Wep_SPpickup` |
 | M1903, SMLE, Russian 1895 с прицелом кампании | `U_*_Wep_SPScope` |
 | Gewehr 98, Martini-Henry, Gewehr M.95 дальнобойные | `U_*_Wep_SPLongRange` |
-| MP 18 и Automatico очередями | `U_MP18_Wep_Burst`, `U_BerettaM1918_Wep_Burst` |
-| M1912/P.16 очередями | `Gameplay/Weapons/VehicleKits/SteyrM1912_P16/U_SteyrM1912_P16_Wep_Burst` |
+| Automatico очередями | `Gameplay/Weapons/SMG/BerettaM1918/U_BerettaM1918_Wep_Burst` |
 | C96 «герой» | `U_MauserC96_Wep_Hero` |
 
-Ещё около 30 разблокировок не стоят на экране снаряжения сети (`_Emag`, `_KBullet_6x`, `_SI` и т. п.): часть из них обрезана разработчиками, часть выдаётся ИИ. Полный список: строки `U` вывода, у которых нет набора `soldierpresentationsublevel`.
+Все 9 добавляет в сетевые наборы мод `BF1-Campaign-Variants.fbmod` (`tools/src/ExportVariants.cs`): винтовки разведчику, Automatico штурмовику, оба C96 в пистолеты четырёх классов.
+
+Набор `soldierpresentationsublevel` не признак «нет в сети»: `U_MP18_Wep_Burst` и `U_SteyrM1912_P16_Wep_Burst` в нём нет, а в сетевых наборах штурмовика они стоят. Есть ли вариант в сети, решают только списки наборов `Gameplay/Kits/<страна><класс>`. В конце каждого списка основного оружия стоит особая `U_SteyrManM1895_SI` (у винтовок есть ещё `_SI`), даже у танкиста и пилота.
 
 ### Изменённая стрельба для кампании и ИИ
 

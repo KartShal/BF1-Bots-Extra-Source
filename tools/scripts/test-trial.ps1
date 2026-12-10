@@ -1,15 +1,16 @@
 ﻿# A trial: the menu's current settings plus one new mod, in its own profile, then the game.
 #   -Trial behemoth   behemoth from the start of a Conquest match  (BF1_test_behemoth.bat)
 #   -Trial supertank  a super tank parked at both Sinai bases      (BF1_test_supertank.bat)
+#   -Trial variants   campaign weapon variants in the class kits   (no .bat yet: run this script as administrator)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 # The menu's watchdog starts with the game, as with the menu's Play.
-param([ValidateSet('behemoth', 'supertank')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
+param([ValidateSet('behemoth', 'supertank', 'variants')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod') }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod') }[$Trial]
 $pack = "BF1_Extra_$Trial"
 
 $ini = @{}
