@@ -8,8 +8,11 @@ param(
     [int]$Poll = 2,                              # how often to check, seconds
     [int]$WaitLog = 300,                         # how long to wait for the log to appear, seconds
     [string[]]$Names = @('BF1OFFLINE', 'bf1'),   # process names that may be closed
-    [string]$LogFile = (Join-Path $PSScriptRoot 'work\watchdog.log')
+    [string]$LogFile = ''                        # default: work\watchdog.log next to this script
 )
+
+# Windows PowerShell 5.1 leaves $PSScriptRoot empty inside param() defaults, so resolve it here.
+if (-not $LogFile) { $LogFile = Join-Path $PSScriptRoot 'work\watchdog.log' }
 
 try {
     $started = Get-Date

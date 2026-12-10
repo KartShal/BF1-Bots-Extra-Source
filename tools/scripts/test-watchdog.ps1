@@ -130,6 +130,23 @@ try {
     $linesC = Get-LogLines $logC
     if (@($linesC | Where-Object { $_ -match ' no log$' }).Count -eq 0) { $problemsC += 'no "no log" line in watchdog.log' }
     Show-Result 'C' $problemsC $logC
+
+    # Case D: started the way the menu starts it, without -LogFile. The default log path must work
+    # (Windows PowerShell 5.1 leaves $PSScriptRoot empty in param() defaults). A copy of the script
+    # runs from a temp folder so the real files\work\watchdog.log stays untouched.
+    $dirD = Join-Path $base 'D'
+    New-Item -ItemType Directory -Force -Path $dirD | Out-Null
+    $copyD = Join-Path $dirD 'watchdog.ps1'
+    Copy-Item -LiteralPath $watchdog -Destination $copyD
+    $logD = Join-Path $dirD 'work\watchdog.log'
+    $watchD = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
+        '-File', "`"$copyD`"", '-Reports', "`"$dirD`"", '-WaitLog', '3', '-Poll', '1') -WindowStyle Hidden -PassThru
+    [void]$started.Add($watchD)
+    $problemsD = @()
+    if (-not $watchD.WaitForExit(15000)) { $problemsD += 'watchdog still running after 15 s' }
+    elseif ($watchD.ExitCode -ne 0) { $problemsD += "watchdog exit code $($watchD.ExitCode)" }
+    if (@(Get-LogLines $logD | Where-Object { $_ -match ' no log$' }).Count -eq 0) { $problemsD += 'no "no log" line in the default work\watchdog.log' }
+    Show-Result 'D' $problemsD $logD
 }
 catch {
     Write-Output ("test error: " + $_.Exception.Message)
