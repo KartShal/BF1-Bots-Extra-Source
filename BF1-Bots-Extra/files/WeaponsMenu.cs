@@ -278,9 +278,9 @@ internal sealed class WeaponsWindow : DarkWindow {
         kindBox.Width = 260;
         TextBlock kindLabel = Ui.Label(Say("Класс:", "Class:", "Clase:"));
         kindLabel.Margin = new Thickness(0, 0, 10, 0);
-        TextBlock hint = Ui.Note(Say("Пустая клетка — как в игре. Перезарядка, затвор и скорость пули: ×2 — вдвое быстрее. Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем. Взрыв и радиус: только у взрывных снарядов.",
-                                     "Empty cell = as in the game. Reload, bolt and bullet speed: ×2 = twice as fast. Recoil and spread: ×0.5 = half, 0 = none. Blast and radius: explosive rounds only.",
-                                     "Celda vacía = como el juego. Recarga, cerrojo y velocidad de bala: ×2 = el doble de rápido. Retroceso y dispersión: ×0,5 = la mitad, 0 = nada. Explosión y radio: solo proyectiles explosivos."));
+        TextBlock hint = Ui.Note(Say("Пустая клетка — как в игре. Перезарядка, затвор и скорость пули: ×2 — вдвое быстрее. Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем. Перегрев: ×2 — вдвое больше выстрелов до перегрева, ×0,5 — вдвое меньше, 0 — без перегрева. Взрыв и радиус: только у взрывных снарядов.",
+                                     "Empty cell = as in the game. Reload, bolt and bullet speed: ×2 = twice as fast. Recoil and spread: ×0.5 = half, 0 = none. Overheat: ×2 = twice as many shots before it overheats, ×0.5 = half, 0 = no overheat. Blast and radius: explosive rounds only.",
+                                     "Celda vacía = como el juego. Recarga, cerrojo y velocidad de bala: ×2 = el doble de rápido. Retroceso y dispersión: ×0,5 = la mitad, 0 = nada. Sobrecalentamiento: ×2 = el doble de disparos antes de sobrecalentarse, ×0,5 = la mitad, 0 = sin sobrecalentar. Explosión y radio: solo proyectiles explosivos."));
         hint.Width = 760;
         hint.Margin = new Thickness(24, 0, 0, 0);
         hint.VerticalAlignment = VerticalAlignment.Center;
@@ -328,7 +328,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             Say("Разброс ×", "Spread ×", "Dispersión ×"),
             Say("Скорость пули ×", "Bullet speed ×", "Velocidad bala ×"),
             Say("Дробь", "Pellets", "Perdigones"),
-            Say("Без перегрева", "No overheat", "Sin sobrecalentar"),
+            Say("Перегрев ×", "Overheat ×", "Sobrecalentamiento ×"),
             Say("Урон взрыва ×", "Blast damage ×", "Daño explosión ×"),
             Say("Радиус взрыва ×", "Blast radius ×", "Radio explosión ×"),
         };
@@ -376,7 +376,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             bool editable = (key != "pellets" || w.Pellets > 1) && (key != "bolt" || w.Bolt);
             g.Children.Add(Ui.At(CellBox(w, key, editable), c));
         }
-        g.Children.Add(Ui.At(HeatCell(w), ColHeat));
+        g.Children.Add(Ui.At(CellBox(w, "heat", w.Heat), ColHeat));
         for (int c = ColBlast; c <= ColRadius; c++) {
             string key = ColKeys[c];
             g.Children.Add(Ui.At(CellBox(w, key, w.Blast.Length > 0), c));
@@ -400,20 +400,6 @@ internal sealed class WeaponsWindow : DarkWindow {
         box.TextChanged += delegate { if (!loading) Typed(w, key, box); };
         box.GotKeyboardFocus += delegate { ShowStatus(w); };
         return box;
-    }
-
-    // The heat cell: a tick (no overheat); not editable: an empty dim block.
-    private UIElement HeatCell(WeaponInfo w) {
-        if (!w.Heat) return new Border { Margin = CellMargin, Background = Ui.Disabled };
-        CheckBox tick = new CheckBox {
-            Style = (Style)Application.Current.FindResource("Tick"),
-            IsChecked = Stored(w.Asset, "heat") != null,
-            Margin = CellMargin
-        };
-        tick.Checked += delegate { if (!loading) SetStored(w.Asset, "heat", "0"); };
-        tick.Unchecked += delegate { if (!loading) SetStored(w.Asset, "heat", null); };
-        tick.GotKeyboardFocus += delegate { ShowStatus(w); };
-        return tick;
     }
 
     // Paints a cell: red when its text is wrong, orange when it holds a value.

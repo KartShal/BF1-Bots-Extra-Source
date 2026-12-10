@@ -275,7 +275,11 @@ internal static class Tool {
                                 foreach (string s in sways) Add(rules, s, @"\.(MinAngle|MaxAngle|IncreasePerShot)$", "mul", v);
                                 break;
                             case "pellets": Add(rules, asset, @"\.Shot\.NumberOfBulletsPerShell$", "pellets", v); break;
-                            case "heat": if (v == 0) Add(rules, asset, @"\.OverHeat\.HeatPerBullet$", "set", 0); break;
+                            // heat: 0 = no overheat; ×2 = half the heat per shot, so twice as many shots before it overheats.
+                            case "heat":
+                                if (v == 0) Add(rules, asset, @"\.OverHeat\.HeatPerBullet$", "set", 0);
+                                else if (v > 0) Add(rules, asset, @"\.OverHeat\.HeatPerBullet$", "mulpos", 1 / v);
+                                break;
                             case "blast":
                                 foreach (string s in Projectiles(am, asset)) {
                                     Add(rules, s, @"^VeniceExplosionEntityData#\d+\.BlastDamage$", "mul", v);
