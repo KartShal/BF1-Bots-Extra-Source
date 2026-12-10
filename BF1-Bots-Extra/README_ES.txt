@@ -95,7 +95,7 @@ Bots de élite (opcional, requiere el parche IA)
    parche, no viene en este archivo. Las clases, el número por equipo y la pausa entre bots de
    élite se ajustan en el parche (bf1bot_tweaks.ini, sección [elite_kits]); el menú solo los
    activa o desactiva al pulsar JUGAR. Incluye dos mods pequeños: el lanzallamas recibe un
-   cargador de 500 (con el infinito los bots no disparaban; tu HUD también muestra el cargador)
+   cargador de 9999, que en la práctica no se acaba (con el infinito los bots no disparaban; tu HUD también muestra el cargador)
    y su IA sigue disparando. Los bots Cazatanques disparan pero casi nunca aciertan (la puntería
    del mod de bots), así que deja AntiTank fuera de las clases.
 

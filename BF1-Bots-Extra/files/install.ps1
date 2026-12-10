@@ -163,7 +163,7 @@ if ($Elite -eq 'y') { $mods += 'BF1-Elite-Classes.fbmod'; $mods += 'BF1-Elite-Sw
 if ($Armor -eq 'y') { $mods += 'BF1-Elite-Armor.fbmod' }
 # Elite bots: the AI patch gives some bots an elite kit at spawn. It needs its own resources mod, made on this PC by the
 # patch's 'Prepare Elite Resources' tool and copied to files\mods, plus two of ours: the flamethrower gets a real magazine
-# (500 instead of -1, which the bot mod takes for no weapon) and its AI data lets the bots keep firing.
+# (9999 instead of -1, which the bot mod takes for no weapon) and its AI data lets the bots keep firing.
 if ($EliteBots -eq 'y') {
     if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod'))) { Stop-Install $t.noEliteBots }
     $mods += 'BF1-Bot-Elite-Deploy.fbmod'; $mods += 'BF1-Elite-Bot-AI.fbmod'; $mods += 'BF1-Elite-Bot-Flame-Ammo.fbmod'

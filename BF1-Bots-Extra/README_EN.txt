@@ -87,7 +87,7 @@ Elite bots (optional, needs the AI patch)
    folder: make it with the patch's "Prepare Elite Resources" tool, it is not in this archive.
    Classes, number per team and the pause between elite bots are set in the patch's settings
    (bf1bot_tweaks.ini, section [elite_kits]); the menu only switches them on and off at PLAY.
-   Two small mods come with it: the flamethrower gets a magazine of 500 (bots did not fire it
+   Two small mods come with it: the flamethrower gets a magazine of 9999, which in practice never runs out (bots did not fire it
    with the endless one; your HUD shows the magazine too) and its AI keeps firing. Tank Hunter
    bots fire but hardly ever hit (the bot mod's aiming), so leave AntiTank out of the classes.
 
