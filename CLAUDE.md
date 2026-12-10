@@ -60,6 +60,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1
 
 Меню проверяется сборкой той же строкой `csc`, что в `START.bat`, с выводом во временную папку, без запуска.
 
+Статический разбор (после правок `.ps1` и `.py`; новых предупреждений быть не должно, ошибок уровня Error ноль):
+
+```powershell
+# PowerShell: модуль PSScriptAnalyzer (ставится Install-Module -Scope CurrentUser)
+Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\watchdog.ps1 -Severity Error,Warning
+# Python: ruff (winget astral-sh.ruff; виден только в терминале пользователя, не в оболочке Claude)
+ruff check --output-format concise tools BF1-Bots-Extra .claude/hooks
+# сторож без игры (ожидается "watchdog test ok")
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-watchdog.ps1
+```
+
 Работает ли изменение в игре, проверяет только пользователь. Пока он не подтвердил, писать «не проверено в игре».
 
 ## Правила (обязательны для всех моделей)
