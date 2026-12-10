@@ -1,5 +1,5 @@
 diff --git a/proxy/chat_director.inc b/proxy/chat_director.inc
-index 366bd34..b4ee258 100644
+index 366bd34..07c98ec 100644
 --- a/proxy/chat_director.inc
 +++ b/proxy/chat_director.inc
 @@ -73,6 +73,8 @@ enum ChatCategory {
@@ -102,7 +102,30 @@ index 366bd34..b4ee258 100644
      }
    }
  
-@@ -1709,11 +1740,14 @@ static void chat_schedule_backcap_locked(char flag_letter, uint8_t team, ULONGLO
+@@ -1599,7 +1630,9 @@ static bool chat_model_is_tank(const char *m) {
+          chat_str_has_ci(m, "artillerytruck") || chat_str_has_ci(m, "armoredtruck") ||
+          chat_str_has_ci(m, "assaulttruck") || chat_str_has_ci(m, "stchamond") ||
+          chat_str_has_ci(m, "a7v") || chat_str_has_ci(m, "mk5") ||
+-         chat_str_has_ci(m, "ft17") || chat_str_has_ci(m, "poutilov");
++         chat_str_has_ci(m, "ft17") || chat_str_has_ci(m, "poutilov") ||
++         chat_str_has_ci(m, "markiv") || chat_str_has_ci(m, "markv") || chat_str_has_ci(m, "armoredcar") ||
++         chat_str_has_ci(m, "romfell") || chat_str_has_ci(m, "renault");
+ }
+ 
+ static bool chat_model_is_plane(const char *m) {
+@@ -1607,7 +1640,10 @@ static bool chat_model_is_plane(const char *m) {
+          chat_str_has_ci(m, "fighter") || chat_str_has_ci(m, "2seater") ||
+          chat_str_has_ci(m, "gotha") || chat_str_has_ci(m, "ilya") ||
+          chat_str_has_ci(m, "albatros") || chat_str_has_ci(m, "sopwith") ||
+-         chat_str_has_ci(m, "halberstadt") || chat_str_has_ci(m, "dr1");
++         chat_str_has_ci(m, "halberstadt") || chat_str_has_ci(m, "dr1") ||
++         chat_str_has_ci(m, "airco") || chat_str_has_ci(m, "bristol") || chat_str_has_ci(m, "rumpler") ||
++         chat_str_has_ci(m, "brandenburg") || chat_str_has_ci(m, "fokker") || chat_str_has_ci(m, "caproni") ||
++         chat_str_has_ci(m, "spad") || chat_str_has_ci(m, "pfalz");
+ }
+ 
+ /* Live scan of currently manned vehicles on the map (prevents tank/plane complaints when none exist!) */
+@@ -1709,11 +1745,14 @@ static void chat_schedule_backcap_locked(char flag_letter, uint8_t team, ULONGLO
      snprintf(formatted, sizeof(formatted), "%s", raw);
    }
    chat_cat_cd_until[CHAT_CAT_BACKCAP] = now + (65000u * 100u) / chat_dir_freq_pct;
@@ -117,7 +140,7 @@ index 366bd34..b4ee258 100644
  /* Called from respawn_round_phase to detect end-of-round GG wave */
  static void humanizer_on_round_phase(unsigned generation, unsigned phase, unsigned warmup, double remaining) {
    (void)warmup;
-@@ -1841,6 +1875,8 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+@@ -1841,6 +1880,8 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
      }
    }
  
@@ -126,7 +149,7 @@ index 366bd34..b4ee258 100644
    /* Opening hype & strictly team-matched faction battle cries (stricter: wait >=8s and >=6 bots) */
    if (!chat_opening_sent && owned >= 6 && local_player && playing_team(local_team) &&
        now - chat_round_start_ms >= 8000u) {
-@@ -1869,7 +1905,7 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+@@ -1869,7 +1910,7 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
      unsigned goals = spot_int(p1_mod + 0x7f3898);
      if (goals > 64) goals = 64;
      unsigned active_cnt = 0, active_unowned = 0, future_unowned = 0;
@@ -135,7 +158,7 @@ index 366bd34..b4ee258 100644
      for (unsigned gi = 0; gi < goals; ++gi) {
        Addr obj = spot_ptr(p1_mod + 0x3145a0 + 56u * gi);
        if (!obj) continue;
-@@ -1890,6 +1926,10 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+@@ -1890,6 +1931,10 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
            chat_flag_prev_owner[gi] == local_team && owner == enemy_team && !backcap_letter) {
          backcap_letter = letter;
        }
@@ -146,7 +169,7 @@ index 366bd34..b4ee258 100644
        chat_flag_prev_owner[gi] = (uint8_t)(owner <= 2 ? owner : 0);
      }
      if (active_cnt > 0) chat_flag_owners_seeded = true;
-@@ -1897,6 +1937,10 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+@@ -1897,6 +1942,10 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
      if (backcap_letter && !chat_gg_sent) {
        chat_schedule_backcap_locked(backcap_letter, (uint8_t)local_team, now);
      }
@@ -157,7 +180,7 @@ index 366bd34..b4ee258 100644
  
      /* Final-sector last-flag cry: ONLY in Operations final sector (no future unowned flags),
         only 1 active unowned flag left, AND live attacker tickets < 40! */
-@@ -1932,7 +1976,7 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+@@ -1932,7 +1981,7 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
        unsigned roll = chat_rand_u32() % 100;
        if (roll < 34 && now >= chat_cat_cd_until[CHAT_CAT_MEME_OPEN]) {
          /* BF1 Asia-server paired meme + matching follow-ups (皇帝/皇服/蜘蛛人/薯条/萌新钓鱼等) */
@@ -166,7 +189,7 @@ index 366bd34..b4ee258 100644
        } else if (roll < 44 && now - chat_round_start_ms >= 60000u &&
                   now >= chat_cat_cd_until[CHAT_CAT_ARGUE_OPEN]) {
          chat_schedule_argument_locked(-1, 1, -1, 2, now);
-@@ -1990,13 +2034,16 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+@@ -1990,13 +2039,16 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
      uint32_t sender_slot = 0xFFFFFFFFu;
      uint8_t alive = 1;
      bool ignore_cd = (due.cat == CHAT_CAT_ARGUE_ESCALATE || due.cat == CHAT_CAT_ARGUE_REPLY);
@@ -184,7 +207,7 @@ index 366bd34..b4ee258 100644
        if (ok) llm_record_history(due.channel == CHAT_CH_TEAM ? "TEAM" : "ALL",
                                   bname[0] ? bname : "Bot", due.text);
        plog("humanizer_chat queued=%u cat=%u ch=%u bot=%d slot=%u alive=%u name=%s text=%s",
-@@ -2029,7 +2076,11 @@ static void configure_chat_director(Addr mod, const WCHAR *ini) {
+@@ -2029,7 +2081,11 @@ static void configure_chat_director(Addr mod, const WCHAR *ini) {
    bool sig_ok = spot_bytes(mod + CHAT_BRIDGE_CTX_RVA, "\x48\x89\x5c\x24\x08\x48\x89\x6c\x24\x10", 10) &&
                  spot_bytes(mod + CHAT_ENQUEUE_RVA,    "\x48\x89\x5c\x24\x08\x48\x89\x74\x24\x10", 10);
    chat_dir_ready = sig_ok;
