@@ -1,0 +1,275 @@
+diff --git a/proxy/chat_director.inc b/proxy/chat_director.inc
+index 366bd34..b4ee258 100644
+--- a/proxy/chat_director.inc
++++ b/proxy/chat_director.inc
+@@ -73,6 +73,8 @@ enum ChatCategory {
+   CHAT_CAT_MAP_GRAPPA,
+   CHAT_CAT_MAP_TSARITSYN,
+   CHAT_CAT_MAP_GENERIC,
++  CHAT_CAT_FLAG_TAKEN, CHAT_CAT_TANK_KILLED, CHAT_CAT_TANK_LOST, CHAT_CAT_PLANE_DOWN, CHAT_CAT_PLANE_LOST,
++  CHAT_CAT_BEHEMOTH_OURS, CHAT_CAT_BEHEMOTH_ENEMY, CHAT_CAT_KILL, CHAT_CAT_DIED, CHAT_CAT_STREAK,
+   CHAT_CAT_COUNT
+ };
+ 
+@@ -122,6 +124,7 @@ typedef struct {
+   uint8_t team_pref;       /* 0=any, 1=team1, 2=team2 */
+   uint8_t channel;
+   uint8_t cat;
++  uint8_t lock;
+   char text[128];
+ } PendingChatMsg;
+ 
+@@ -812,6 +815,16 @@ static int chat_parse_category(const char *name) {
+   if (!_stricmp(name, "MAP_GRAPPA")) return CHAT_CAT_MAP_GRAPPA;
+   if (!_stricmp(name, "MAP_TSARITSYN")) return CHAT_CAT_MAP_TSARITSYN;
+   if (!_stricmp(name, "MAP_GENERIC")) return CHAT_CAT_MAP_GENERIC;
++  if (!_stricmp(name, "FLAG_TAKEN")) return CHAT_CAT_FLAG_TAKEN;
++  if (!_stricmp(name, "TANK_KILLED")) return CHAT_CAT_TANK_KILLED;
++  if (!_stricmp(name, "TANK_LOST")) return CHAT_CAT_TANK_LOST;
++  if (!_stricmp(name, "PLANE_DOWN")) return CHAT_CAT_PLANE_DOWN;
++  if (!_stricmp(name, "PLANE_LOST")) return CHAT_CAT_PLANE_LOST;
++  if (!_stricmp(name, "BEHEMOTH_OURS")) return CHAT_CAT_BEHEMOTH_OURS;
++  if (!_stricmp(name, "BEHEMOTH_ENEMY")) return CHAT_CAT_BEHEMOTH_ENEMY;
++  if (!_stricmp(name, "KILL")) return CHAT_CAT_KILL;
++  if (!_stricmp(name, "DIED")) return CHAT_CAT_DIED;
++  if (!_stricmp(name, "STREAK")) return CHAT_CAT_STREAK;
+   return -1;
+ }
+ 
+@@ -1175,6 +1188,8 @@ static unsigned chat_copy_battle_events(ULONGLONG now, char out[][128], unsigned
+   return copied;
+ }
+ 
++#include "lang_mix.inc"
++
+ static void chat_schedule_locked(uint8_t cat, uint8_t channel_override, int preferred_bot,
+                                  uint8_t team_pref, ULONGLONG delay_ms, const char *forced_text, ULONGLONG now) {
+   if (!chat_dir_enabled || !chat_dir_ready || chat_dir_style == 0) return;
+@@ -1195,7 +1210,8 @@ static void chat_schedule_locked(uint8_t cat, uint8_t channel_override, int pref
+         .preferred_bot = preferred_bot,
+         .team_pref = team_pref,
+         .channel = ch,
+-        .cat = cat
++        .cat = cat,
++        .lock = chat_next_lock
+       };
+       snprintf(chat_pending[i].text, sizeof(chat_pending[i].text), "%s", text);
+       return;
+@@ -1227,7 +1243,7 @@ static int chat_pick_bot_speaker(uint8_t team_pref, int preferred_bot, bool igno
+     Addr p = spot_ptr(p1_mod + 0xbb1c00 + 8u * (unsigned)preferred_bot);
+     unsigned tm = p ? spot_int(p + 0x1c34) : 0;
+     unsigned slot = p ? spot_int(p + 0x1d08) : UINT32_MAX;
+-    if (p && slot < 255 && playing_team(tm) && (!team_pref || tm == team_pref) && owned_bot(p, tm) == preferred_bot) {
++    if (p && slot < 255 && playing_team(tm) && (!team_pref || tm == team_pref) && owned_bot(p, tm) == preferred_bot && world_speaker_ok(p)) {
+       *out_player = p;
+       *out_slot = slot;
+       *out_alive = spot_soldier_alive(spot_ptr(p + 0x1d18)) ? 1 : 0;
+@@ -1243,7 +1259,7 @@ static int chat_pick_bot_speaker(uint8_t team_pref, int preferred_bot, bool igno
+     unsigned tm = spot_int(p + 0x1c34);
+     unsigned slot = spot_int(p + 0x1d08);
+     if (slot >= 255 || !playing_team(tm) || (team_pref && tm != team_pref)) continue;
+-    if (owned_bot(p, tm) != (int)idx) continue;
++    if (owned_bot(p, tm) != (int)idx || !world_speaker_ok(p)) continue;
+     *out_player = p;
+     *out_slot = slot;
+     *out_alive = spot_soldier_alive(spot_ptr(p + 0x1d18)) ? 1 : 0;
+@@ -1420,6 +1436,14 @@ static void humanizer_on_kill(int shooter, int victim, Addr body) {
+     if (humanizer_grudge_count[victim] < 250) humanizer_grudge_count[victim]++;
+     grudge_for_nemesis = humanizer_grudge_count[victim];
+     chat_local_streak++;
++    if (chat_on && (chat_local_streak == 5 || chat_local_streak == 10) && now >= chat_cat_cd_until[CHAT_CAT_STREAK]) {
++      Addr sp = spot_ptr(p1_mod + 0xbb1c00 + 8u * (unsigned)victim);
++      unsigned st = sp ? spot_int(sp + 0x1c34) : 0;
++      if (playing_team(st)) {
++        chat_cat_cd_until[CHAT_CAT_STREAK] = now + 45000u;
++        chat_schedule_locked(CHAT_CAT_STREAK, CHAT_CH_ALL, -1, (uint8_t)st, chat_rand_range(1500, 3000), NULL, now);
++      }
++    }
+     chat_local_recent_kills[chat_local_recent_idx % 8] = now;
+     chat_local_recent_idx++;
+ 
+@@ -1564,6 +1588,13 @@ static void humanizer_on_kill(int shooter, int victim, Addr body) {
+                (chat_rand_u32() % 100u) < 5u && playing_team(tv) && playing_team(ts) && tv != ts) {
+       /* Small (~5%) chance on bot-vs-bot kill for the victim to flame the killer + bystander popcorn */
+       chat_schedule_argument_locked(victim, (uint8_t)tv, shooter, (uint8_t)ts, now);
++    } else if (playing_team(tv) && playing_team(ts) && tv != ts && now >= chat_cat_cd_until[CHAT_CAT_KILL] &&
++               (chat_rand_u32() % 100u) < 7u) {
++      chat_cat_cd_until[CHAT_CAT_KILL] = now + (14000u * 100u) / chat_dir_freq_pct;
++      if (chat_rand_u32() & 1u)
++        chat_schedule_locked(CHAT_CAT_KILL, CHAT_CH_TEAM, shooter, (uint8_t)ts, chat_rand_range(900, 2200), NULL, now);
++      else
++        chat_schedule_locked(CHAT_CAT_DIED, CHAT_CH_TEAM, victim, (uint8_t)tv, chat_rand_range(900, 2200), NULL, now);
+     }
+   }
+ 
+@@ -1709,11 +1740,14 @@ static void chat_schedule_backcap_locked(char flag_letter, uint8_t team, ULONGLO
+     snprintf(formatted, sizeof(formatted), "%s", raw);
+   }
+   chat_cat_cd_until[CHAT_CAT_BACKCAP] = now + (65000u * 100u) / chat_dir_freq_pct;
++  chat_flag_letter = flag_letter;
+   chat_schedule_locked(CHAT_CAT_BACKCAP, CHAT_CH_TEAM, -1, team, chat_rand_range(900, 2200), formatted, now);
+   chat_record_battle_event_locked(now, "Enemy back-capped Flag %c!", (char)toupper((unsigned char)flag_letter));
+   plog("humanizer_chat trigger=backcap flag=%c team=%u text=%s", flag_letter, (unsigned)team, formatted);
+ }
+ 
++#include "events_mix.inc"
++
+ /* Called from respawn_round_phase to detect end-of-round GG wave */
+ static void humanizer_on_round_phase(unsigned generation, unsigned phase, unsigned warmup, double remaining) {
+   (void)warmup;
+@@ -1841,6 +1875,8 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+     }
+   }
+ 
++  world_watch_vehicles(local_player, local_team, owned, now);
++
+   /* Opening hype & strictly team-matched faction battle cries (stricter: wait >=8s and >=6 bots) */
+   if (!chat_opening_sent && owned >= 6 && local_player && playing_team(local_team) &&
+       now - chat_round_start_ms >= 8000u) {
+@@ -1869,7 +1905,7 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+     unsigned goals = spot_int(p1_mod + 0x7f3898);
+     if (goals > 64) goals = 64;
+     unsigned active_cnt = 0, active_unowned = 0, future_unowned = 0;
+-    char backcap_letter = 0;
++    char backcap_letter = 0, taken_letter = 0;
+     for (unsigned gi = 0; gi < goals; ++gi) {
+       Addr obj = spot_ptr(p1_mod + 0x3145a0 + 56u * gi);
+       if (!obj) continue;
+@@ -1890,6 +1926,10 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+           chat_flag_prev_owner[gi] == local_team && owner == enemy_team && !backcap_letter) {
+         backcap_letter = letter;
+       }
++      if (chat_flag_owners_seeded && now - chat_round_start_ms >= 35000u &&
++          chat_flag_prev_owner[gi] != local_team && owner == local_team && !taken_letter) {
++        taken_letter = letter;
++      }
+       chat_flag_prev_owner[gi] = (uint8_t)(owner <= 2 ? owner : 0);
+     }
+     if (active_cnt > 0) chat_flag_owners_seeded = true;
+@@ -1897,6 +1937,10 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+     if (backcap_letter && !chat_gg_sent) {
+       chat_schedule_backcap_locked(backcap_letter, (uint8_t)local_team, now);
+     }
++    if (taken_letter && !chat_gg_sent && now >= chat_cat_cd_until[CHAT_CAT_FLAG_TAKEN]) {
++      chat_cat_cd_until[CHAT_CAT_FLAG_TAKEN] = now + (30000u * 100u) / chat_dir_freq_pct;
++      world_schedule_flag(CHAT_CAT_FLAG_TAKEN, taken_letter, (uint8_t)local_team, now);
++    }
+ 
+     /* Final-sector last-flag cry: ONLY in Operations final sector (no future unowned flags),
+        only 1 active unowned flag left, AND live attacker tickets < 40! */
+@@ -1932,7 +1976,7 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+       unsigned roll = chat_rand_u32() % 100;
+       if (roll < 34 && now >= chat_cat_cd_until[CHAT_CAT_MEME_OPEN]) {
+         /* BF1 Asia-server paired meme + matching follow-ups (皇帝/皇服/蜘蛛人/薯条/萌新钓鱼等) */
+-        chat_schedule_meme_chain_locked(now);
++        world_meme(now);
+       } else if (roll < 44 && now - chat_round_start_ms >= 60000u &&
+                  now >= chat_cat_cd_until[CHAT_CAT_ARGUE_OPEN]) {
+         chat_schedule_argument_locked(-1, 1, -1, 2, now);
+@@ -1990,13 +2034,16 @@ static void humanizer_chat_tick(Addr local_player, Addr world, unsigned generati
+     uint32_t sender_slot = 0xFFFFFFFFu;
+     uint8_t alive = 1;
+     bool ignore_cd = (due.cat == CHAT_CAT_ARGUE_ESCALATE || due.cat == CHAT_CAT_ARGUE_REPLY);
++    chat_speaker_lock = due.lock;
+     int bot_idx = chat_pick_bot_speaker(due.team_pref, due.preferred_bot, ignore_cd, now,
+                                         &bot_player, &sender_slot, &alive);
++    chat_speaker_lock = 0;
+     if (bot_idx >= 0) {
+       chat_bot_cd_until[bot_idx] = now + (due.cat == CHAT_CAT_GG ? 60000u : 22000u);
+-      bool ok = chat_dispatch_now(sender_slot, due.channel, alive, due.text);
+       char bname[64] = {0};
+       chat_read_player_name(bot_player, bname, sizeof(bname));
++      if (!due.lock) world_translate(due.cat, bname, due.text, sizeof(due.text));
++      bool ok = chat_dispatch_now(sender_slot, due.channel, alive, due.text);
+       if (ok) llm_record_history(due.channel == CHAT_CH_TEAM ? "TEAM" : "ALL",
+                                  bname[0] ? bname : "Bot", due.text);
+       plog("humanizer_chat queued=%u cat=%u ch=%u bot=%d slot=%u alive=%u name=%s text=%s",
+@@ -2029,7 +2076,11 @@ static void configure_chat_director(Addr mod, const WCHAR *ini) {
+   bool sig_ok = spot_bytes(mod + CHAT_BRIDGE_CTX_RVA, "\x48\x89\x5c\x24\x08\x48\x89\x6c\x24\x10", 10) &&
+                 spot_bytes(mod + CHAT_ENQUEUE_RVA,    "\x48\x89\x5c\x24\x08\x48\x89\x74\x24\x10", 10);
+   chat_dir_ready = sig_ok;
+-  if (chat_dir_ready) chat_load_custom_corpus(g_chat_corpus_path);
++  if (chat_dir_ready) {
++    chat_load_custom_corpus(g_chat_corpus_path);
++    world_load(g_chat_corpus_path);
++    plog("humanizer_chat world_lines=%u world_chains=%u", world_row_count, world_chain_count);
++  }
+   plog("humanizer_chat enabled=1 ready=%u style=%u freq_pct=%u flare_sec=%u custom_lines=%u builtin=%u",
+        (unsigned)chat_dir_ready, chat_dir_style, chat_dir_freq_pct,
+        chat_dir_flare_drought_sec, chat_custom_count, (unsigned)CHAT_BUILTIN_COUNT);
+diff --git a/proxy/proxy.c b/proxy/proxy.c
+index bd5159b..817a749 100644
+--- a/proxy/proxy.c
++++ b/proxy/proxy.c
+@@ -2574,6 +2574,9 @@ static const BYTE *scale_soldier_hit(const BYTE *hit, BYTE *local, const BYTE *f
+ }
+ 
+ static char bot_names[255][24];
++static uint8_t bot_name_lang[255];
++static uint8_t bot_names_section = LANG_US;
++static bool bot_names_mixed;
+ static unsigned name_count, name_seed;
+ static bool names_active, crate_active;
+ 
+@@ -2584,6 +2587,7 @@ static int is_ammo_crate(const char *asset_path) {
+ static void add_bot_name(const char *name, unsigned *count) {
+   for (unsigned i=0;i<*count;++i)
+     if (!_stricmp(name,bot_names[i])) return;
++  bot_name_lang[*count]=bot_names_section;
+   strcpy(bot_names[(*count)++],name);
+ }
+ 
+@@ -2613,6 +2617,12 @@ static void load_bot_names(const WCHAR *path) {
+       size_t n=strlen(start);
+       while (n && strchr(" \t\r\n",start[n-1])) start[--n]=0;
+       if (n==0 || n>23) continue;
++      if (start[0]=='#') {
++        int section=!_stricmp(start,"#RU") ? LANG_RU : !_stricmp(start,"#US") ? LANG_US :
++          !_stricmp(start,"#GB") ? LANG_GB : world_lang_code(start+1);
++        if (section>=0) { bot_names_section=(uint8_t)section; bot_names_mixed=true; }
++        continue;
++      }
+       bool clean=true;
+       for (size_t i=0;i<n;i++) if ((BYTE)start[i]<32 || start[i]==127) clean=false;
+       if (clean && MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,start,(int)n,NULL,0))
+@@ -2621,6 +2631,7 @@ static void load_bot_names(const WCHAR *path) {
+     fclose(file);
+   }
+   name_count=count;
++  bot_names_section=LANG_US;
+   for (unsigned i=0;count<255 && i<256;i++) {
+     char fallback[24];
+     unsigned slot=(name_seed+((name_seed>>8)|1u)*i)&255;
+@@ -2640,11 +2651,32 @@ static unsigned name_slot(unsigned i,unsigned count,unsigned generation) {
+   return (name_seed%count+generation%count+i*step)%count;
+ }
+ 
++/* Language of a bot by its name; everything is Russian when the names file has no sections. */
++static uint8_t bot_lang_of_name(const char *name) {
++  if (!bot_names_mixed) return LANG_RU;
++  for (unsigned i=0;i<255;i++) if (!_stricmp(name,bot_names[i])) return bot_name_lang[i];
++  return LANG_US;
++}
++
++static unsigned bot_mix_slot(unsigned number, unsigned generation) {
++  static const uint8_t pattern[10]={0,1,0,2,0,1,0,2,0,1};  /* 0 European, 1 American, 2 Russian */
++  unsigned place=(number-1)%10, group=pattern[place], before=0, per=0, n=0;
++  unsigned members[255];
++  for (unsigned i=0;i<10;i++) if (pattern[i]==group) { ++per; if (i<place) ++before; }
++  for (unsigned i=0;i<255;i++) {
++    unsigned g=bot_name_lang[i]==LANG_US ? 1 : bot_name_lang[i]==LANG_RU ? 2 : 0;
++    if (g==group) members[n++]=i;
++  }
++  if (!n) return name_slot(number-1,255,generation);
++  return members[name_slot(((number-1)/10*per+before)%n,n,generation)];
++}
++
+ static int bot_display_name(char *out, size_t size, const char *format, unsigned number) {
+   if (!number || number>255) return snprintf(out,size,format,number);
+   unsigned g=__atomic_load_n((unsigned *)(repair_mod+MOD_GENERATION),__ATOMIC_RELAXED);
+   unsigned slot=number<=name_count ? name_slot(number-1,name_count,g) :
+     name_count+name_slot(number-1-name_count,255-name_count,g);
++  if (bot_names_mixed) slot=bot_mix_slot(number,g);
+   return snprintf(out,size,"%s",bot_names[slot]);
+ }
+ 

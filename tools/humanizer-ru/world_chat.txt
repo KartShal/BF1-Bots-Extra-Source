@@ -1,0 +1,623 @@
+# Фразы ботов-европейцев и американцев, и русские фразы на новые события.
+# Раздел: [КАТЕГОРИЯ ЯЗЫК], в [CHAIN EN] одна строка = один разговор, реплики через " | ".
+
+# ---------- события: по-русски ----------
+[FLAG_TAKEN RU]
+%c наш!
+взяли %c, молодцы
+%c за нами, держим
+отлично, %c забрали
+%c чистый, дальше
+не бросайте %c
+вот так, %c наш
+[TANK_KILLED RU]
+танк подбит!
+минус их танк
+горит коробочка
+танк готов, красавцы
+сожгли броню
+наконец-то этот танк сдох
+ХА, ТАНК В ХЛАМ!
+[TANK_LOST RU]
+нашу броню сожгли
+танк потеряли
+эх, танк
+кто чинил танк? никто
+подбили наших
+без танка тяжко будет
+[PLANE_DOWN RU]
+самолет сбит!
+летчик отлетался
+минус птичка
+красиво падает
+сняли пилота
+НЕ ЛЕТАЙ ТУТ БОЛЬШЕ!
+[PLANE_LOST RU]
+наш самолет сбили
+пилота потеряли
+эх, наша авиация
+опять без неба
+летун, ну как так
+[BEHEMOTH_OURS RU]
+бегемот наш, погнали!
+наш бегемот на поле!
+садитесь на бегемота
+сейчас мы им покажем
+подмога пришла!
+[BEHEMOTH_ENEMY RU]
+у них бегемот!
+бегемот вражеский, прячьтесь
+гранаты и динамит на бегемота
+все по бегемоту!
+ну началось, бегемот
+[KILL RU]
+готов
+минус один
+снял его
+есть
+одним меньше
+лежит
+чисто
+[DIED RU]
+меня сняли
+убили, осторожно
+там сидит один
+я все
+не лезьте туда
+достали меня
+[STREAK RU]
+остановите его кто-нибудь
+он уже всех перестрелял
+вот этот зверь разошелся
+кто-нибудь снимите этого
+серия у него хорошая
+давайте толпой на него
+
+# ---------- английский ----------
+[OPENING EN]
+gl hf
+glhf everyone
+lets go boys
+good luck have fun
+nice map, lets do it
+take the middle first
+squad up
+no camping today lol
+medics stick together
+PUSH PUSH
+here we go again
+[FLARE EN]
+scouts flare pls
+need a flare
+cant see anything, flare
+someone spot them
+FLARE PLEASE
+snipers use your flares
+[CHEAT EN]
+sus
+that guy is cheating
+how did he see me
+wallhack much?
+nice aimbot
+report that guy
+HOW
+[CHEAT_REPLY EN]
+nah hes just good
+reported
+yeah looks sus
+skill issue mate
+every round someone says that
+admin pls
+[AIRBURST EN]
+mortars again
+stop the mortar spam
+bomber is back
+someone take the AA
+artillery is brutal
+got deleted from the sky
+GET THAT BOMBER
+[BANTER_TEAM EN]
+push the flag
+smoke and go
+need ammo here
+medic stay close
+flank left
+stop camping, take the point
+nade the windows
+play the objective guys
+[BACKCAP EN]
+they are taking %c
+we lost %c
+someone defend %c
+backcap on %c!
+one guy at %c, get him
+go back to %c
+%c is open, move
+[MEDIC_DEAD EN]
+medic!
+need a medic here
+revive pls
+medic im behind the box
+syringe pls
+dont leave me
+MEDIC PLEASE
+[NICE_SHOT EN]
+nice shot
+ns
+wow ok
+clean headshot
+fair enough
+what a shot
+HOW DID YOU HIT THAT
+[BANTER_TANK EN]
+tank move to the flag
+tank stop sniping
+we need that tank on point
+tankers where are you going
+repair that thing
+[BANTER_AIR EN]
+plane above us
+someone get on the AA
+shoot that plane
+where are our pilots
+heads up, strafing run
+[BANTER_ALL EN]
+ping is fine today
+great match so far
+love this game
+still the best ww1 shooter
+anyone lagging?
+one more and then sleep
+this map never gets old
+chaos lol
+[NEMESIS_VOW EN]
+i remember you
+you again
+next time its me
+im coming for you
+OK NOW ITS PERSONAL
+[NEMESIS_TAUNT EN]
+got you
+there you are
+payback
+we are even now
+remember me?
+[GG EN]
+gg
+gg wp
+good game all
+well played
+ggs
+gg guys, that was fun
+thanks for the game
+close one
+see you next map
+[ARGUE_OPEN EN]
+your team just camps
+nice bush wookie
+is the mortar all you got
+get out of the trench and fight
+3 of you on 1, wow
+[ARGUE_REPLY EN]
+check the scoreboard
+cry more
+says the guy with the mortar
+you were just dead lol
+type less aim better
+[ARGUE_ESCALATE EN]
+1v1 me at the flag
+come to the bridge, no tanks
+dont run then
+bayonets only, you and me
+[ARGUE_POPCORN EN]
+grabs popcorn
+here we go
+chat better than the game
+guys play the game
+fight fight fight
+[TRIPWIRE EN]
+whose tripwire is that
+blew up on a wire
+didnt see the mine
+mines at the door, careful
+who put that there
+[TRIPWIRE_REPLY EN]
+sorry thats mine
+oops
+that was for them i swear
+my bad
+lol sorry
+[DEATH_SALT EN]
+shotgun again
+in the back, nice
+from the corner, of course
+one shot, sure
+i had full health
+reloading at the worst time
+STOP CAMPING THAT CORNER
+[BAYONET_MASTER EN]
+that guy only bayonets
+bayonet demon on the map
+watch your backs
+shoot him, dont let him close
+respect, but ouch
+here he comes with the spade
+[LAST_FLAG_PUSH EN]
+last flag, everyone go
+now or never
+all nades on the point
+dont waste lives, push together
+ONE LAST PUSH!
+[MEME_OPEN EN]
+has anyone seen my horse
+im not camping, im holding
+my plan is perfect, trust me
+free tanks, slightly used
+i brought a spade to a gun fight
+who ordered the mustard gas
+im the squad, me and my echo
+gas mask on, i look amazing
+[MEME_FOLLOW EN]
+lol
+this
+so true
+im crying
+classic
++1
+[FACTION_FRA EN]
+vive la france, lets go
+blue coats forward
+chauchat jammed again
+[FACTION_GER EN]
+helmets on, move out
+stormtroopers with me
+hold the line
+[FACTION_UK EN]
+for king and country
+tea after the attack
+lee enfield ready
+[FACTION_USA EN]
+yanks are here
+lets go boys, usa!
+trench gun time
+[FACTION_ITA EN]
+avanti!
+villar perosa goes brrr
+mountains are ours
+[FACTION_AHU EN]
+for the emperor
+hold the trench boys
+[FACTION_OTT EN]
+hold the desert
+where is my camel
+[FACTION_RUS EN]
+urraaa
+mosin never fails
+[FACTION_BOL EN]
+forward comrades
+for the revolution
+[MAP_VERDUN EN]
+verdun is on fire as usual
+craters everywhere
+dont climb the hill alone
+[MAP_VAUX EN]
+this fort is a meat grinder
+grenades in every tunnel
+corridor is jammed again
+[MAP_ARGONNE EN]
+cant see a thing in these woods
+hold the bunkers
+the bushes are shooting
+[MAP_AMIENS EN]
+watch the windows
+the bridge is a trap, smoke it
+that train again
+[MAP_BALLROOM EN]
+shame to ruin this chateau
+garden is a kill zone
+windows, watch the windows
+[MAP_DESERT EN]
+sand everywhere
+nowhere to hide out here
+armored train, hide
+[MAP_GRAPPA EN]
+nice view up here
+dont fall off
+snipers on every rock
+[MAP_TSARITSYN EN]
+house to house here
+armored car on the street
+ruins everywhere
+[MAP_GENERIC EN]
+good map
+lots of room to fight
+[FLAG_TAKEN EN]
+we got %c
+%c is ours
+nice, %c capped
+hold %c
+%c clear, move on
+[TANK_KILLED EN]
+tank down!
+their tank is toast
+got the tank
+burn baby burn
+nice one on the tank
+[TANK_LOST EN]
+we lost our tank
+tank is gone
+rip tank
+who was repairing that? nobody
+[PLANE_DOWN EN]
+plane down!
+shot him out of the sky
+splash one
+bye bye pilot
+[PLANE_LOST EN]
+we lost a plane
+our pilot is down
+there goes the air force
+[BEHEMOTH_OURS EN]
+behemoth is ours!
+get on the behemoth
+now we show them
+reinforcements!
+[BEHEMOTH_ENEMY EN]
+they got a behemoth
+shoot the behemoth!
+dynamite on that thing
+oh no, here it comes
+[KILL EN]
+got one
+down
+he's done
+one less
+clear
+tango down
+[DIED EN]
+im down
+careful, one there
+dont go that way
+he got me
+[STREAK EN]
+someone stop that guy
+he is on a killing spree
+get him already
+that one is wild
+
+# ---------- немцы ----------
+[OPENING DE]
+viel glück allen
+los gehts
+auf gehts jungs
+[GG DE]
+gg, gutes spiel
+war geil, danke
+bis zur nächsten runde
+[MEDIC_DEAD DE]
+sani!
+sanitäter hier
+hilfe, wiederbeleben bitte
+[NICE_SHOT DE]
+guter schuss
+sauber
+nicht schlecht
+[DEATH_SALT DE]
+schon wieder von hinten
+ernsthaft?
+diese schrotflinte nervt
+[BANTER_TEAM DE]
+auf den punkt!
+rauch und los
+ich brauche munition
+[BACKCAP DE]
+sie nehmen %c ein
+%c verteidigen!
+[FLAG_TAKEN DE]
+%c gehört uns
+%c eingenommen, gut
+[TANK_KILLED DE]
+panzer erledigt!
+der panzer brennt
+[KILL DE]
+erwischt
+einer weniger
+[DIED DE]
+mich hats erwischt
+vorsicht da vorne
+
+# ---------- французы ----------
+[OPENING FR]
+bonne chance à tous
+allez on y va
+salut la team
+[GG FR]
+gg, bien joué
+belle partie, merci
+à la prochaine
+[MEDIC_DEAD FR]
+medecin !
+un soin ici svp
+releve moi
+[NICE_SHOT FR]
+joli tir
+bien vu
+pas mal du tout
+[DEATH_SALT FR]
+encore dans le dos
+sérieux ?
+ce fusil à pompe...
+[BANTER_TEAM FR]
+sur le point !
+fumigène et on fonce
+besoin de munitions
+[BACKCAP FR]
+ils prennent %c
+défendez %c !
+[FLAG_TAKEN FR]
+%c est à nous
+on a %c, bravo
+[TANK_KILLED FR]
+char détruit !
+leur char crame
+[KILL FR]
+eu un
+un de moins
+[DIED FR]
+je suis mort
+attention devant
+
+# ---------- поляки ----------
+[OPENING PL]
+powodzenia wszystkim
+no to lecimy
+cześć ekipa
+[GG PL]
+gg, dobra gra
+dzięki za grę
+do następnej
+[MEDIC_DEAD PL]
+medyk!
+pomocy, podnieś mnie
+medyk tutaj
+[NICE_SHOT PL]
+ładny strzał
+nieźle
+dobry cel
+[DEATH_SALT PL]
+znowu w plecy
+serio?
+ta strzelba mnie wykończy
+[BANTER_TEAM PL]
+na punkt!
+dym i do przodu
+potrzebuję amunicji
+[BACKCAP PL]
+biorą %c
+brońcie %c!
+[FLAG_TAKEN PL]
+%c jest nasze
+mamy %c
+[TANK_KILLED PL]
+czołg zniszczony!
+płonie ich czołg
+[KILL PL]
+mam go
+jeden mniej
+[DIED PL]
+dostałem
+uwaga z przodu
+
+# ---------- испанцы ----------
+[OPENING ES]
+suerte a todos
+vamos equipo
+buenas a todos
+[GG ES]
+gg, buena partida
+bien jugado
+hasta la próxima
+[MEDIC_DEAD ES]
+médico!
+ayuda aquí
+reanímame por favor
+[NICE_SHOT ES]
+buen tiro
+qué puntería
+nada mal
+[DEATH_SALT ES]
+otra vez por la espalda
+en serio?
+maldita escopeta
+[BANTER_TEAM ES]
+al punto!
+humo y adelante
+necesito munición
+[BACKCAP ES]
+están tomando %c
+defended %c!
+[FLAG_TAKEN ES]
+%c es nuestro
+tenemos %c
+[TANK_KILLED ES]
+tanque destruido!
+arde su tanque
+[KILL ES]
+uno menos
+lo tengo
+[DIED ES]
+me dieron
+cuidado ahí
+
+# ---------- итальянцы ----------
+[OPENING IT]
+buona fortuna a tutti
+andiamo ragazzi
+ciao a tutti
+[GG IT]
+gg, bella partita
+ben giocato
+alla prossima
+[MEDIC_DEAD IT]
+medico!
+aiuto qui
+rianimami per favore
+[NICE_SHOT IT]
+bel colpo
+che mira
+non male
+[DEATH_SALT IT]
+ancora alle spalle
+sul serio?
+maledetto fucile a pompa
+[BANTER_TEAM IT]
+sul punto!
+fumo e avanti
+servono munizioni
+[BACKCAP IT]
+stanno prendendo %c
+difendete %c!
+[FLAG_TAKEN IT]
+%c è nostro
+preso %c
+[TANK_KILLED IT]
+carro distrutto!
+il loro carro brucia
+[KILL IT]
+preso
+uno in meno
+[DIED IT]
+mi hanno preso
+attenti lì davanti
+
+# ---------- разговоры по-английски ----------
+[CHAIN EN]
+is there an admin here | admin is asleep | admin sees everything | hi admin then
+who took the last plane | me, why | you cant even fly | but i crash beautifully
+medic where were you | looking for ammo | youre a medic | thats why i found none
+who shot our tank | not me, it was recoil | recoil shoots backwards now? | old tank, it happens
+i got the sniper on the hill | nice | it was ours | oh
+horse stuck in the trench | push it | its looking at me | its your trench now
+why are we losing | because youre typing | so are you | fair point
+cover me, going in | covering | why are you shooting backwards | its interesting there too
+that mg wont let me pass | go around | theres another one | ok lets sit and chat
+anyone got dynamite | i have three | go to the tank | running, remember me
+how many tickets left | dont look | that bad? | play like its your last
+my helmet has a hole | free air conditioning | not funny | youll get a new one
+who is last in the airship | me | jump, its burning | wheres the parachute
+smoke at your own feet | its for atmosphere | i cant see anyone | nobody sees you either
+flamethrower in the corridor | split up | where, its a dead end | was nice knowing you
+i revived and charged | did you take a gun | what gun | i see
+why is the tank driving backwards | tactics | panic | tactical panic
+they all ride horses | thats cavalry | and us | walking cavalry
+i almost reached the flag | what happened | almost | right
+sergeant, orders? | dont die | what if too late | then dont die again
+my gun jammed | use the spade | against a tank? | believe in yourself
+who put a mine at our spawn | just in case | the case was me | so it works
+the grenade came back | its a boomerang | who threw it | echo of war
+anyone want tea after this | i brought biscuits | me too | then survive
+where is point b | where everyone dies | more precisely | follow the screaming
+gunner in the tank? | here | why not shooting | enjoying the view
+enemy tank around the corner | how many | one, very angry | ill take the other side
+you were shooting my plane | looked like theirs | it has our colors | im colorblind
+who is the oldest player here | played since beta | how was it back then | same, but laggier

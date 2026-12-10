@@ -2,14 +2,15 @@
 
 Usage: python -I apply.py <fork-folder> <out-folder>
 
-Reads the fork's own chat_director.inc and tactical_routing.inc from git (so it can be run again),
-replaces every built-in phrase and conversation with Russian ones from chat_ru.txt, in the same
-number, and writes bf1bot_chat_corpus.txt and bf1bot_names.txt to <out-folder>.
-Then build the proxy as usual (proxy/build.ps1) and copy the two text files to the game folder.
+Restores the fork's proxy sources (so it can be run again), hooks in code.patch with lang_mix.inc and
+events_mix.inc, replaces every built-in phrase and conversation with Russian ones from chat_ru.txt in
+the same number, and writes bf1bot_chat_corpus.txt, bf1bot_chat_world.txt and bf1bot_names.txt to
+<out-folder>. Then build the proxy as usual (proxy/build.ps1) and copy the three files to the game folder.
 """
 import collections
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -21,6 +22,17 @@ problems = []
 
 def original(path):
     return subprocess.check_output(['git', '-C', fork, 'show', 'HEAD:' + path]).decode('utf-8')
+
+
+def current(path):
+    with open(os.path.join(fork, path), 'rb') as f:
+        return f.read().decode('utf-8').replace('\r\n', '\n')
+
+
+subprocess.check_call(['git', '-C', fork, 'checkout', '-q', '--', 'proxy'])
+subprocess.check_call(['git', '-C', fork, 'apply', '--whitespace=nowarn', os.path.join(HERE, 'code.patch')])
+for name in ('lang_mix.inc', 'events_mix.inc'):
+    shutil.copyfile(os.path.join(HERE, name), os.path.join(fork, 'proxy', name))
 
 
 def cstr(text):
@@ -52,7 +64,7 @@ def same(cat):
 
 
 # --- the original phrases: built into the library and in the corpus file ---
-director = original('proxy/chat_director.inc')
+director = current('proxy/chat_director.inc')
 start = director.index('static const BuiltinChatLine chat_builtin[] = {')
 end = director.index('\n};', start)
 built = re.findall(r'\{CHAT_CAT_(\w+),\s*CHAT_CH_(\w+),\s*(\d),\s*' + STR + r'\}', director[start:end])
@@ -113,7 +125,7 @@ for (style, parts), russian in zip(old_chains, chains):
 director = (director[:start] + '\n'.join(table) + director[end:chain_start]
             + '\n'.join(chain_table) + director[chain_end:])
 
-routing = original('proxy/tactical_routing.inc')
+routing = current('proxy/tactical_routing.inc')
 replies = {
     '"[route] switched mode -> %s"': '"[route] режим: %s"',
     '"[mark] usage: !mark attack|defend <flag> <name> | !mark zone <avoid|hot|fast> <r> <name>"':
@@ -135,12 +147,41 @@ for index, (cat, channel, style) in enumerate(corpus):
     too_long(text, 95)
     lines.append('%s | %s | %s | %s' % (cat, channel, style, text))
 
-names = [n.strip() for n in open(os.path.join(HERE, 'bot_names_ru.txt'), encoding='utf-8-sig') if n.strip()]
-for name in names:
+# the other languages, and Russian lines for the new events
+section, world, events = None, [], 0
+for line in open(os.path.join(HERE, 'world_chat.txt'), encoding='utf-8-sig'):
+    line = line.strip()
+    if not line or line.startswith('#'):
+        continue
+    header = re.fullmatch(r'\[([A-Z_]+) ([A-Z]{2})\]', line)
+    if header:
+        section = header.groups()
+        continue
+    cat, lang = section
+    if cat == 'CHAIN':
+        parts = [p.strip() for p in line.split('|') if p.strip()]
+        for part in parts:
+            too_long(part, 95)
+        world.append('CHAIN | %s | %s' % (lang, ' | '.join(parts)))
+    elif lang == 'RU':
+        too_long(line, 95)
+        lines.append('%s | TEAM | 1 | %s' % (cat, line))
+        events += 1
+    else:
+        too_long(line, 95)
+        world.append('%s | %s | %s' % (cat, lang, line))
+english = {w.split(' | ')[0] for w in world if w.split(' | ')[1] == 'EN'}
+missing = sorted(({same(c) for c in phrases if c != 'CHAIN'}) - english)
+if missing:
+    problems.append('no English lines for ' + ', '.join(missing))
+
+names = [n.strip() for n in open(os.path.join(HERE, 'bot_names.txt'), encoding='utf-8-sig') if n.strip()]
+nicks = [n for n in names if not re.fullmatch(r'#[A-Z]{2}', n)]
+for name in nicks:
     too_long(name, 23)
-duplicates = [n for n, c in collections.Counter(n.lower() for n in names).items() if c > 1]
-if duplicates or len(names) > 255:
-    problems.append('names: %d, duplicates %s' % (len(names), duplicates))
+duplicates = [n for n, c in collections.Counter(n.lower() for n in nicks).items() if c > 1]
+if duplicates or len(nicks) > 255:
+    problems.append('names: %d, duplicates %s' % (len(nicks), duplicates))
 
 if problems:
     sys.exit('\n'.join(problems))
@@ -155,6 +196,8 @@ os.makedirs(out, exist_ok=True)
 write(os.path.join(fork, 'proxy', 'chat_director.inc'), director)
 write(os.path.join(fork, 'proxy', 'tactical_routing.inc'), routing)
 write(os.path.join(out, 'bf1bot_chat_corpus.txt'), '\n'.join(lines) + '\n')
+write(os.path.join(out, 'bf1bot_chat_world.txt'), '\n'.join(world) + '\n')
 write(os.path.join(out, 'bf1bot_names.txt'), '\n'.join(names) + '\n')
 print('built-in %d, corpus %d, conversations %d (%d lines), total %d; names %d'
-      % (len(built), len(corpus), len(chains), spoken, len(built) + len(corpus) + spoken, len(names)))
+      % (len(built), len(corpus), len(chains), spoken, len(built) + len(corpus) + spoken, len(nicks)))
+print('other languages: %d lines and conversations; new Russian event lines: %d' % (len(world), events))
