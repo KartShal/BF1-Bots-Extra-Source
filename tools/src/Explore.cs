@@ -160,6 +160,7 @@ internal static class Tool {
             return;
         }
         Regex types = new Regex(args.Length > 4 ? args[4] : ".", RegexOptions.IgnoreCase);
+        bool deep = Environment.GetEnvironmentVariable("EXPLORE_DEEP") == "1";
         EbxAsset asset = am.GetEbx(entry);
         all = asset.Objects.ToList();
         foreach (object o in asset.Objects)
@@ -170,6 +171,8 @@ internal static class Tool {
         foreach (object o in asset.Objects) {
             if (!types.IsMatch(o.GetType().Name)) continue;
             StringBuilder line = new StringBuilder(Short(o));
+            // The first 8 characters of an exported object's guid: what "name#xxxxxxxx" in other files points at.
+            if (deep && ((dynamic)o).GetInstanceGuid().IsExported) line.Append(" #").Append(((Guid)((dynamic)o).GetInstanceGuid().ExportedGuid).ToString().Substring(0, 8));
             foreach (PropertyInfo p in o.GetType().GetProperties()) {
                 if (p.Name.StartsWith("__") || p.Name == "Flags" || p.Name.Contains("Enlighten") || p.Name.Contains("Cast") || p.Name.Contains("Lightmap") || p.Name.Contains("Radiosity")) continue;
                 object v = p.GetValue(o, null);

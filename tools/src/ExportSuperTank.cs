@@ -1,10 +1,10 @@
-// Trial mod: the French super tank (Char 2C) takes the place of the assault tank (Saint-Chamond) in the
-// tank choice of the deploy screen, for every side.
-// Usage: ExportSuperTank.exe <frostyEditorDir> <gameDir> <outputDir>
-//  - the super tank gets the assault tank's loadout file, which carries the tank class the menu offers;
-//  - its five weapon groups are switched on when their own unlocks are NOT equipped (that file does not
-//    hold them, so they would stay off);
-//  - the tank spawn points and both vehicle lists load the super tank's bundle where they loaded the Saint-Chamond's.
+// Trial mod: the French super tank (Char 2C) gets its own parking spot at both bases of Sinai Desert.
+// Usage: ExportSuperTank.exe <frostyEditorDir> <gameDir> <outputDir>   (used together with ExportBehemoth's mod)
+//  - Sinai's armored-train spawner file gets the CONTENT of the super tank's spawner, under the train's own ids:
+//    the map and its network list stay as they are, and the tank's files load the way they do on Soissons;
+//  - the two train spots are moved from the rails to flat ground at the two bases;
+//  - the spawner's "one of this vehicle on the map" limit becomes two, so that both teams get one (also on Soissons).
+// Choosing the Char 2C from the deploy screen instead of another tank crashed the game, hence a parking spot.
 // Everything is changed in the ORIGINAL bytes. Game files are only read. The .fbmod is verified by reading it back.
 using System;
 using System.Collections;
@@ -53,12 +53,21 @@ internal sealed class Logger : ILogger {
 }
 
 internal static class Tool {
-    const string Tank = "Xpack1/Gameplay/Vehicles/FRA_Char_2c/FRA_Char-2C";
-    const string Replaced = "Xpack1/Gameplay/Vehicles/FRA_Saint-Chamond/FRA_Saint-Chamond";
-    const string TankBundle = "XPack1/Gameplay/BlueprintBundles/Vehicle_SuperHeavyTank_Char2c";
-    const string ReplacedBundle = "XPack1/Gameplay/BlueprintBundles/Vehicle_AssaultTank_FRA_StChamond";
-    static readonly string[] Lists = { "Gameplay/VehicleSpawnerPrefabs/SpawnerPrefab_Tanker", "Gameplay/BlueprintBundles/Vehicles_Tank_Class",
-        "Gameplay/BlueprintBundles/Vehicles_Spawnable_All" };
+    const string Tank = "Xpack1/Gameplay/VehicleSpawnerPrefabs/SpawnerPrefab_SuperHeavyTank_Conquest";
+    const string Train = "Gameplay/VehicleSpawnerPrefabs/SpawnerPrefab_ArmoredTrain_Desert";
+    const string Map = "levels/mp/mp_desert/conquest0/";
+    const string Layer = Map + "layer0_conquest0_layer";
+
+    // The train spot of a team (start of its id), where its tank goes, and a tank spawn of that team to face the same way.
+    sealed class Spot {
+        public string Id, TeamLayer;
+        public float[] At;
+        public int Like;
+    }
+    static readonly Spot[] Spots = {
+        new Spot { Id = "293343b2", TeamLayer = Map + "layer2_conquest0_team1", At = new[] { -501f, 123.3f, 90f }, Like = 25 },
+        new Spot { Id = "1047e075", TeamLayer = Map + "layer3_conquest0_team2", At = new[] { 290f, 142.4f, -492f }, Like = 23 },
+    };
 
     static void Need(bool ok, string message) { if (!ok) throw new InvalidDataException(message); }
 
@@ -154,74 +163,145 @@ internal static class Tool {
         return found;
     }
 
-    static PointerRef Customization(string vehicle) {
-        EbxAssetEntry entry = App.AssetManager.GetEbxEntry(vehicle);
-        Need(entry != null, "not found: " + vehicle);
-        foreach (object o in App.AssetManager.GetEbx(entry).Objects) {
-            PropertyInfo hud = o.GetType().GetProperty("HudData");
-            if (hud == null) continue;
-            object data = hud.GetValue(o, null);
-            PropertyInfo p = data == null ? null : data.GetType().GetProperty("Customization");
-            if (p == null) continue;
-            PointerRef r = (PointerRef)p.GetValue(data, null);
-            if (r.Type == PointerRefType.External) return r;
-        }
-        throw new InvalidDataException("no loadout file in " + vehicle);
+    static void Swap(byte[] data, byte[] from, byte[] to, string what) {
+        List<int> at = Find(data, from);
+        Need(at.Count == 1, what + " is stored " + at.Count + " times");
+        to.CopyTo(data, at[0]);
     }
 
-    static Change PatchTank() {
-        Change file = Open(Tank);
-        PointerRef own = Customization(Tank), other = Customization(Replaced);
-        byte[] from = own.External.FileGuid.ToByteArray().Concat(own.External.ClassGuid.ToByteArray()).ToArray();
-        byte[] to = other.External.FileGuid.ToByteArray().Concat(other.External.ClassGuid.ToByteArray()).ToArray();
-        List<int> imports = Find(file.Original, from);
-        Need(imports.Count == 1, "loadout reference stored " + imports.Count + " times");
-        to.CopyTo(file.Patched, imports[0]);
-        List<string> was = Flat(file.Original), now = Flat(file.Patched);
-        Need(Differences(was, Flat(file.Original)).Count == 0, "the same file does not read the same twice");
-        List<string> moved = Differences(was, now);
-        string target = other.External.FileGuid + "/" + other.External.ClassGuid;
-        Need(moved.Count > 0 && moved.All(l => l.EndsWith("=" + target)), "the loadout reference did not move cleanly: target " + target +
-            ", " + moved.Count + " differences: " + string.Join(" | ", moved.Take(6).ToArray()));
+    static byte[] Import(PointerRef r) { return r.External.FileGuid.ToByteArray().Concat(r.External.ClassGuid.ToByteArray()).ToArray(); }
 
-        List<object> objects = Parse(file.Original).Objects.ToList();
-        var parts = objects.Select((o, i) => new { Object = o, Index = i })
-            .Where(x => x.Object.GetType().Name == "BFUnlockComponentData").ToList();
-        Need(parts.Count == 5, "expected five weapon groups, got " + parts.Count);
-        foreach (var part in parts) {
-            Need(!(bool)Get(part.Object, "InvertUnlockTest"), "weapon group already inverted");
-            string wanted = part.Index + " BFUnlockComponentData.InvertUnlockTest=True";
-            List<int> ids = Find(file.Original, ((Guid)Get(part.Object, "UnlockAssetGuid")).ToByteArray());
-            Need(ids.Count == 1, "weapon group id stored " + ids.Count + " times");
-            List<string> current = Flat(file.Patched);
-            bool done = false;
-            for (int p = Math.Max(0, ids[0] - 32); p < ids[0] + 48 && p < file.Patched.Length && !done; p++) {
-                if (p >= ids[0] && p < ids[0] + 16 || file.Patched[p] != 0) continue;
-                byte[] test = (byte[])file.Patched.Clone();
-                test[p] = 1;
-                List<string> changed;
-                try { changed = Differences(current, Flat(test)); } catch (Exception) { continue; }
-                if (changed.Count == 1 && changed[0] == wanted) { file.Patched = test; done = true; }
+    // The reference to the named asset that the file already holds somewhere.
+    static PointerRef Reference(string file, string target) {
+        EbxAssetEntry wanted = App.AssetManager.GetEbxEntry(target);
+        Need(wanted != null, "not found: " + target);
+        foreach (object o in Parse(Open(file).Original).Objects)
+            foreach (PropertyInfo p in o.GetType().GetProperties()) {
+                if (p.PropertyType != typeof(PointerRef)) continue;
+                PointerRef r = (PointerRef)p.GetValue(o, null);
+                if (r.Type == PointerRefType.External && r.External.FileGuid == wanted.Guid) return r;
             }
-            Need(done, "could not find the switch of weapon group " + part.Index);
-        }
-        List<string> all = Differences(was, Flat(file.Patched));
-        Need(all.Count == moved.Count + 5, "unexpected changes in the tank file");
-        Console.WriteLine("{0}\r\n  loadout file replaced in {1} places, 5 weapon groups switched on", Tank, moved.Count);
+        throw new InvalidDataException(file + " does not use " + target);
+    }
+
+    // The tank spawner with two changes, still under its own name.
+    static Change PatchSpawner() {
+        Change file = Open(Tank);
+
+        // Two camera settings of the intro shot are not loaded on Sinai; the intro already uses these two.
+        string[,] cameras = {
+            { "Levels/MP/MP_MountainFort/Lighting/Cameras/PhotoReal_35mm_Body", "UI/Ingame/Cinematics/Cinematics_20mm_Body" },
+            { "UI/Ingame/SquadScreen/SquadPresentationLens", "UI/Ingame/Cinematics/Cinematics_20mm" },
+        };
+        for (int i = 0; i < 2; i++)
+            Swap(file.Patched, Import(Reference(Tank, cameras[i, 0])), Import(Reference(Tank, cameras[i, 1])), "camera setting " + i);
+        int cameraLines = Differences(Flat(file.Original), Flat(file.Patched)).Count;
+        Need(cameraLines >= 2, "the camera settings did not change");
+
+        // The value of the interface field that becomes TotalCountSimultaneouslyOfType.
+        List<string> before = Flat(file.Patched);
+        Swap(file.Patched, Encoding.ASCII.GetBytes("Int32 1\0"), Encoding.ASCII.GetBytes("Int32 2\0"), "the limit");
+        List<string> limit = Differences(before, Flat(file.Patched));
+        Need(limit.Count == 1 && limit[0].Contains("InterfaceDescriptorData") && limit[0].EndsWith("=Int32 2"),
+            "wrong change for the limit: " + string.Join(" | ", limit.Take(6).ToArray()));
+        Console.WriteLine("{0}\r\n  limit 1 -> 2; {1} camera values replaced", Tank, cameraLines);
         return file;
     }
 
-    static Change PatchList(string name) {
-        Change file = Open(name);
-        byte[] old = Encoding.ASCII.GetBytes(ReplacedBundle + "\0"), now = Encoding.ASCII.GetBytes(TankBundle);
-        Need(now.Length < old.Length, "the new bundle name does not fit");
-        List<int> at = Find(file.Original, old);
-        Need(at.Count == 1, name + ": bundle name stored " + at.Count + " times");
-        Array.Clear(file.Patched, at[0], old.Length);
-        now.CopyTo(file.Patched, at[0]);
-        List<string> changed = Differences(Flat(file.Original), Flat(file.Patched));
-        Need(changed.Count > 0 && changed.All(l => l.EndsWith("=" + TankBundle)), name + ": wrong change");
-        Console.WriteLine("{0}\r\n  loads the super tank bundle ({1} value)", name, changed.Count);
+    // Exported objects by type: these are what other files and the map's network list point at.
+    static Dictionary<string, Guid> Ids(byte[] data) {
+        var ids = new Dictionary<string, Guid>();
+        foreach (object o in Parse(data).Objects) {
+            var id = ((dynamic)o).GetInstanceGuid();
+            if (id.IsExported) ids.Add(o.GetType().Name, (Guid)id.ExportedGuid);
+        }
+        return ids;
+    }
+
+    // The patched tank spawner's content as the train spawner's file.
+    static Change PutOnTrainSpot(Change tank) {
+        Change train = Open(Train);
+        byte[] data = (byte[])tank.Patched.Clone();
+        EbxAsset from = Parse(tank.Patched), to = Parse(train.Original);
+        Swap(data, from.FileGuid.ToByteArray(), to.FileGuid.ToByteArray(), "the file id");
+
+        // Both spawners list five objects on the network. Which tank object takes which train id does not matter,
+        // except for the blueprint (the map points at it) and, for tidiness, the equal types.
+        string[,] pairs = {
+            { "SpatialPrefabBlueprint", "SpatialPrefabBlueprint" },
+            { "VehicleSpawnReferenceObjectData", "VehicleSpawnReferenceObjectData" },
+            { "LogicPrefabReferenceObjectData", "LogicPrefabReferenceObjectData" },
+            { "BlueprintBundleCollectionEntityData", "SyncedBoolEntityData" },
+            { "SpatialPrefabReferenceObjectData", "SyncedFloatEntityData" },
+        };
+        Dictionary<string, Guid> mine = Ids(tank.Patched), theirs = Ids(train.Original);
+        Need(mine.Count == 5 && theirs.Count == 5, "expected five networked objects in each spawner");
+        for (int i = 0; i < 5; i++)
+            Swap(data, mine[pairs[i, 0]].ToByteArray(), theirs[pairs[i, 1]].ToByteArray(), "the id of " + pairs[i, 0]);
+
+        byte[] old = Encoding.ASCII.GetBytes(tank.Entry.Name + "\0"), now = new byte[old.Length];
+        Need(train.Entry.Name.Length < tank.Entry.Name.Length, "the train spawner's name does not fit");
+        Encoding.ASCII.GetBytes(train.Entry.Name).CopyTo(now, 0);
+        List<int> at = Find(data, old);
+        Need(at.Count > 0, "the spawner's own name was not found");
+        foreach (int p in at) now.CopyTo(data, p);
+
+        train.Patched = data;
+        Need(Parse(data).FileGuid == to.FileGuid, "the file id did not change");
+        var ids = Ids(data);
+        Need(ids.Values.OrderBy(g => g).SequenceEqual(theirs.Values.OrderBy(g => g)), "the object ids are not the train's");
+        Need(ids["SpatialPrefabBlueprint"] == theirs["SpatialPrefabBlueprint"], "the blueprint id differs");
+        List<string> renamed = Differences(Flat(tank.Patched), Flat(data));
+        Need(renamed.All(l => l.EndsWith("=" + train.Entry.Name)), "unexpected changes: " + string.Join(" | ", renamed.Take(6).ToArray()));
+        Console.WriteLine("{0}\r\n  now holds the tank spawner, under the train's ids", Train);
+        return train;
+    }
+
+    static float[] Vector(object transform, string part) {
+        dynamic v = ((dynamic)transform).GetType().GetProperty(part).GetValue(transform, null);
+        return new float[] { (float)v.x, (float)v.y, (float)v.z };
+    }
+
+    static byte[] Bytes(float[] v) { return v.SelectMany(f => BitConverter.GetBytes(f)).ToArray(); }
+
+    static Change PatchLayer() {
+        Change file = Open(Layer);
+        List<object> objects = Parse(file.Original).Objects.ToList();
+        var parts = new[] { "right", "up", "forward", "trans" };
+        List<string> was = Flat(file.Original);
+        var moved = new List<int>();
+        foreach (Spot spot in Spots) {
+            int index = Enumerable.Range(0, objects.Count).Single(i => objects[i].GetType().Name == "SpatialPrefabReferenceObjectData"
+                && ((dynamic)objects[i]).GetInstanceGuid().ToString().StartsWith(spot.Id));
+            Need(Parse(file.Original).Objects.Count() == objects.Count, "the map layer reads differently");
+            object own = Get(objects[index], "BlueprintTransform");
+            object like = Get(Parse(Open(spot.TeamLayer).Original).Objects.ElementAt(spot.Like), "BlueprintTransform");
+
+            // Where this object's transform is: the stored position whose change shows up on this object and no other.
+            float[] at = Vector(own, "trans");
+            int found = -1;
+            foreach (int p in Find(file.Patched, Bytes(at))) {
+                if (p < 48) continue;
+                byte[] test = (byte[])file.Patched.Clone();
+                BitConverter.GetBytes(12345f).CopyTo(test, p);
+                List<string> changed;
+                try { changed = Differences(Flat(file.Patched), Flat(test)); } catch (Exception) { continue; }
+                if (changed.Count == 1 && changed[0].StartsWith(index + " SpatialPrefabReferenceObjectData.BlueprintTransform.trans.x=")) { found = p; break; }
+            }
+            Need(found >= 0, "position of train spot " + spot.Id + " not found");
+            for (int k = 0; k < 4; k++) {
+                int p = found - 48 + 16 * k;
+                Need(file.Patched.Skip(p).Take(12).SequenceEqual(Bytes(Vector(own, parts[k]))), "unexpected transform layout");
+                Bytes(k == 3 ? spot.At : Vector(like, parts[k])).CopyTo(file.Patched, p);
+            }
+            object result = Get(Parse(file.Patched).Objects.ElementAt(index), "BlueprintTransform");
+            Need(Vector(result, "trans").SequenceEqual(spot.At) && Vector(result, "forward").SequenceEqual(Vector(like, "forward")),
+                "the spot did not move to the right place");
+            moved.Add(index);
+            Console.WriteLine("{0}\r\n  train spot {1} -> ({2}, {3}, {4})", Layer, spot.Id, spot.At[0], spot.At[1], spot.At[2]);
+        }
+        List<string> all = Differences(was, Flat(file.Patched));
+        Need(all.All(l => moved.Any(i => l.StartsWith(i + " SpatialPrefabReferenceObjectData.BlueprintTransform."))), "something else moved");
         return file;
     }
 
@@ -265,12 +345,12 @@ internal static class Tool {
         Load(args[1]);
         AssetManager am = App.AssetManager;
         string path = Path.Combine(Directory.CreateDirectory(args[2]).FullName, "BF1-SuperTank.fbmod");
-        var changes = new List<Change> { PatchTank() };
-        changes.AddRange(Lists.Select(PatchList));
+        Change spawner = PatchSpawner();
+        var changes = new List<Change> { spawner, PutOnTrainSpot(spawner), PatchLayer() };
 
         foreach (Change c in changes) am.ModifyEbx(c.Entry.Name, Parse(c.Patched));
         ModSettings settings = new ModSettings { Title = "BF1 Super Tank", Author = "local", Category = "Gameplay",
-            Version = "0.2", Description = "The Char 2C replaces the Saint-Chamond in the tank choice. Trial." };
+            Version = "0.3", Description = "A Char 2C parking spot at both bases of Sinai Desert. Trial." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, changes);
 

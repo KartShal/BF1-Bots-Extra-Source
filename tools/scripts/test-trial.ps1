@@ -1,13 +1,14 @@
 ﻿# A trial: the menu's current settings plus one new mod, in its own profile, then the game.
 #   -Trial behemoth   behemoth from the start of a Conquest match  (BF1_test_behemoth.bat)
-#   -Trial supertank  the super tank instead of the Saint-Chamond  (BF1_test_supertank.bat)
+#   -Trial supertank  a super tank parked at both Sinai bases      (BF1_test_supertank.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 param([ValidateSet('behemoth', 'supertank')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
-$mod = @{ behemoth = 'BF1-Behemoth-Start.fbmod'; supertank = 'BF1-SuperTank.fbmod' }[$Trial]
+# The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod') }[$Trial]
 $pack = "BF1_Extra_$Trial"
 
 $ini = @{}
@@ -20,17 +21,17 @@ $score = $ini['score']
 
 if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { throw 'Сначала закройте игру.' }
 
-# Built again when the trial mod is newer than the profile.
+# Built again when a trial mod is newer than the profile.
 $built = "$game\ModData\$pack\patch\mods.json"
 $stale = -not (Test-Path -LiteralPath $built) -or
-    (Get-Item -LiteralPath (Join-Path $files "mods\$mod")).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime
+    @($mods | Where-Object { (Get-Item -LiteralPath (Join-Path $files "mods\$_")).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime }).Count -gt 0
 
 if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
         '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
         '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
         '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Score', $score,
-        '-Pack', $pack, '-Extra', $mod)
+        '-Pack', $pack, '-Extra', ($mods -join ','))
     if ($DryRun) { $arguments += '-DryRun' }
     & powershell.exe @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Установка пробного профиля не удалась (см. строки выше).' }

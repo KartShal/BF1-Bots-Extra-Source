@@ -168,10 +168,10 @@ if ($EliteBots -eq 'y') {
     if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod'))) { Stop-Install $t.noEliteBots }
     $mods += 'BF1-Bot-Elite-Deploy.fbmod'; $mods += 'BF1-Elite-Bot-AI.fbmod'; $mods += 'BF1-Elite-Bot-Flame-Ammo.fbmod'
 }
-# A mod under trial, from files\mods (the menu does not use this; tools\scripts\test-trial.ps1 does).
-if ($Extra) {
-    if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$Extra"))) { Stop-Install "$($t.missing) mods\$Extra" }
-    $mods += $Extra
+# Mods under trial (comma separated), from files\mods (the menu does not use this; tools\scripts\test-trial.ps1 does).
+foreach ($trial in @($Extra -split ',' | Where-Object { $_ })) {
+    if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$trial"))) { Stop-Install "$($t.missing) mods\$trial" }
+    $mods += $trial
 }
 # Sinai level files hold the final level, so this mod must stay last.
 if ($Sinai -ne '0') { $mods += "BF1-Sinai-$Sinai" + $(if ($Kits -eq 'y') { '-K' } else { '' }) + '.fbmod' }
