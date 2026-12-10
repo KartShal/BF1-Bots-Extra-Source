@@ -1,4 +1,4 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Score = '1', [string]$Pack = 'BF1_Extra', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Score = '1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
 # Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
 # ModData\BF1_Extra and, if missing, adds CryptBase.dll from your Frosty. It never starts the game.
@@ -167,6 +167,11 @@ if ($Armor -eq 'y') { $mods += 'BF1-Elite-Armor.fbmod' }
 if ($EliteBots -eq 'y') {
     if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod'))) { Stop-Install $t.noEliteBots }
     $mods += 'BF1-Bot-Elite-Deploy.fbmod'; $mods += 'BF1-Elite-Bot-AI.fbmod'; $mods += 'BF1-Elite-Bot-Flame-Ammo.fbmod'
+}
+# A mod under trial, from files\mods (the menu does not use this; tools\scripts\test-behemoth.ps1 does).
+if ($Extra) {
+    if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$Extra"))) { Stop-Install "$($t.missing) mods\$Extra" }
+    $mods += $Extra
 }
 # Sinai level files hold the final level, so this mod must stay last.
 if ($Sinai -ne '0') { $mods += "BF1-Sinai-$Sinai" + $(if ($Kits -eq 'y') { '-K' } else { '' }) + '.fbmod' }
