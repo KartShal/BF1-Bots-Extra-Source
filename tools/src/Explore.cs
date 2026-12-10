@@ -100,6 +100,10 @@ internal static class Tool {
         if (t.IsPrimitive || t.IsEnum || v is decimal) return Convert.ToString(v, CultureInfo.InvariantCulture);
         if (v is string || t.Name == "CString" || t.Name == "Guid") return v.ToString();
         bool deep = Environment.GetEnvironmentVariable("EXPLORE_DEEP") == "1";
+        if (deep && t.Name == "LinearTransform") {
+            dynamic at = ((dynamic)v).trans;
+            return string.Format(CultureInfo.InvariantCulture, "pos({0:0.0}, {1:0.0}, {2:0.0})", (float)at.x, (float)at.y, (float)at.z);
+        }
         if (deep && v is IList && ((IList)v).Count > 0)
             return "[\r\n      " + string.Join("\r\n      ", ((IList)v).Cast<object>().Select(x => Value(x) ?? "-").ToArray()) + " ]";
         if (deep && !(v is string) && !t.IsPrimitive && !t.IsEnum && !(v is IList) && t.Name != "CString" && t.Name != "Guid" && t.Name != "Vec3" && t.Name != "LinearTransform" && !(v is decimal))
