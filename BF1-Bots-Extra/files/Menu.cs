@@ -446,6 +446,18 @@ internal sealed class SettingsWindow : DarkWindow {
 
     void Start(string arguments) {
         Process.Start(new ProcessStartInfo(Path.Combine(game.Text, "BF1OFFLINE.exe"), arguments) { WorkingDirectory = game.Text, UseShellExecute = false });
+        StartWatchdog();
+    }
+
+    // Closes the game when it freezes on the way to the main menu (see watchdog.ps1). It only reads the bot mod's log.
+    void StartWatchdog() {
+        string script = Path.Combine(files, "watchdog.ps1");
+        if (!File.Exists(script)) return;
+        try {
+            Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(script)
+                + " -Reports " + Quote(Path.Combine(game.Text, "reports"))) { UseShellExecute = false, CreateNoWindow = true });
+        }
+        catch (Win32Exception) { }
     }
 
     void Play() {

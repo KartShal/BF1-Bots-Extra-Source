@@ -115,6 +115,14 @@ Ajustar armas…
    todos los mapas, también para los bots. Después pulsa "Instalar": el instalador crea el mod
    de armas con tu Frosty (unos minutos la primera vez).
 
+Conducta bots…
+   Ajustes del parche IA bf1_bot-Optimize: daño, lo que los bots no pueden hacer, clases de bots
+   y vehículos. Solo cambia las líneas de bf1bot_tweaks.ini que hayas modificado.
+
+Ajustar servidores…
+   Tus propios ajustes para cada mapa y modo. Se inicia con el botón "JUGAR ESTE MODO"; luego, en el
+   juego, elige el mismo mapa y modo.
+
 El calentamiento antes de la ronda siempre está desactivado (argumentos -Game.DisablePreRound y
 -GameSettings.DisablePreRound): la mayoría de los bloqueos que vimos ocurrieron al reiniciar la ronda después de él.
 
@@ -140,6 +148,8 @@ SI ALGO FALLA
 - Se cierra o se congela (sobre todo al reiniciar la ronda): ve desmarcando cosas una a una
   y pulsa "Instalar" otra vez: primero las clases de élite, luego los vehículos del Sinaí y
   por último la espera y la munición. Ajustes de armas: "Restablecer todo" en su ventana.
+- Se queda en pantalla negra al salir al menú: si el juego se inició con el botón "JUGAR", se cierra
+  solo al cabo de un minuto (el progreso ya está guardado para entonces). Si no, ciérralo con Alt+F4.
 - No cambió nada: inicia el juego con el botón "JUGAR".
 - Cuenta a quien te dio este archivo: mapa, modo, qué estaba marcado y cuándo falló.
   NO envíes config.txt.

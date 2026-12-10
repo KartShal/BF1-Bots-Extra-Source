@@ -255,7 +255,7 @@ $arguments += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($Score -in '2', '3', '5') { $arguments += " -SyncedBFSettings.TicketCountScale $Score.0" }
 $lines = @('@echo off', 'chcp 65001 >nul', "set `"GAME=$Game`"", 'if not exist "%GAME%\BF1OFFLINE.exe" goto missing')
 if ($mods.Count -gt 0) { $lines += "if not exist `"%GAME%\ModData\$pack\Patch\layout.toc`" goto missing" }
-$lines += "start `"`" /D `"%GAME%`" `"%GAME%\BF1OFFLINE.exe`"$arguments", 'exit /b 0', ':missing',
+$lines += "start `"`" /D `"%GAME%`" `"%GAME%\BF1OFFLINE.exe`"$arguments", "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$files\watchdog.ps1`" -Reports `"%GAME%\reports`"", 'exit /b 0', ':missing',
     'echo Not installed. Run 1-install.bat first.', 'echo No instalado. Ejecuta primero 1-install.bat.', 'pause', 'exit /b 1'
 $play = Join-Path $root '2-play.bat'
 if ($DryRun) { $play = Join-Path $files 'work\2-play.bat'; New-Item -ItemType Directory -Force (Split-Path $play) | Out-Null }

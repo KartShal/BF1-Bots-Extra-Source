@@ -105,6 +105,14 @@ Weapon settings…
    be raised too, and so can the blast damage and radius of the Infiltrator's grenade launcher. Applies on every map, bots too. Press "Install" afterwards: the installer
    builds the weapon mod with your Frosty (a few minutes the first time).
 
+Bot behaviour…
+   Settings of the AI patch bf1_bot-Optimize: damage, what bots may not do, bot classes,
+   vehicles. It changes only the lines you changed in bf1bot_tweaks.ini.
+
+Server settings…
+   Your own settings for every map and mode. Start it with "PLAY THIS MODE", then in the game
+   choose the same map and mode.
+
 The warm-up before the round is always switched off (launch arguments -Game.DisablePreRound and
 -GameSettings.DisablePreRound): most of the freezes we saw happened at the round restart after it.
 
@@ -128,6 +136,8 @@ IF SOMETHING GOES WRONG
 - Crash or freeze (especially at a round restart): untick things one by one and press
   "Install" again: first elite classes at deploy and elite kits, then Sinai vehicles, then the cooldown and ammo.
   Weapon settings: "Reset all" in their window.
+- Black screen at "exit to menu": when the game was started with "PLAY", it closes by itself after
+  about a minute (your progress is already saved by then). Otherwise close it with Alt+F4.
 - Nothing changed: start the game with the "PLAY" button.
 - Tell the person who gave you this archive: map, mode, what was ticked, when it broke.
   Do NOT send config.txt.
