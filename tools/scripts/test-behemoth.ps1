@@ -17,7 +17,12 @@ $score = $ini['score']
 
 if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { throw 'Сначала закройте игру.' }
 
-if ($DryRun -or $Reinstall -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
+# Built again when the trial mod is newer than the profile.
+$built = "$game\ModData\$pack\patch\mods.json"
+$stale = -not (Test-Path -LiteralPath $built) -or
+    (Get-Item -LiteralPath (Join-Path $files 'mods\BF1-Behemoth-Start.fbmod')).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime
+
+if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
         '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
         '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
