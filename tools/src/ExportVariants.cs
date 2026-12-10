@@ -1,4 +1,4 @@
-﻿// Campaign-only weapon variants (silencers, burst fire, campaign scopes) in the multiplayer class kits: each variant
+﻿// Campaign-only weapon variants (now only the silenced C96) in the multiplayer class kits: each variant
 // is added at the end of the primary and secondary lists of every normal kit (12 factions x Assault, Medic, Support,
 // Scout, Tanker, Pilot, Cavalry) whose list already holds a variant of the same weapon. Elite kits are not touched.
 // Existing entries keep their places, so the default choice stays. In the ORIGINAL bytes of the kits. Usage:
@@ -328,16 +328,10 @@ internal static class Tool {
     static IList Links(EbxAsset asset, string name) { return (IList)Get(asset.RootObject, name); }
 
 
+    // Version 1.0 also had the campaign M1903 (silenced, scope), SMLE scope, long-range Gewehr 98, Martini-Henry and
+    // Gewehr M.95, hero C96 and burst Automatico; seen in game on 10 December 2026, the player kept only this one.
     static readonly string[] Variants = {
-        "Gameplay/Weapons/SingleAction/SpringfieldM1903/U_SpringfieldM1903_Wep_SPSilencer",
-        "Gameplay/Weapons/SingleAction/SpringfieldM1903/U_SpringfieldM1903_Wep_SPScope",
-        "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/U_LeeEnfieldSMLE_Wep_SPScope",
-        "Gameplay/Weapons/SingleAction/Gewehr98/U_Gewehr98_Wep_SPLongRange",
-        "Gameplay/Weapons/SingleAction/MartiniHenry/U_MartiniHenry_Wep_SPLongRange",
-        "Gameplay/Weapons/SingleAction/SteyrManM1895/U_SteyrManM1895_Wep_SPLongRange",
-        "Gameplay/Weapons/SideArms/MauserC96/U_MauserC96_Wep_SPpickup",
-        "Gameplay/Weapons/SideArms/MauserC96/U_MauserC96_Wep_Hero",
-        "Gameplay/Weapons/SMG/BerettaM1918/U_BerettaM1918_Wep_Burst" };
+        "Gameplay/Weapons/SideArms/MauserC96/U_MauserC96_Wep_SPpickup" };
 
     static readonly string[] Slots = { "ID_M_SOLDIER_PRIMARY", "ID_M_SOLDIER_SECONDARY" };
 
@@ -448,8 +442,8 @@ internal static class Tool {
         foreach (var kv in placed) { Need(kv.Value > 0, kv.Key + ": no kit carries this weapon"); Console.WriteLine("{0}: {1} lists", kv.Key, kv.Value); }
 
         foreach (Built b in files) am.ModifyEbx(b.Entry.Name, b.Asset);
-        ModSettings settings = new ModSettings { Title = "BF1 Campaign Variants", Author = "local", Category = "Gameplay", Version = "1.0",
-            Description = "Campaign-only weapon variants (silencers, burst fire, campaign scopes) in the multiplayer class kits." };
+        ModSettings settings = new ModSettings { Title = "BF1 Campaign Variants", Author = "local", Category = "Gameplay", Version = "1.1",
+            Description = "The silenced C96 of the campaign in the sidearm list of the multiplayer class kits." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);
 

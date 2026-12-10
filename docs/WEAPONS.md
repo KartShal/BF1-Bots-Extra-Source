@@ -39,7 +39,7 @@
 | Automatico очередями | `Gameplay/Weapons/SMG/BerettaM1918/U_BerettaM1918_Wep_Burst` |
 | C96 «герой» | `U_MauserC96_Wep_Hero` |
 
-Все 9 добавляет в сетевые наборы мод `BF1-Campaign-Variants.fbmod` (`tools/src/ExportVariants.cs`): винтовки разведчику, Automatico штурмовику, оба C96 в пистолеты четырёх классов.
+Мод `BF1-Campaign-Variants.fbmod` (`tools/src/ExportVariants.cs`) v1.0 добавлял в сетевые наборы все 9 (в игре видны). По выбору пользователя в v1.1 остался только C96 с глушителем, в пистолетах четырёх классов; чтобы вернуть остальные, дописать их в `Variants`.
 
 Набор `soldierpresentationsublevel` не признак «нет в сети»: `U_MP18_Wep_Burst` и `U_SteyrM1912_P16_Wep_Burst` в нём нет, а в сетевых наборах штурмовика они стоят. Есть ли вариант в сети, решают только списки наборов `Gameplay/Kits/<страна><класс>`. В конце каждого списка основного оружия стоит особая `U_SteyrManM1895_SI` (у винтовок есть ещё `_SI`), даже у танкиста и пилота.
 
