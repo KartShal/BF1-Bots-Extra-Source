@@ -4,7 +4,7 @@
 //  - the super tank gets the assault tank's loadout file, which carries the tank class the menu offers;
 //  - its five weapon groups are switched on when their own unlocks are NOT equipped (that file does not
 //    hold them, so they would stay off);
-//  - the tank spawn points load the super tank's bundle where they loaded the Saint-Chamond's.
+//  - the tank spawn points and both vehicle lists load the super tank's bundle where they loaded the Saint-Chamond's.
 // Everything is changed in the ORIGINAL bytes. Game files are only read. The .fbmod is verified by reading it back.
 using System;
 using System.Collections;
@@ -57,7 +57,8 @@ internal static class Tool {
     const string Replaced = "Xpack1/Gameplay/Vehicles/FRA_Saint-Chamond/FRA_Saint-Chamond";
     const string TankBundle = "XPack1/Gameplay/BlueprintBundles/Vehicle_SuperHeavyTank_Char2c";
     const string ReplacedBundle = "XPack1/Gameplay/BlueprintBundles/Vehicle_AssaultTank_FRA_StChamond";
-    static readonly string[] Lists = { "Gameplay/VehicleSpawnerPrefabs/SpawnerPrefab_Tanker", "Gameplay/BlueprintBundles/Vehicles_Tank_Class" };
+    static readonly string[] Lists = { "Gameplay/VehicleSpawnerPrefabs/SpawnerPrefab_Tanker", "Gameplay/BlueprintBundles/Vehicles_Tank_Class",
+        "Gameplay/BlueprintBundles/Vehicles_Spawnable_All" };
 
     static void Need(bool ok, string message) { if (!ok) throw new InvalidDataException(message); }
 
@@ -269,7 +270,7 @@ internal static class Tool {
 
         foreach (Change c in changes) am.ModifyEbx(c.Entry.Name, Parse(c.Patched));
         ModSettings settings = new ModSettings { Title = "BF1 Super Tank", Author = "local", Category = "Gameplay",
-            Version = "0.1", Description = "The Char 2C replaces the Saint-Chamond in the tank choice. Trial." };
+            Version = "0.2", Description = "The Char 2C replaces the Saint-Chamond in the tank choice. Trial." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, changes);
 
