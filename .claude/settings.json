@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//**/config.txt)",
+      "Read(//**/config.txt.*)",
+      "Read(//**/backup_before_ai_patch/**)",
+      "Edit(//**/config.txt)",
+      "Edit(//**/config.txt.*)",
+      "Edit(//**/backup_before_ai_patch/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_secrets.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
