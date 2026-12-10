@@ -21,3 +21,6 @@ config.txt.*
 # Old copies, superseded by this repository
 BF1-перенос/
 _FUCK_EA_App.reg
+
+# This PC's paths, read by Claude Code next to CLAUDE.md
+CLAUDE.local.md
