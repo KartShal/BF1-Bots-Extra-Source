@@ -6,7 +6,9 @@
 //    from the last message, so only the last team got a behemoth.
 //  - a spawn message no longer removes a behemoth that is already on the map (it never could in the game,
 //    which spawns only one; now the second team's message would remove the first team's).
-// Only these three connections change, in the ORIGINAL bytes.
+//  - the armored trains' spawners allow two trains on the map instead of one (TotalCountSimultaneouslyOfType 1 -> 2),
+//    so the second team's spot can fill too.
+// Only these three connections and the six train limits change, in the ORIGINAL bytes.
 // Game files are only read. The .fbmod is verified by reading it back.
 using System;
 using System.Collections;
@@ -59,6 +61,7 @@ internal static class Tool {
     const int Spawn = 230891742, GateOut = 193453899, MatchStart = -705175674;
     const string Request = "Gameplay/GameModes/BehemothSpawn";
     const int Appeared = -1961960385, OnTrue = -1433512622, Remove = -869833435;
+    static readonly string[] Trains = { "Desert", "Amiens", "Forest", "Suez", "Giant", "Giant_Snow" };
 
     static void Need(bool ok, string message) { if (!ok) throw new InvalidDataException(message); }
 
@@ -175,6 +178,40 @@ internal static class Tool {
         foreach (int link in links) Console.WriteLine("  {0}\r\n    now {1}", before[link], after[link]);
     }
 
+    // The limits of the one vehicle spot of a spawner file: map-wide, per spot, per team 1, per team 2.
+    static string Limits(EbxAsset asset) {
+        List<object> spots = asset.Objects.Where(o => o.GetType().Name == "VehicleSpawnReferenceObjectData").ToList();
+        Need(spots.Count == 1, "expected one vehicle spot, got " + spots.Count);
+        object s = spots[0];
+        return Get(s, "TotalCountSimultaneouslyOfType") + "/" + Get(s, "MaxCountSimultaneously") + "/"
+            + Get(s, "TotalCountSimultaneouslyOfTypeTeam1") + "/" + Get(s, "TotalCountSimultaneouslyOfTypeTeam2");
+    }
+
+    // Two trains of this kind on the map instead of one: the stored 1 of TotalCountSimultaneouslyOfType becomes 2.
+    static Change PatchTrainLimit(string name) {
+        Change file = Open(name);
+        Need(Limits(Parse(file.Original)) == "1/1/-1/-1", name + ": unexpected limits " + Limits(Parse(file.Original)));
+        var hits = new List<int>();
+        for (int p = 0; p + 4 <= file.Original.Length; p += 4) {
+            // Only where the spot's fields lie in a row: MaxCountSimultaneously=1, this field=1, Team1=-1, Team2=-1.
+            // Trying other places can wreck the type tables in front, and the reader then overflows the stack.
+            if (p < 4 || p + 12 > file.Original.Length || BitConverter.ToInt32(file.Original, p - 4) != 1 || BitConverter.ToInt32(file.Original, p) != 1
+                || BitConverter.ToInt32(file.Original, p + 4) != -1 || BitConverter.ToInt32(file.Original, p + 8) != -1) continue;
+            byte[] test = (byte[])file.Original.Clone();
+            BitConverter.GetBytes(2).CopyTo(test, p);
+            string now;
+            try { now = Limits(Parse(test)); } catch (Exception) { continue; }
+            if (now == "2/1/-1/-1") hits.Add(p);
+        }
+        Need(hits.Count == 1, name + ": the limit is stored at " + hits.Count + " places");
+        BitConverter.GetBytes(2).CopyTo(file.Patched, hits[0]);
+        Need(Changed(Links(file.Original), Links(file.Patched)).Count == 0, name + ": connections changed");
+        int differs = Enumerable.Range(0, file.Original.Length).Count(i => file.Original[i] != file.Patched[i]);
+        Need(file.Original.Length == file.Patched.Length && differs == 1, name + ": " + differs + " bytes changed");
+        Console.WriteLine("{0}\r\n  TotalCountSimultaneouslyOfType 1 -> 2", name);
+        return file;
+    }
+
     // Which team a behemoth block of the rules belongs to: the interface value that feeds its Team.
     static string TeamOf(EbxAsset asset, object block) {
         const int Team = 2089309528;
@@ -261,9 +298,10 @@ internal static class Tool {
         Check(request, remove);
 
         var changes = new List<Change> { rules, request };
+        foreach (string map in Trains) changes.Add(PatchTrainLimit("Gameplay/VehicleSpawnerPrefabs/SpawnerPrefab_ArmoredTrain_" + map));
         foreach (Change c in changes) am.ModifyEbx(c.Entry.Name, Parse(c.Patched));
         ModSettings settings = new ModSettings { Title = "BF1 Behemoth From Start", Author = "local", Category = "Gameplay",
-            Version = "0.2", Description = "Conquest: both teams get their behemoth at the start of the match. Trial." };
+            Version = "0.3", Description = "Conquest: both teams get their behemoth at the start of the match; two armored trains allowed on the map. Trial." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, changes);
 
