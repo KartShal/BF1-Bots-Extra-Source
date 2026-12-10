@@ -94,6 +94,28 @@
 - Проверка: шаг 1 кончается `verified ... 8 files`, шаг 4 выводит `check ok`.
 - Готово, когда: оба вывода как ожидается, в репозитории изменился только `.fbmod`.
 
+## [x] 3. Сторож и в пробном запуске
+Зачем: пробные ярлыки запускают игру через `test-trial.ps1`, а сторож (`watchdog.ps1`, закрывает игру, зависшую на выходе в меню) стартует только из меню и `2-play.bat`. 10 декабря в 16:21 проба зависла на выходе и сторожа не было.
+- Файл: `tools/scripts/test-trial.ps1` (изменить). Больше ничего не трогать.
+- Шаги:
+  1) Сразу после последней строки `Start-Process -FilePath "$game\BF1OFFLINE.exe" ...` добавить запуск сторожа так же, как в `Menu.cs` (`StartWatchdog`): скрытый `powershell.exe` со скриптом `$files\watchdog.ps1` и параметром `-Reports "$game\reports"`.
+  2) Готовая строка (вставить как есть):
+     ```powershell
+     # The same watchdog as the menu's: closes the game if it freezes on the way to the main menu.
+     $watchdog = Join-Path $files 'watchdog.ps1'
+     if (Test-Path -LiteralPath $watchdog) {
+         Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$watchdog`"", '-Reports', "`"$game\reports`"")
+     }
+     ```
+  3) В шапке файла (строки 1–4) ничего не менять, кроме: после строки `# The normal profile and the menu are not touched. ...` добавить строку `# The menu's watchdog starts with the game, as with the menu's Play.`
+- Не трогать: `watchdog.ps1`, `Menu.cs`, `install.ps1`, ярлыки `.bat`.
+- Проверка (из корня репозитория, PowerShell):
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial behemoth -DryRun` — ожидается `check ok` в конце.
+  - `Invoke-ScriptAnalyzer -Path tools\scripts\test-trial.ps1 -Severity Error,Warning` — показать вывод целиком; новых замечаний на добавленных строках быть не должно.
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-watchdog.ps1` — ожидается `watchdog test ok`.
+- Игру не запускать (без `-DryRun` скрипт запустит игру).
+- Готово, когда: все три проверки как ожидается, `git diff` показывает изменения только в `tools/scripts/test-trial.ps1`.
+
 ## После задач (делает архитектор)
 - Посмотреть diff и вывод StructDiff/ModList, отметить задачи, записать в `docs/NOTES.md`, закоммитить.
 - Пользователь проверяет в игре ярлыком `BF1_test_behemoth.bat` (Синай, «Завоевание»): появились ли поезда у обеих команд и не мешают ли они друг другу на рельсах. До этого — «не проверено в игре».

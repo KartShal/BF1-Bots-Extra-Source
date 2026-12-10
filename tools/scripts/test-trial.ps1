@@ -2,6 +2,7 @@
 #   -Trial behemoth   behemoth from the start of a Conquest match  (BF1_test_behemoth.bat)
 #   -Trial supertank  a super tank parked at both Sinai bases      (BF1_test_supertank.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
+# The menu's watchdog starts with the game, as with the menu's Play.
 param([ValidateSet('behemoth', 'supertank')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
@@ -44,3 +45,8 @@ if ((Flag 'respawn') -eq 'y') { $run += ' -Server.SoldierRespawnTimeScale 0.33 -
 $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($score -in '2', '3', '5') { $run += " -SyncedBFSettings.TicketCountScale $score.0" }
 Start-Process -FilePath "$game\BF1OFFLINE.exe" -WorkingDirectory $game -ArgumentList $run
+# The same watchdog as the menu's: closes the game if it freezes on the way to the main menu.
+$watchdog = Join-Path $files 'watchdog.ps1'
+if (Test-Path -LiteralPath $watchdog) {
+    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$watchdog`"", '-Reports', "`"$game\reports`"")
+}
