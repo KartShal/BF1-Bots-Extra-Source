@@ -1,68 +1,66 @@
-# План: «C96 Особый» в обычном меню (галочка)
+# План: режим огня в меню оружия
 
-Что выяснено (11 декабря):
-- Проба `BF1-Custom-C96.fbmod` проверена в игре, но собрана поверх `BF1-Campaign-Variants.fbmod` (его в меню нет). Для меню мод пересобран без базы: `ExportCustomWeapon.exe . "<игра>" ..\out-custom-alone\BF1-Custom-C96.fbmod` (без 4-го аргумента). Вывод: `registries: 2`, `kits: 12`, `verified BF1-Custom-C96.fbmod: 17 files, text, 464699 bytes`; StructDiff `files: 18`. Готовый файл: `%USERPROFILE%\Downloads\BF1-tools\out-custom-alone\BF1-Custom-C96.fbmod`.
-- Наборы санитара, сетевые реестры и `UI/Metadata/UIWeaponMetaData` другие моды меню не трогают, поэтому место мода в списке установки любое до модов-проб и Синая.
-- Галочка хранится в `menu.ini` ключом `c96` (y/n), выключена по умолчанию. В `Options` новое поле `Custom`; сохранённые настройки карт (`Store`/`Parse`) получают 10-е поле, старые строки из 6–9 полей читаются как раньше (Custom = false).
+Что выяснено (11 декабря, см. `docs/NOTES.md`):
+- Режим огня: `FiringFunctionData.FireLogic.FireLogicType` (перечисление: 0 одиночный, 1 одиночный с затвором, 2 автомат, 3 очередь, 4 зажать и отпустить). Второй режим (переключение) — список `FireLogic.FireLogicTypeArray`, есть только у части стволов. Добавить второй режим туда, где списка нет, нельзя.
+- Проба главной сессии: копия `Weapons.cs` с двумя изменениями (перечисления в `Walk` читаются как `int`; ключи `fire`/`fire2` в `Translate`) собрала мод на BAR (`fire=0 fire2=3`) и Gewehr 98 (`fire=2`) за 36 с: `BARM1918: 2 values`, `Gewehr98: 8 values`, проверка внутри прошла, StructDiff `files: 2` без расхождений.
+- Таблица режимов в игре по стволам: `tools/weapons/fire.txt` (уже сделана главной сессией): `актив<TAB>основной<TAB>второй`, второй пустой, если переключения нет. Гранатомёта инфильтратора в ней нет.
 
-## [x] 1. Мод без базы
-- Сделано главной сессией (см. выше).
+Формат `weapons.txt` (новые ключи в строке `W`):
+- `fire=N` — основной режим всех функций стрельбы ствола: 0, 2 или 3.
+- `fire2=N` — второй режим (все элементы `FireLogicTypeArray`): 0, 2 или 3. Только у стволов, где список есть.
+- Если `fire` или `fire2` равен 3, у всех `Shot.NumberOfBulletsPerBurst` меньше 2 ставится 3 (иначе «очередь» из одного патрона).
 
-## [x] 2. Установщик и проба
-- Файлы: `BF1-Bots-Extra/files/install.ps1`, `tools/scripts/test-trial.ps1` (изменить); `BF1-Bots-Extra/files/mods/BF1-Custom-C96.fbmod` (заменить)
+## [x] 1. Инструмент: ключи fire и fire2
+- Файлы: `tools/src/Weapons.cs` (изменить), затем скопировать его поверх `BF1-Bots-Extra/files/Weapons.cs` (файлы должны совпасть байт в байт).
 - Шаги:
-  1) Скопировать `%USERPROFILE%\Downloads\BF1-tools\out-custom-alone\BF1-Custom-C96.fbmod` поверх `BF1-Bots-Extra\files\mods\BF1-Custom-C96.fbmod` (размер должен стать 464699).
-  2) `install.ps1`, строка 1 `param(...)`: после `[string]$EliteBots = 'n', ` вставить `[string]$Custom = 'n', `.
-  3) `install.ps1`: сразу перед комментарием `# Mods under trial (comma separated)` вставить:
-     ```powershell
-     # Own weapon: a copy of the C96 ("C96 Особый", 20 rounds, 600 rpm) in the Medic's sidearms of every side. It adds two files and
-     # changes the Medic kits, the two network registries and the weapon menu data, which no other mod of the menu changes.
-     if ($Custom -eq 'y') { $mods += 'BF1-Custom-C96.fbmod' }
-     ```
-  4) `install.ps1`, в цикле `foreach ($trial in ...)`: первой строкой тела вставить `    if ($mods -contains $trial) { continue }`.
-  5) `test-trial.ps1`: в `$mods` заменить `custom = @('BF1-Campaign-Variants.fbmod', 'BF1-Custom-C96.fbmod')` на `custom = @('BF1-Custom-C96.fbmod')`.
-  6) `test-trial.ps1`: в `$arguments` после `'-EliteBots', (Flag 'ebots'),` вставить ` '-Custom', (Flag 'c96'),`.
-- Не трогать: остальной код этих файлов.
-- Проверка (из корня репозитория): `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial custom -DryRun` → строки `mod: BF1 Custom C96` и `check ok`. Затем `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1,tools\scripts\test-trial.ps1 -Severity Error,Warning` → без новых замечаний (старое `PSAvoidUsingWriteHost` допустимо).
-- Готово, когда: обе проверки прошли.
-
-## [x] 3. Галочка в главном окне
-- Файл: `BF1-Bots-Extra/files/Menu.cs` (изменить)
-- Шаги:
-  1) Класс `Options`: в `public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots;` добавить `, Custom`.
-  2) `Wanted`: перед `+ (Weapons.Length > 0 ...` вставить `+ (Custom ? ",c96" : "")`.
-  3) `InstallFlags`: перед `+ " -Score " + Score` вставить `+ " -Custom " + YN(Custom)`.
-  4) `Store()`: в конец массива добавить `YN(Custom)` (станет 10 полей).
-  5) `Parse`: условие `p.Length <= 9` → `p.Length <= 10`; в первую ветку после `EliteBots = ...` добавить `, Custom = p.Length >= 10 && p[9] == "y"`. Комментарий над `Parse`: «the current 10 fields (with the custom C96), the older 9 (with elite bots), 8, 7 and 6, …».
-  6) Поле окна: в `CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots;` добавить `, custom`.
-  7) После строки `weaponsNote = Ui.Note("");` вставить:
+  1) Строка 4, комментарий `keys: mag rof ... blast radius`: дописать ` fire fire2`. Строкой ниже (после строки про blast и radius) добавить строку комментария:
+     `//                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode, only where the gun can switch)`
+  2) В `Walk` сразу после строки `if (o is float || o is int || o is uint) { found[path] = o; return; }` и строки `Type t = o.GetType();` вставить:
+     `        if (t.IsEnum) { found[path] = Convert.ToInt32(o); return; }      // enums (FireLogicType) are 4-byte numbers in the file`
+  3) В `Translate`, в `switch (key)` перед `case "pellets":` вставить:
      ```csharp
-     custom = Check("c96", false, T("«C96 Особый» у санитара", "\"C96 Особый\" for the Medic", "«C96 Особый» para el Médico"));
-     Tip(custom, T("Новый пистолет в выборе санитара рядом с обычным C96: магазин 20, 600 выстрелов в минуту. Вид и звук как у C96. Бесконечные патроны и настройки оружия на него не действуют. Название видно только в русской игре.",
-         "A new pistol in the Medic's choice next to the usual C96: 20 rounds, 600 rounds a minute. Looks and sounds like the C96. Unlimited ammo and the weapon settings do not apply to it. Its name shows only in the Russian game.",
-         "Una pistola nueva en la elección del Médico junto a la C96 normal: cargador de 20, 600 disparos por minuto. Se ve y suena como la C96. La munición ilimitada y los ajustes de armas no se aplican a ella. Su nombre solo se ve con el juego en ruso."));
+                            // fire, fire2: 0 single, 2 automatic, 3 burst. A burst of fewer than 2 rounds becomes 3.
+                            case "fire":
+                            case "fire2":
+                                if (v != 0 && v != 2 && v != 3) break;
+                                Add(rules, asset, Fire + (key == "fire" ? @"FireLogic\.FireLogicType$" : @"FireLogic\.FireLogicTypeArray\[\d+\]$"), "set", v);
+                                if (v == 3) Add(rules, asset, Fire + @"Shot\.NumberOfBulletsPerBurst$", "atleast", 3);
+                                break;
      ```
-  8) Карточка «Оружие»: `Ui.Stack(ammo, cooldown, weaponSettings, weaponsNote)` → `Ui.Stack(ammo, cooldown, custom, weaponSettings, weaponsNote)`.
-  9) `Everything(bool on)`: в строке `if (!on) { cooldown.IsChecked = ... = false; ...` добавить `custom.IsChecked = ` в цепочку присваиваний `false`.
-  10) `CurrentOptions()`: после `EliteBots = Ui.On(eliteBots)` добавить `, Custom = Ui.On(custom)`.
-  11) `Save()`: после `saved["ebots"] = YN(eliteBots);` добавить ` saved["c96"] = YN(custom);`.
-- Не трогать: `Servers.cs` (задача 4), остальное.
-- Проверка: сборка меню строкой `csc` из `START.bat` (строка 8) с `/out:` во временную папку scratchpad, `%FW%` = `C:\Windows\Microsoft.NET\Framework64\v4.0.30319`, `%DIR%` = `BF1-Bots-Extra\files`, все файлы `.cs` из той строки → без ошибок (exit 0, нет строк `error CS`).
-- Готово, когда: собирается без ошибок и предупреждений сверх прежних.
+  4) В `Wanted`, в `switch (rule.How)` после строки `case "mulpos": ...` добавить:
+     `                case "atleast": if (now >= rule.Number) continue; want = rule.Number; break;`
+- Не трогать: остальную логику, `Offsets`, `Replace`, проверки в `Run`.
+- Проверка (из корня репозитория):
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 -Run "$env:USERPROFILE\Downloads\BF1-tools\run"
+  ```
+  ожидается `compiled N, failed:` с пустым списком. Затем `fc.exe /b tools\src\Weapons.cs BF1-Bots-Extra\files\Weapons.cs` → `FC: различия не найдены` (или `no differences encountered`).
+- Готово, когда: сборка без ошибок, два файла совпадают.
 
-## [x] 4. Галочка в окне карт
-- Файл: `BF1-Bots-Extra/files/Servers.cs` (изменить)
+## [ ] 2. Меню: колонка «Режим огня»
+- Файл: `BF1-Bots-Extra/files/WeaponsMenu.cs` (изменить)
 - Шаги:
-  1) Поле: в `CheckBox ammo, cooldown, eliteDeploy, eliteArmor, eliteBots, kits, respawn;` добавить `, custom`.
-  2) После строки `cooldown = Ui.Toggle(...)` вставить `custom = Ui.Toggle(Say("«C96 Особый» у санитара", "\"C96 Особый\" for the Medic", "«C96 Особый» para el Médico"), false);`.
-  3) В `foreach (CheckBox box in new[] { ammo, cooldown, ... })` и в `Ui.Stack(ammo, cooldown, sinaiLabel, ...)` вставить `custom` сразу после `cooldown`.
-  4) `Current()`: после `EliteBots = Ui.On(eliteBots)` добавить `, Custom = Ui.On(custom)`.
-  5) `Display()`: после `eliteBots.IsChecked = options.EliteBots;` добавить `custom.IsChecked = options.Custom;`.
-- Проверка: та же сборка меню, что в задаче 3 → без ошибок.
-- Готово, когда: собирается.
+  1) `WeaponInfo`: новое поле `public readonly string Fire;` (формат `"основной|второй"`, например `"2|0"`, `"1|"`; `""` = нет данных). В конструктор добавить последний необязательный параметр `string fire = ""` и присвоение `Fire = fire;`.
+  2) Каталог `WeaponCatalog.Weapons`: каждой строке `new WeaponInfo(...)`, чей актив (3-й аргумент) есть в `tools/weapons/fire.txt`, дописать последним аргументом `, fire: "<основной>|<второй>"` из этой таблицы (второй может быть пустым: `fire: "0|"`). Делать скриптом Python (`python -I -X utf8`), не руками; гранатомёт инфильтратора оставить без `fire`. Проверить: `fire:` встречается 89 раз.
+  3) Комментарий над `WeaponSettings` (строка `keys: mag rof ... radius`): дописать ` fire fire2`.
+  4) Колонки таблицы: `ColFire = 12`; в `ColKeys` добавить `"fire"`; в `ColWidths` добавить `150`; ширину `root` в конструкторе `WeaponsWindow` поднять с 1132 до 1282; в `BuildHeader` добавить заголовок `Say("Режим огня", "Fire mode", "Modo de fuego")`.
+  5) Названия режимов — метод `string ModeName(int code)`: 0 `Say("одиночный", "single", "tiro a tiro")`, 1 `Say("одиночный, затвор", "single, bolt", "tiro a tiro, cerrojo")`, 2 `Say("автомат", "automatic", "automático")`, 3 `Say("очередь", "burst", "ráfaga")`, иначе `"?"`.
+  6) Метод `ComboBox FireBox(WeaponInfo w)`: если `w.Fire == ""` — выключенный `ComboBox` (как выключенная клетка: `IsEnabled = false`, `Background = Ui.Disabled`). Иначе список вариантов, у каждого пара значений (`fire`, `fire2`):
+     - `Say("как в игре", "as in the game", "como el juego") + ": " + <режимы игры>` → (нет, нет); режимы игры: `ModeName(основной)`, а если второй есть, то ` ⇄ ` и `ModeName(второй)`;
+     - «одиночный» → (0, 0 если второй есть, иначе нет); «автомат» → (2, 2/нет); «очередь» → (3, 3/нет);
+     - только если второй есть: «одиночный ⇄ автомат» → (0, 2), «одиночный ⇄ очередь» → (0, 3), «автомат ⇄ одиночный» → (2, 0), «очередь ⇄ одиночный» → (3, 0).
+     Выбранный пункт при открытии: тот, чьи (`fire`, `fire2`) совпадают с сохранёнными (`Stored(w.Asset, "fire")`, `Stored(w.Asset, "fire2")`); если ничего не совпало — 0. При смене пункта: `SetStored(w.Asset, "fire", ...)` и `SetStored(w.Asset, "fire2", ...)` (null для «нет»), только если `!loading`. Фокус на списке вызывает `ShowStatus(w)`. Подсказка (`ToolTip`): `Say("Затвор и звук остаются от прежнего режима. Боты: не проверено.", "Bolt animation and sound stay from the old mode. Bots: not tested.", "La animación del cerrojo y el sonido siguen siendo los del modo anterior. Bots: sin probar.")`.
+     Combo делать через `Ui.Combo(список строк, индекс)`, как в `FillZooms`.
+  7) В `BuildRow` после строк взрыва добавить `g.Children.Add(Ui.At(FireBox(w), ColFire));`.
+  8) В `ResetAll` ничего не менять (`settings.Weapons.Clear()` уже стирает `fire`).
+- Не трогать: `CheckValue`, `Typed`, вкладку прицелов, порядок и данные остальных колонок.
+- Проверка: собрать меню той же строкой `csc`, что в `BF1-Bots-Extra/START.bat` (строка 8), но с `/out:` во временную папку (`$env:TEMP\menu-test\Menu.exe`) и с путями файлов из `BF1-Bots-Extra\files\`; ожидается код выхода 0 и нет `error CS`. Меню не запускать.
+- Готово, когда: меню собирается, `fire:` в каталоге 89 раз.
 
-## [x] 5. Описание для пользователя
-- Файл: `README_RU.txt` (изменить)
-- Шаги: в разделе «ЧТО ДЕЛАЮТ ГАЛОЧКИ» после пункта «Кулдаун гранат и гаджетов …» (до пункта «Синай, Захват») вставить пункт с отступом строк как у соседних (2 пробела, строки не длиннее 100 знаков):
-  «- «C96 Особый» у санитара (по желанию, изначально выключено): новый пистолет в выборе санитара у всех сторон, рядом с обычным C96. Магазин 20, 600 выстрелов в минуту, вид и звук как у C96. Бесконечные патроны и настройки оружия на него не действуют. Название видно, только если игра на русском. Проверено в игре.»
-- Проверка: `git diff README_RU.txt` показывает только этот пункт.
+## [ ] 3. Проверка целиком (главная сессия)
+- Собрать мод оружия из тестового `weapons.txt` (BAR: `fire=0 fire2=3`; Gewehr 98: `fire=2`; MP 18: `fire=3`) новым `Weapons.exe`, затем `StructDiff.exe` и `ModList.exe`.
+- Скриншот окна оружия не делать (меню не запускаем); просмотреть diff глазами.
+
+## [ ] 4. README и заметки, коммит
+- `README_RU.txt`: в пункт «Настроить оружие…» добавить режим огня и оговорку, что добавить переключение туда, где его нет, нельзя.
+- `docs/NOTES.md`: строка о режиме огня — «есть в меню (ключи fire/fire2), в игре не проверено».

@@ -1,8 +1,9 @@
 ﻿// Builds the weapon mod of the BF1 Bots Extra menu from files\weapons.txt, on the player's PC.
 // It changes chosen values inside the game's ORIGINAL file bytes (nothing is re-serialized) and writes one .fbmod.
 // Usage: Weapons.exe <frostyDir> <gameDir> <weapons.txt> <out.fbmod> [base.fbmod]
-//   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius
+//   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //                        (blast and radius change the gun's explosive projectile, found through its firing data)
+//                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode, only where the gun can switch)
 //                        Z <zoom asset> <new magnification>
 //                        F <flamethrower fire damage factor>
 using System;
@@ -148,6 +149,7 @@ internal static class Tool {
         if (o == null || depth > 12) return;
         if (o is float || o is int || o is uint) { found[path] = o; return; }
         Type t = o.GetType();
+        if (t.IsEnum) { found[path] = Convert.ToInt32(o); return; }      // enums (FireLogicType) are 4-byte numbers in the file
         if (t.IsPrimitive || t.IsEnum || o is string || o is PointerRef || o is Guid || t.Name == "CString" || t.Name == "ResourceRef") return;
         IList list = o as IList;
         if (list != null) {
@@ -274,6 +276,13 @@ internal static class Tool {
                                 Add(rules, asset, Fire + @"WeaponDispersion\.(.*\.(MinAngle|MaxAngle|IncreasePerShot)|MoveDispersionAngle|JumpDispersionAngle|MoveZoomedDispersionAngle|ProneTransitionDispersionAngle)$", "mul", v);
                                 foreach (string s in sways) Add(rules, s, @"\.(MinAngle|MaxAngle|IncreasePerShot)$", "mul", v);
                                 break;
+                            // fire, fire2: 0 single, 2 automatic, 3 burst. A burst of fewer than 2 rounds becomes 3.
+                            case "fire":
+                            case "fire2":
+                                if (v != 0 && v != 2 && v != 3) break;
+                                Add(rules, asset, Fire + (key == "fire" ? @"FireLogic\.FireLogicType$" : @"FireLogic\.FireLogicTypeArray\[\d+\]$"), "set", v);
+                                if (v == 3) Add(rules, asset, Fire + @"Shot\.NumberOfBulletsPerBurst$", "atleast", 3);
+                                break;
                             case "pellets": Add(rules, asset, @"\.Shot\.NumberOfBulletsPerShell$", "pellets", v); break;
                             // heat: 0 = no overheat; ×2 = half the heat per shot, so twice as many shots before it overheats.
                             case "heat":
@@ -329,6 +338,7 @@ internal static class Tool {
                 case "mag": case "pellets": case "set": want = rule.Number; break;
                 case "mul": want = now * rule.Number; break;
                 case "mulpos": if (now <= 0) continue; want = now * rule.Number; break;
+                case "atleast": if (now >= rule.Number) continue; want = rule.Number; break;
                 case "kick": want = Math.Max(now, rule.Number / 600); break;
                 case "fov": want = 2 * Math.Atan(Math.Tan(now / 2 * Math.PI / 180) * rule.Number) * 180 / Math.PI; break;
                 default: continue;
