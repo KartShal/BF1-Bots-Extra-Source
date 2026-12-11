@@ -216,7 +216,7 @@ cd "$env:USERPROFILE\Downloads\BF1-tools\run"; .\ExportCustomWeapon.exe . "C:\Ga
 - Проверка: сборка; запуск; ожидается `verified BF1-Custom-C96.fbmod: N files, text, ... bytes`. Затем из папки run: `.\ModList.exe . "$env:USERPROFILE\Downloads\BF1-tools\out-custom\BF1-Custom-C96.fbmod"` — в выводе две строки с `IsAdded=True` (customc96, u_customc96) и строка `localization/fs_ru_loc`. И `.\StructDiff.exe . "C:\Games\Steam\steamapps\common\Battlefield 1" "$env:USERPROFILE\Downloads\BF1-tools\out-custom\BF1-Custom-C96.fbmod"` — привести последние 15 строк вывода.
 - Готово, когда: `verified` выведено, ModList показывает новые файлы и строку.
 
-## [ ] 8. Проба через test-trial
+## [x] 8. Проба через test-trial
 - Файлы: `tools/scripts/test-trial.ps1` (изменить); мод скопировать в `BF1-Bots-Extra/files/mods/BF1-Custom-C96.fbmod`.
 - Шаги: в `ValidateSet` добавить `'custom'`; в таблицу `$mods` добавить `custom = @('BF1-Campaign-Variants.fbmod', 'BF1-Custom-C96.fbmod')`; в шапку строку `#   -Trial custom     copy of the C96 with its own name, 20 rounds, 600 rpm (no .bat yet: run this script as administrator)`.
 - Не трогать: остальной скрипт.
