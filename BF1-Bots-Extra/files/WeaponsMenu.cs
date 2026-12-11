@@ -17,9 +17,11 @@ internal sealed class WeaponInfo {
     public readonly bool Heat, Bolt;
     // Explosive projectile in the game, "damage|radius in metres" ("" = the gun does not explode).
     public readonly string Blast;
-    public WeaponInfo(string kind, string name, string asset, string sway, string magazine, string rate, int pellets, bool heat, string speed, bool bolt = false, string blast = "") {
+    // Fire modes in the game, "main|second" ("" = no data): 0 single, 1 single with bolt, 2 automatic, 3 burst, 4 hold and release.
+    public readonly string Fire;
+    public WeaponInfo(string kind, string name, string asset, string sway, string magazine, string rate, int pellets, bool heat, string speed, bool bolt = false, string blast = "", string fire = "") {
         Kind = kind; Name = name; Asset = asset; Sway = sway; Magazine = magazine; Rate = rate; Pellets = pellets; Heat = heat; Speed = speed;
-        Bolt = bolt || kind == "bolt"; Blast = blast;
+        Bolt = bolt || kind == "bolt"; Blast = blast; Fire = fire;
     }
 }
 
@@ -45,96 +47,96 @@ internal static class WeaponCatalog {
     };
 
     public static readonly WeaponInfo[] Weapons = {
-        new WeaponInfo("elite", "MG 08/15 (часовой)", "Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815", "Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway_Arditi;Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway", "200", "430", 1, true, "870"),
-        new WeaponInfo("elite", "Villar Perosa (часовой)", "Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa", "Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa_Gunsway", "25", "900", 2, false, "380"),
-        new WeaponInfo("elite", "Tankgewehr M1918", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr_GunSway", "1", "320", 1, false, "780"),
-        new WeaponInfo("elite", "Wex (огнемёт)", "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower", "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower_GunSway", "", "900", 1, true, "60"),
+        new WeaponInfo("elite", "MG 08/15 (часовой)", "Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815", "Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway_Arditi;Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway", "200", "430", 1, true, "870", fire: "2|"),
+        new WeaponInfo("elite", "Villar Perosa (часовой)", "Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa", "Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa_Gunsway", "25", "900", 2, false, "380", fire: "2|"),
+        new WeaponInfo("elite", "Tankgewehr M1918", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr_GunSway", "1", "320", 1, false, "780", fire: "0|"),
+        new WeaponInfo("elite", "Wex (огнемёт)", "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower", "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower_GunSway", "", "900", 1, true, "60", fire: "2|"),
         new WeaponInfo("elite", "Гранатомёт инфильтратора", "XPack3/Gameplay/Weapons/MartiniGrenadeLauncher/MartiniGrenadeLauncher", "Xpack3/Gameplay/Weapons/MartiniGrenadeLauncher/MartiniGrenadeLauncher_Gunsway", "1", "150", 1, false, "50", true, "112|5"),
-        new WeaponInfo("lmg", "Lewis Gun", "Gameplay/Weapons/LMG/LewisMG/LewisMG", "Gameplay/Weapons/LMG/LewisMG/LewisMG_GunSway", "47", "550", 1, true, "800"),
-        new WeaponInfo("lmg", "Madsen MG", "Gameplay/Weapons/LMG/MadsenMG/MadsenMG", "Gameplay/Weapons/LMG/MadsenMG/MadsenMG_GunSway", "31", "540", 1, true, "800"),
-        new WeaponInfo("lmg", "Benet-Mercié (Hotchkiss M1909)", "Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909", "Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909_Gunsway", "30", "450", 1, true, "820"),
-        new WeaponInfo("lmg", "MG15 n.A. (Bergmann 1915)", "Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG", "Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG_GunSway", "100", "500", 1, true, "870"),
-        new WeaponInfo("lmg", "BAR M1918", "Gameplay/Weapons/LMG/BARM1918/BARM1918", "Gameplay/Weapons/LMG/BARM1918/BARM1918_Gunsway", "20", "600", 1, true, "820"),
-        new WeaponInfo("lmg", "Huot Automatic", "Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle", "Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle_GunSway", "26", "550", 1, true, "800"),
-        new WeaponInfo("lmg", "Chauchat", "Xpack1/Gameplay/Weapons/Chauchat/Chauchat2", "Xpack1/Gameplay/Weapons/Chauchat/Chauchat_Gunsway", "20", "359", 1, true, "720"),
-        new WeaponInfo("lmg", "Parabellum MG14/17", "Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG", "Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG_GunSway", "100", "700", 1, true, "870"),
-        new WeaponInfo("lmg", "Perino Model 1908", "Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908", "Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908_Gunsway", "120", "450", 1, true, "800"),
-        new WeaponInfo("lmg", "M1917 MG (Browning)", "XPack3/Gameplay/Weapons/BrowningM1917/BrowningM1917", "Xpack3/Gameplay/Weapons/BrowningM1917/BrowningM1917_GunSway", "250", "500", 1, true, "820"),
-        new WeaponInfo("lmg", "MG 08/18", "XPack4/Gameplay/Weapons/MG0818/MG0818", "XPack4/Gameplay/Weapons/MG0818/MG0818_Gunsway", "100", "600", 1, true, "870"),
-        new WeaponInfo("lmg", "BAR M1918A2", "Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2", "Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2_Gunsway", "20", "600", 1, true, "820"),
-        new WeaponInfo("lmg", "Lewis (Winchester Burton)", "Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton", "Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton_Gunsway", "20", "830", 1, true, "520"),
-        new WeaponInfo("smg", "MP 18", "Gameplay/Weapons/SMG/MP18/MP18", "Gameplay/Weapons/SMG/MP18/MP18_GunSway", "32", "550", 1, false, "420"),
-        new WeaponInfo("smg", "Automatico M1918", "Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918", "Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918_Gunsway", "25", "900", 1, false, "380"),
-        new WeaponInfo("smg", "Hellriegel 1915", "Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915", "Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915_GunSway", "60", "650", 1, true, "380"),
-        new WeaponInfo("smg", "Ribeyrolles 1918", "Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles", "Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles_GunSway", "25", "550", 1, false, "520"),
-        new WeaponInfo("smg", "Fedorov Avtomat", "Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat", "Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat_GunSway", "21", "299", 1, false, "570"),
-        new WeaponInfo("smg", "Maxim SMG", "Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG", "Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG_GunSway", "81", "770", 1, true, "380"),
-        new WeaponInfo("smg", "M1917 Trench Carbine", "XPack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench", "Xpack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench_Gunsway", "20", "299", 1, false, "460"),
-        new WeaponInfo("smg", "SMG 08/18 (Chauchat SMG)", "XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMGNew", "XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMG_Gunsway", "9", "449", 1, false, "570"),
-        new WeaponInfo("smg", "Fedorov-Degtyarev", "Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev", "Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev_GunSway", "21", "299", 1, false, "570"),
-        new WeaponInfo("smg", "M1919 Thompson", "Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson", "Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson_Gunsway", "25", "830", 1, false, "380"),
-        new WeaponInfo("smg", "Annihilator", "Y201/Gameplay/Weapons/M1919Thompson/M1919ThompsonAnnihilator", "Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson_Gunsway", "25", "830", 1, false, "380"),
-        new WeaponInfo("semi", "Cei-Rigotti", "Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895", "Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895_GunSway", "10", "299", 1, false, "700"),
-        new WeaponInfo("semi", "Selbstlader 1906 (Luger 1906)", "Gameplay/Weapons/SemiAuto/Luger1906/Luger1906", "Gameplay/Weapons/SemiAuto/Luger1906/Luger1906_GunSway", "5", "299", 1, false, "800"),
-        new WeaponInfo("semi", "Selbstlader M1916 (Mauser SL1916)", "Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916", "Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916_Gunsway", "26", "224.5", 1, false, "800"),
-        new WeaponInfo("semi", "Mondragón", "Gameplay/Weapons/SemiAuto/Mondragon/Mondragon", "Gameplay/Weapons/SemiAuto/Mondragon/Mondragon_GunSway", "10", "257", 1, false, "800"),
-        new WeaponInfo("semi", "Autoloading 8 (Remington Model 8)", "Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8", "Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8_GunSway", "5", "359", 1, false, "660"),
-        new WeaponInfo("semi", "Model 10-A / M1907 SL (Winchester M1907)", "Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907", "Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907_GunSway", "21", "299", 1, false, "570"),
-        new WeaponInfo("semi", "RSC 1917", "Xpack1/Gameplay/Weapons/RSC1917/RSC1917", "Xpack1/Gameplay/Weapons/RSC1917/RSC1917_Gunsway", "6", "179.9", 1, false, "720"),
-        new WeaponInfo("semi", "General Liu Rifle", "Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle", "Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway;Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway_SPB", "6", "299", 1, false, "800"),
-        new WeaponInfo("semi", "Farquhar-Hill", "XPack3/Gameplay/Weapons/FarquharHill/FarquharHill", "XPack3/Gameplay/Weapons/FarquharHill/FarquharHill_Gunsway", "26", "224.5", 1, false, "800"),
-        new WeaponInfo("semi", "Howell Automatic", "XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916", "XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916_Gunsway", "21", "257", 1, false, "740"),
-        new WeaponInfo("bolt", "Gewehr 98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98_GunSway", "5", "900", 1, false, "880"),
-        new WeaponInfo("bolt", "SMLE MKIII", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE_GunSway", "10", "900", 1, false, "740"),
-        new WeaponInfo("bolt", "Martini-Henry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry_GunSway", "1", "900", 1, false, "440"),
-        new WeaponInfo("bolt", "M1903 (Springfield)", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway;Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway_Pedersen", "5", "900", 1, false, "820"),
-        new WeaponInfo("bolt", "Gewehr M.95 (Steyr-Mannlicher)", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895_GunSway", "5", "900", 1, false, "620"),
-        new WeaponInfo("bolt", "Russian 1895 (Winchester M1895)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "900", 1, false, "820"),
-        new WeaponInfo("bolt", "Russian 1895 (кавалерия)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_Horse", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "1800", 1, false, "610"),
-        new WeaponInfo("bolt", "Lebel Model 1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886_GunSway", "1", "900", 1, false, "720"),
-        new WeaponInfo("bolt", "Mosin-Nagant M91", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891_GunSway", "5", "900", 1, false, "820"),
-        new WeaponInfo("bolt", "Vetterli-Vitali M1870/87", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870_GunSway", "10", "900", 1, false, "800"),
-        new WeaponInfo("bolt", "Carcano M91 Carbine", "XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891", "Xpack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbine_GunSway", "5", "900", 1, false, "700"),
-        new WeaponInfo("bolt", "Type 38 Arisaka", "XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka", "Xpack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka_GunSway", "5", "900", 1, false, "770"),
-        new WeaponInfo("bolt", "M1917 Enfield", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917_GunSway", "1", "900", 1, false, "820"),
-        new WeaponInfo("bolt", "Ross MKIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII_GunSway", "1", "900", 1, false, "740"),
-        new WeaponInfo("bolt", "Mosin-Nagant M38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38_GunSway", "5", "900", 1, false, "820"),
-        new WeaponInfo("shotgun", "M97 Trench Gun (Winchester 1897)", "Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897", "Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897_GunSway", "5", "138", 15, false, "333"),
-        new WeaponInfo("shotgun", "Model 10-A (Remington M10)", "Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10", "Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway;Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway_Slug", "6", "900", 20, false, "333"),
-        new WeaponInfo("shotgun", "12g Automatic (Browning A5)", "Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5", "Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5_GunSway", "5", "257", 12, false, "333"),
-        new WeaponInfo("shotgun", "Sjögren Inertial", "Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun", "Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun_GunSway_Slug;Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun_GunSway", "5", "163", 13, false, "333"),
-        new WeaponInfo("shotgun", "Model 1900 (Remington)", "Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900", "Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900_GunSway_Slug;Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900_GunSway", "2", "299", 12, false, "420"),
-        new WeaponInfo("pistol", "M1911", "Gameplay/Weapons/SideArms/ColtM1911/M1911", "Gameplay/Weapons/SideArms/ColtM1911/M1911_Gunsway", "8", "299", 1, false, "250"),
-        new WeaponInfo("pistol", "P08 Pistol (Luger)", "Gameplay/Weapons/SideArms/LugerP08/LugerP08", "Gameplay/Weapons/SideArms/LugerP08/LugerP08_Gunsway", "9", "299", 1, false, "350"),
-        new WeaponInfo("pistol", "Mle 1903 Hammerless", "Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless", "Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless_GunSway", "9", "449", 1, false, "320"),
-        new WeaponInfo("pistol", "No. 3 Revolver (Smith & Wesson)", "Gameplay/Weapons/SideArms/SmithWesson/SmithWesson", "Gameplay/Weapons/SideArms/SmithWesson/SmithWesson_Gunsway", "6", "163", 1, false, "210"),
-        new WeaponInfo("pistol", "C96 (Mauser)", "Gameplay/Weapons/SideArms/MauserC96/MauserC96", "Gameplay/Weapons/SideArms/MauserC96/MauserC96_Gunsway", "10", "299", 1, false, "440"),
-        new WeaponInfo("pistol", "Repetierpistole M1912", "Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912", "Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912_Gunsway", "8", "359", 1, false, "350"),
-        new WeaponInfo("pistol", "Modello 1915 (Beretta)", "Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915", "Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915_GunSway", "9", "449", 1, false, "320"),
-        new WeaponInfo("pistol", "Bodeo 1889", "Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889", "Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889_Gunsway", "6", "224", 1, false, "255"),
-        new WeaponInfo("pistol", "Borchardt C93", "Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93", "Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93_Gunsway", "9", "359", 1, false, "390"),
-        new WeaponInfo("pistol", "Bull Dog", "Gameplay/Weapons/SideArms/Bulldog/Bulldog", "Gameplay/Weapons/SideArms/Bulldog/Bulldog_Gunsway", "6", "257", 1, false, "215"),
-        new WeaponInfo("pistol", "Frommer Stop", "Gameplay/Weapons/SideArms/FrommerStop/FrommerStop", "Gameplay/Weapons/SideArms/FrommerStop/FrommerStop_GunSway", "8", "449", 1, false, "320"),
-        new WeaponInfo("pistol", "Gasser M1870", "Gameplay/Weapons/SideArms/GasserM1870/GasserM1870", "Gameplay/Weapons/SideArms/GasserM1870/GasserM1870_Gunsway", "6", "179", 1, false, "230"),
-        new WeaponInfo("pistol", "Kolibri", "Gameplay/Weapons/SideArms/Kolibri/Kolibri", "Gameplay/Weapons/SideArms/Kolibri/Kolibri_GunSway", "8", "449", 1, false, "200"),
-        new WeaponInfo("pistol", "Howdah Pistol (Lancaster)", "Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah", "Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah_Gunsway", "4", "257", 13, false, "333"),
-        new WeaponInfo("pistol", "Mars Automatic", "Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol", "Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol_Gunsway", "11", "199", 1, false, "530"),
-        new WeaponInfo("pistol", "Taschenpistole M1914 (Mauser)", "Gameplay/Weapons/SideArms/Mauser1914/Mauser1914", "Gameplay/Weapons/SideArms/Mauser1914/Mauser1914_GunSway", "9", "449", 1, false, "320"),
-        new WeaponInfo("pistol", "Auto Revolver (Webley-Fosbery)", "Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev", "Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev_Gunsway_455Webley", "6", "224", 1, false, "230"),
-        new WeaponInfo("pistol", "Mle 1903 (FN)", "Gameplay/Weapons/SideArms/FN1903/FN1903", "Gameplay/Weapons/SideArms/FN1903/FN1903_Gunsway", "8", "359", 1, false, "350"),
-        new WeaponInfo("pistol", "Nagant Revolver", "Xpack2/Gameplay/Weapons/NagantM1895/NagantM1895", "XPack2/Gameplay/Weapons/NagantM1895/NagantM1895_Gunsway", "7", "199", 1, false, "335"),
-        new WeaponInfo("pistol", "Obrez Pistol", "Xpack2/Gameplay/Weapons/Obrez/Obrez", "Xpack2/Gameplay/Weapons/Obrez/Obrez_Gunsway", "5", "900", 1, false, "390"),
-        new WeaponInfo("pistol", "Webley Mk VI", "XPack4/Gameplay/Weapons/Webley_MK6/Webley_Mk6", "XPack4/Gameplay/Weapons/Webley_MK6/Webley_MK6_Gunsway", "6", "199", 1, false, "230"),
-        new WeaponInfo("pistol", "Peacekeeper (Single Action Army)", "Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy", "Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy_Gunsway", "6", "224", 1, false, "320"),
-        new WeaponInfo("vehicle", "M1911 Extended", "Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock", "Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock_Gunsway", "15", "299", 1, false, "250"),
-        new WeaponInfo("vehicle", "C93 Carbine", "Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine", "Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine_Gunsway", "9", "359", 1, false, "390"),
-        new WeaponInfo("vehicle", "Mle 1903 Extended", "Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock", "Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock_Gunsway", "11", "359", 1, false, "350"),
-        new WeaponInfo("vehicle", "Frommer Stop Auto", "Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto", "Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto_Gunsway", "16", "900", 1, false, "350"),
-        new WeaponInfo("vehicle", "P08 Artillerie", "Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery", "Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery_GunSway", "33", "299", 1, false, "370"),
-        new WeaponInfo("vehicle", "C96 Carbine (Mauser)", "Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol", "Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol_Gunsway", "20", "299", 1, false, "460"),
-        new WeaponInfo("vehicle", "Pieper M1893", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine_GunSway", "9", "224", 1, false, "420"),
-        new WeaponInfo("vehicle", "Sawn Off (и инфильтратор)", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun_GunSway", "2", "299", 12, false, "333"),
-        new WeaponInfo("vehicle", "Repetierpistole M1912/P.16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16_Gunsway", "16", "900", 1, false, "350"),
+        new WeaponInfo("lmg", "Lewis Gun", "Gameplay/Weapons/LMG/LewisMG/LewisMG", "Gameplay/Weapons/LMG/LewisMG/LewisMG_GunSway", "47", "550", 1, true, "800", fire: "2|"),
+        new WeaponInfo("lmg", "Madsen MG", "Gameplay/Weapons/LMG/MadsenMG/MadsenMG", "Gameplay/Weapons/LMG/MadsenMG/MadsenMG_GunSway", "31", "540", 1, true, "800", fire: "2|0"),
+        new WeaponInfo("lmg", "Benet-Mercié (Hotchkiss M1909)", "Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909", "Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909_Gunsway", "30", "450", 1, true, "820", fire: "2|0"),
+        new WeaponInfo("lmg", "MG15 n.A. (Bergmann 1915)", "Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG", "Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG_GunSway", "100", "500", 1, true, "870", fire: "2|"),
+        new WeaponInfo("lmg", "BAR M1918", "Gameplay/Weapons/LMG/BARM1918/BARM1918", "Gameplay/Weapons/LMG/BARM1918/BARM1918_Gunsway", "20", "600", 1, true, "820", fire: "2|0"),
+        new WeaponInfo("lmg", "Huot Automatic", "Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle", "Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle_GunSway", "26", "550", 1, true, "800", fire: "2|"),
+        new WeaponInfo("lmg", "Chauchat", "Xpack1/Gameplay/Weapons/Chauchat/Chauchat2", "Xpack1/Gameplay/Weapons/Chauchat/Chauchat_Gunsway", "20", "359", 1, true, "720", fire: "2|0"),
+        new WeaponInfo("lmg", "Parabellum MG14/17", "Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG", "Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG_GunSway", "100", "700", 1, true, "870", fire: "2|"),
+        new WeaponInfo("lmg", "Perino Model 1908", "Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908", "Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908_Gunsway", "120", "450", 1, true, "800", fire: "2|0"),
+        new WeaponInfo("lmg", "M1917 MG (Browning)", "XPack3/Gameplay/Weapons/BrowningM1917/BrowningM1917", "Xpack3/Gameplay/Weapons/BrowningM1917/BrowningM1917_GunSway", "250", "500", 1, true, "820", fire: "2|"),
+        new WeaponInfo("lmg", "MG 08/18", "XPack4/Gameplay/Weapons/MG0818/MG0818", "XPack4/Gameplay/Weapons/MG0818/MG0818_Gunsway", "100", "600", 1, true, "870", fire: "2|"),
+        new WeaponInfo("lmg", "BAR M1918A2", "Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2", "Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2_Gunsway", "20", "600", 1, true, "820", fire: "2|"),
+        new WeaponInfo("lmg", "Lewis (Winchester Burton)", "Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton", "Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton_Gunsway", "20", "830", 1, true, "520", fire: "2|"),
+        new WeaponInfo("smg", "MP 18", "Gameplay/Weapons/SMG/MP18/MP18", "Gameplay/Weapons/SMG/MP18/MP18_GunSway", "32", "550", 1, false, "420", fire: "2|"),
+        new WeaponInfo("smg", "Automatico M1918", "Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918", "Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918_Gunsway", "25", "900", 1, false, "380", fire: "2|"),
+        new WeaponInfo("smg", "Hellriegel 1915", "Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915", "Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915_GunSway", "60", "650", 1, true, "380", fire: "2|"),
+        new WeaponInfo("smg", "Ribeyrolles 1918", "Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles", "Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles_GunSway", "25", "550", 1, false, "520", fire: "2|0"),
+        new WeaponInfo("smg", "Fedorov Avtomat", "Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat", "Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat_GunSway", "21", "299", 1, false, "570", fire: "2|0"),
+        new WeaponInfo("smg", "Maxim SMG", "Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG", "Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG_GunSway", "81", "770", 1, true, "380", fire: "2|"),
+        new WeaponInfo("smg", "M1917 Trench Carbine", "XPack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench", "Xpack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench_Gunsway", "20", "299", 1, false, "460", fire: "0|"),
+        new WeaponInfo("smg", "SMG 08/18 (Chauchat SMG)", "XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMGNew", "XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMG_Gunsway", "9", "449", 1, false, "570", fire: "2|0"),
+        new WeaponInfo("smg", "Fedorov-Degtyarev", "Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev", "Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev_GunSway", "21", "299", 1, false, "570", fire: "0|0"),
+        new WeaponInfo("smg", "M1919 Thompson", "Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson", "Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson_Gunsway", "25", "830", 1, false, "380", fire: "2|"),
+        new WeaponInfo("smg", "Annihilator", "Y201/Gameplay/Weapons/M1919Thompson/M1919ThompsonAnnihilator", "Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson_Gunsway", "25", "830", 1, false, "380", fire: "2|"),
+        new WeaponInfo("semi", "Cei-Rigotti", "Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895", "Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895_GunSway", "10", "299", 1, false, "700", fire: "0|2"),
+        new WeaponInfo("semi", "Selbstlader 1906 (Luger 1906)", "Gameplay/Weapons/SemiAuto/Luger1906/Luger1906", "Gameplay/Weapons/SemiAuto/Luger1906/Luger1906_GunSway", "5", "299", 1, false, "800", fire: "0|"),
+        new WeaponInfo("semi", "Selbstlader M1916 (Mauser SL1916)", "Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916", "Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916_Gunsway", "26", "224.5", 1, false, "800", fire: "0|"),
+        new WeaponInfo("semi", "Mondragón", "Gameplay/Weapons/SemiAuto/Mondragon/Mondragon", "Gameplay/Weapons/SemiAuto/Mondragon/Mondragon_GunSway", "10", "257", 1, false, "800", fire: "0|"),
+        new WeaponInfo("semi", "Autoloading 8 (Remington Model 8)", "Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8", "Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8_GunSway", "5", "359", 1, false, "660", fire: "0|"),
+        new WeaponInfo("semi", "Model 10-A / M1907 SL (Winchester M1907)", "Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907", "Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907_GunSway", "21", "299", 1, false, "570", fire: "0|0"),
+        new WeaponInfo("semi", "RSC 1917", "Xpack1/Gameplay/Weapons/RSC1917/RSC1917", "Xpack1/Gameplay/Weapons/RSC1917/RSC1917_Gunsway", "6", "179.9", 1, false, "720", fire: "0|"),
+        new WeaponInfo("semi", "General Liu Rifle", "Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle", "Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway;Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway_SPB", "6", "299", 1, false, "800", fire: "0|"),
+        new WeaponInfo("semi", "Farquhar-Hill", "XPack3/Gameplay/Weapons/FarquharHill/FarquharHill", "XPack3/Gameplay/Weapons/FarquharHill/FarquharHill_Gunsway", "26", "224.5", 1, false, "800", fire: "0|"),
+        new WeaponInfo("semi", "Howell Automatic", "XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916", "XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916_Gunsway", "21", "257", 1, false, "740", fire: "0|"),
+        new WeaponInfo("bolt", "Gewehr 98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98_GunSway", "5", "900", 1, false, "880", fire: "1|"),
+        new WeaponInfo("bolt", "SMLE MKIII", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE_GunSway", "10", "900", 1, false, "740", fire: "1|"),
+        new WeaponInfo("bolt", "Martini-Henry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry_GunSway", "1", "900", 1, false, "440", fire: "1|"),
+        new WeaponInfo("bolt", "M1903 (Springfield)", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway;Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway_Pedersen", "5", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("bolt", "Gewehr M.95 (Steyr-Mannlicher)", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895_GunSway", "5", "900", 1, false, "620", fire: "1|"),
+        new WeaponInfo("bolt", "Russian 1895 (Winchester M1895)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("bolt", "Russian 1895 (кавалерия)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_Horse", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "1800", 1, false, "610", fire: "1|"),
+        new WeaponInfo("bolt", "Lebel Model 1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886_GunSway", "1", "900", 1, false, "720", fire: "1|"),
+        new WeaponInfo("bolt", "Mosin-Nagant M91", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891_GunSway", "5", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("bolt", "Vetterli-Vitali M1870/87", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870_GunSway", "10", "900", 1, false, "800", fire: "1|"),
+        new WeaponInfo("bolt", "Carcano M91 Carbine", "XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891", "Xpack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbine_GunSway", "5", "900", 1, false, "700", fire: "1|"),
+        new WeaponInfo("bolt", "Type 38 Arisaka", "XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka", "Xpack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka_GunSway", "5", "900", 1, false, "770", fire: "1|"),
+        new WeaponInfo("bolt", "M1917 Enfield", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917_GunSway", "1", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("bolt", "Ross MKIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII_GunSway", "1", "900", 1, false, "740", fire: "1|"),
+        new WeaponInfo("bolt", "Mosin-Nagant M38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38_GunSway", "5", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("shotgun", "M97 Trench Gun (Winchester 1897)", "Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897", "Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897_GunSway", "5", "138", 15, false, "333", fire: "2|"),
+        new WeaponInfo("shotgun", "Model 10-A (Remington M10)", "Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10", "Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway;Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway_Slug", "6", "900", 20, false, "333", fire: "1|"),
+        new WeaponInfo("shotgun", "12g Automatic (Browning A5)", "Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5", "Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5_GunSway", "5", "257", 12, false, "333", fire: "0|"),
+        new WeaponInfo("shotgun", "Sjögren Inertial", "Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun", "Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun_GunSway_Slug;Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun_GunSway", "5", "163", 13, false, "333", fire: "0|"),
+        new WeaponInfo("shotgun", "Model 1900 (Remington)", "Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900", "Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900_GunSway_Slug;Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900_GunSway", "2", "299", 12, false, "420", fire: "0|3"),
+        new WeaponInfo("pistol", "M1911", "Gameplay/Weapons/SideArms/ColtM1911/M1911", "Gameplay/Weapons/SideArms/ColtM1911/M1911_Gunsway", "8", "299", 1, false, "250", fire: "0|"),
+        new WeaponInfo("pistol", "P08 Pistol (Luger)", "Gameplay/Weapons/SideArms/LugerP08/LugerP08", "Gameplay/Weapons/SideArms/LugerP08/LugerP08_Gunsway", "9", "299", 1, false, "350", fire: "0|"),
+        new WeaponInfo("pistol", "Mle 1903 Hammerless", "Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless", "Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless_GunSway", "9", "449", 1, false, "320", fire: "0|"),
+        new WeaponInfo("pistol", "No. 3 Revolver (Smith & Wesson)", "Gameplay/Weapons/SideArms/SmithWesson/SmithWesson", "Gameplay/Weapons/SideArms/SmithWesson/SmithWesson_Gunsway", "6", "163", 1, false, "210", fire: "0|3"),
+        new WeaponInfo("pistol", "C96 (Mauser)", "Gameplay/Weapons/SideArms/MauserC96/MauserC96", "Gameplay/Weapons/SideArms/MauserC96/MauserC96_Gunsway", "10", "299", 1, false, "440", fire: "0|"),
+        new WeaponInfo("pistol", "Repetierpistole M1912", "Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912", "Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912_Gunsway", "8", "359", 1, false, "350", fire: "0|"),
+        new WeaponInfo("pistol", "Modello 1915 (Beretta)", "Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915", "Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915_GunSway", "9", "449", 1, false, "320", fire: "0|"),
+        new WeaponInfo("pistol", "Bodeo 1889", "Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889", "Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889_Gunsway", "6", "224", 1, false, "255", fire: "0|"),
+        new WeaponInfo("pistol", "Borchardt C93", "Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93", "Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93_Gunsway", "9", "359", 1, false, "390", fire: "0|"),
+        new WeaponInfo("pistol", "Bull Dog", "Gameplay/Weapons/SideArms/Bulldog/Bulldog", "Gameplay/Weapons/SideArms/Bulldog/Bulldog_Gunsway", "6", "257", 1, false, "215", fire: "0|"),
+        new WeaponInfo("pistol", "Frommer Stop", "Gameplay/Weapons/SideArms/FrommerStop/FrommerStop", "Gameplay/Weapons/SideArms/FrommerStop/FrommerStop_GunSway", "8", "449", 1, false, "320", fire: "0|"),
+        new WeaponInfo("pistol", "Gasser M1870", "Gameplay/Weapons/SideArms/GasserM1870/GasserM1870", "Gameplay/Weapons/SideArms/GasserM1870/GasserM1870_Gunsway", "6", "179", 1, false, "230", fire: "2|3"),
+        new WeaponInfo("pistol", "Kolibri", "Gameplay/Weapons/SideArms/Kolibri/Kolibri", "Gameplay/Weapons/SideArms/Kolibri/Kolibri_GunSway", "8", "449", 1, false, "200", fire: "0|"),
+        new WeaponInfo("pistol", "Howdah Pistol (Lancaster)", "Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah", "Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah_Gunsway", "4", "257", 13, false, "333", fire: "0|"),
+        new WeaponInfo("pistol", "Mars Automatic", "Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol", "Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol_Gunsway", "11", "199", 1, false, "530", fire: "0|"),
+        new WeaponInfo("pistol", "Taschenpistole M1914 (Mauser)", "Gameplay/Weapons/SideArms/Mauser1914/Mauser1914", "Gameplay/Weapons/SideArms/Mauser1914/Mauser1914_GunSway", "9", "449", 1, false, "320", fire: "0|"),
+        new WeaponInfo("pistol", "Auto Revolver (Webley-Fosbery)", "Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev", "Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev_Gunsway_455Webley", "6", "224", 1, false, "230", fire: "0|"),
+        new WeaponInfo("pistol", "Mle 1903 (FN)", "Gameplay/Weapons/SideArms/FN1903/FN1903", "Gameplay/Weapons/SideArms/FN1903/FN1903_Gunsway", "8", "359", 1, false, "350", fire: "0|"),
+        new WeaponInfo("pistol", "Nagant Revolver", "Xpack2/Gameplay/Weapons/NagantM1895/NagantM1895", "XPack2/Gameplay/Weapons/NagantM1895/NagantM1895_Gunsway", "7", "199", 1, false, "335", fire: "0|3"),
+        new WeaponInfo("pistol", "Obrez Pistol", "Xpack2/Gameplay/Weapons/Obrez/Obrez", "Xpack2/Gameplay/Weapons/Obrez/Obrez_Gunsway", "5", "900", 1, false, "390", fire: "1|"),
+        new WeaponInfo("pistol", "Webley Mk VI", "XPack4/Gameplay/Weapons/Webley_MK6/Webley_Mk6", "XPack4/Gameplay/Weapons/Webley_MK6/Webley_MK6_Gunsway", "6", "199", 1, false, "230", fire: "0|"),
+        new WeaponInfo("pistol", "Peacekeeper (Single Action Army)", "Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy", "Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy_Gunsway", "6", "224", 1, false, "320", fire: "2|3"),
+        new WeaponInfo("vehicle", "M1911 Extended", "Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock", "Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock_Gunsway", "15", "299", 1, false, "250", fire: "0|"),
+        new WeaponInfo("vehicle", "C93 Carbine", "Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine", "Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine_Gunsway", "9", "359", 1, false, "390", fire: "0|"),
+        new WeaponInfo("vehicle", "Mle 1903 Extended", "Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock", "Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock_Gunsway", "11", "359", 1, false, "350", fire: "0|"),
+        new WeaponInfo("vehicle", "Frommer Stop Auto", "Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto", "Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto_Gunsway", "16", "900", 1, false, "350", fire: "2|0"),
+        new WeaponInfo("vehicle", "P08 Artillerie", "Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery", "Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery_GunSway", "33", "299", 1, false, "370", fire: "0|"),
+        new WeaponInfo("vehicle", "C96 Carbine (Mauser)", "Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol", "Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol_Gunsway", "20", "299", 1, false, "460", fire: "0|"),
+        new WeaponInfo("vehicle", "Pieper M1893", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine_GunSway", "9", "224", 1, false, "420", fire: "0|"),
+        new WeaponInfo("vehicle", "Sawn Off (и инфильтратор)", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun_GunSway", "2", "299", 12, false, "333", fire: "0|3"),
+        new WeaponInfo("vehicle", "Repetierpistole M1912/P.16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16_Gunsway", "16", "900", 1, false, "350", fire: "3|0"),
     };
 
     const string Z = "Gameplay/Weapons/Common/ZoomLevels/";
@@ -158,7 +160,7 @@ internal static class WeaponCatalog {
 }
 
 // What the player chose. Stored in files\weapons.txt (tabs), the file install.ps1 reads:
-//   W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius
+//   W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //   Z <zoom asset> <new magnification>
 //   F <flamethrower fire damage factor>
 internal sealed class WeaponSettings {
@@ -221,9 +223,9 @@ internal sealed class WeaponSettings {
 // same as before: a valid number is stored at once, a wrong one turns its cell red and is not stored.
 internal sealed class WeaponsWindow : DarkWindow {
     // Table columns: the key of each column (ColKeys) is also the column name.
-    const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColSpread = 6, ColSpeed = 7, ColPellets = 8, ColHeat = 9, ColBlast = 10, ColRadius = 11;
-    static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "spread", "speed", "pellets", "heat", "blast", "radius" };
-    static readonly double[] ColWidths = { 200, 72, 84, 84, 72, 80, 80, 88, 72, 84, 96, 96 };
+    const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColSpread = 6, ColSpeed = 7, ColPellets = 8, ColHeat = 9, ColBlast = 10, ColRadius = 11, ColFire = 12;
+    static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "spread", "speed", "pellets", "heat", "blast", "radius", "fire" };
+    static readonly double[] ColWidths = { 200, 72, 84, 84, 72, 80, 80, 88, 72, 84, 96, 96, 150 };
     static readonly Thickness CellMargin = new Thickness(3, 2, 3, 2);
     static readonly Brush BandA = Ui.Hex("#18191C"), BandB = Ui.Hex("#1C1E22"), HeadStrip = Ui.Hex("#24272C");
 
@@ -254,7 +256,7 @@ internal sealed class WeaponsWindow : DarkWindow {
         tabs.Items.Add(new TabItem { Header = Say("Оружие", "Weapons", "Armas"), Content = BuildWeapons() });
         tabs.Items.Add(new TabItem { Header = Say("Прицелы", "Sights", "Miras"), Content = BuildSights() });
 
-        StackPanel root = new StackPanel { Width = 1132, Margin = new Thickness(24, 18, 24, 20) };
+        StackPanel root = new StackPanel { Width = 1282, Margin = new Thickness(24, 18, 24, 20) };
         root.Children.Add(tabs);
         root.Children.Add(BuildButtons());
         Body = root;
@@ -331,6 +333,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             Say("Перегрев ×", "Overheat ×", "Sobrecalentamiento ×"),
             Say("Урон взрыва ×", "Blast damage ×", "Daño explosión ×"),
             Say("Радиус взрыва ×", "Blast radius ×", "Radio explosión ×"),
+            Say("Режим огня", "Fire mode", "Modo de fuego"),
         };
         Grid g = ColumnGrid();
         for (int c = 0; c < headers.Length; c++) {
@@ -381,6 +384,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             string key = ColKeys[c];
             g.Children.Add(Ui.At(CellBox(w, key, w.Blast.Length > 0), c));
         }
+        g.Children.Add(Ui.At(FireBox(w), ColFire));
         return new Border { Background = band, Child = g };
     }
 
@@ -399,6 +403,68 @@ internal sealed class WeaponsWindow : DarkWindow {
         Paint(box, invalidText.ContainsKey(w.Asset + "|" + key));
         box.TextChanged += delegate { if (!loading) Typed(w, key, box); };
         box.GotKeyboardFocus += delegate { ShowStatus(w); };
+        return box;
+    }
+
+    // Name of a fire mode code (see tools/weapons/fire.txt).
+    private string ModeName(int code) {
+        switch (code) {
+            case 0: return Say("одиночный", "single", "tiro a tiro");
+            case 1: return Say("одиночный, затвор", "single, bolt", "tiro a tiro, cerrojo");
+            case 2: return Say("автомат", "automatic", "automático");
+            case 3: return Say("очередь", "burst", "ráfaga");
+            default: return "?";
+        }
+    }
+
+    // A fire mode code from a stored value; -1 = no key.
+    private static int CodeOf(string s) {
+        int v;
+        if (s == null || !int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return -1;
+        return v;
+    }
+
+    // The fire mode box of a gun. Its choices set the fire and fire2 keys (-1 = no key, the game's own mode).
+    private ComboBox FireBox(WeaponInfo w) {
+        if (w.Fire.Length == 0) return new ComboBox { IsEnabled = false, Background = Ui.Disabled };
+        string[] parts = w.Fire.Split('|');
+        int main = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        bool dual = parts.Length > 1 && parts[1].Length > 0;
+        int second = dual ? int.Parse(parts[1], CultureInfo.InvariantCulture) : -1;
+        string gameModes = ModeName(main) + (dual ? " ⇄ " + ModeName(second) : "");
+
+        var choices = new List<Tuple<string, int, int>>();
+        choices.Add(Tuple.Create(Say("как в игре", "as in the game", "como el juego") + ": " + gameModes, -1, -1));
+        choices.Add(Tuple.Create(ModeName(0), 0, dual ? 0 : -1));
+        choices.Add(Tuple.Create(ModeName(2), 2, dual ? 2 : -1));
+        choices.Add(Tuple.Create(ModeName(3), 3, dual ? 3 : -1));
+        if (dual) {
+            choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(2), 0, 2));
+            choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(3), 0, 3));
+            choices.Add(Tuple.Create(ModeName(2) + " ⇄ " + ModeName(0), 2, 0));
+            choices.Add(Tuple.Create(ModeName(3) + " ⇄ " + ModeName(0), 3, 0));
+        }
+
+        int storedFire = CodeOf(Stored(w.Asset, "fire"));
+        int storedFire2 = CodeOf(Stored(w.Asset, "fire2"));
+        int sel = 0;
+        for (int i = 0; i < choices.Count; i++) {
+            if (choices[i].Item2 == storedFire && choices[i].Item3 == storedFire2) { sel = i; break; }
+        }
+
+        List<string> labels = choices.Select(c => c.Item1).ToList();
+        ComboBox box = Ui.Combo(labels, sel);
+        box.Margin = CellMargin;
+        box.ToolTip = Say("Затвор и звук остаются от прежнего режима. Боты: не проверено.",
+            "Bolt animation and sound stay from the old mode. Bots: not tested.",
+            "La animación del cerrojo y el sonido siguen siendo los del modo anterior. Bots: sin probar.");
+        box.GotKeyboardFocus += delegate { ShowStatus(w); };
+        box.SelectionChanged += delegate {
+            if (loading || box.SelectedIndex < 0) return;
+            Tuple<string, int, int> c = choices[box.SelectedIndex];
+            SetStored(w.Asset, "fire", c.Item2 < 0 ? null : c.Item2.ToString(CultureInfo.InvariantCulture));
+            SetStored(w.Asset, "fire2", c.Item3 < 0 ? null : c.Item3.ToString(CultureInfo.InvariantCulture));
+        };
         return box;
     }
 

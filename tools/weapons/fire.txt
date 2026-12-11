@@ -1,0 +1,90 @@
+# asset<TAB>fire mode of the first firing function<TAB>its second mode (empty = none): 0 single, 1 single with bolt, 2 automatic, 3 burst, 4 hold and release
+Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815	2	
+Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa	2	
+Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr	0	
+Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower	2	
+Gameplay/Weapons/LMG/LewisMG/LewisMG	2	
+Gameplay/Weapons/LMG/MadsenMG/MadsenMG	2	0
+Gameplay/Weapons/LMG/HotchkissM1909/HotchkissM1909	2	0
+Gameplay/Weapons/LMG/Bergmann1915MG/Bergmann1915MG	2	
+Gameplay/Weapons/LMG/BARM1918/BARM1918	2	0
+Gameplay/Weapons/LMG/HuotAutoRifle/HuotAutoRifle	2	
+Xpack1/Gameplay/Weapons/Chauchat/Chauchat2	2	0
+Xpack2/Gameplay/Weapons/ParabellumLMG/ParabellumLMG	2	
+Xpack2/Gameplay/Weapons/PerinoM1908/PerinoM1908	2	0
+XPack3/Gameplay/Weapons/BrowningM1917/BrowningM1917	2	
+XPack4/Gameplay/Weapons/MG0818/MG0818	2	
+Y201/Gameplay/Weapons/BARM1918A2A2/BARM1918A2	2	
+Y201/Gameplay/Weapons/WinchesterBurtonLMG/WinchesterBurton	2	
+Gameplay/Weapons/SMG/MP18/MP18	2	
+Gameplay/Weapons/SMG/BerettaM1918/BerettaM1918	2	
+Gameplay/Weapons/SMG/Hellriegel1915/Hellriegel1915	2	
+Xpack1/Gameplay/Weapons/Ribeyrolles/Ribeyrolles	2	0
+Xpack2/Gameplay/Weapons/FedorovAvtomat/FedorovAvtomat	2	0
+Xpack2/Gameplay/Weapons/MaximSMG/MaximSMG	2	
+XPack3/Gameplay/Weapons/Mauser1917Trench/Mauser1917Trench	0	
+XPack4/Gameplay/Weapons/ChauchatSMG/ChauchatSMGNew	2	0
+Y201/Gameplay/Weapons/FedorovDegtyarev/FedorovDegtyarev	0	0
+Y201/Gameplay/Weapons/M1919Thompson/M1919Thompson	2	
+Y201/Gameplay/Weapons/M1919Thompson/M1919ThompsonAnnihilator	2	
+Gameplay/Weapons/SemiAuto/CeiRigottiM1895/CeiRigottiM1895	0	2
+Gameplay/Weapons/SemiAuto/Luger1906/Luger1906	0	
+Gameplay/Weapons/SemiAuto/MauserSL1916/MauserSL1916	0	
+Gameplay/Weapons/SemiAuto/Mondragon/Mondragon	0	
+Gameplay/Weapons/SemiAuto/RemingtonModel8/RemingtonModel8	0	
+Gameplay/Weapons/SemiAuto/WinchesterM1907/WinchesterM1907	0	0
+Xpack1/Gameplay/Weapons/RSC1917/RSC1917	0	
+Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle	0	
+XPack3/Gameplay/Weapons/FarquharHill/FarquharHill	0	
+XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916	0	
+Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98	1	
+Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE	1	
+Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry	1	
+Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903	1	
+Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895	1	
+Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895	1	
+Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_Horse	1	
+Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886	1	
+Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891	1	
+Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870	1	
+XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891	1	
+XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka	1	
+XPack4/Gameplay/Weapons/Enfield1917/Enfield1917	1	
+XPack4/Gameplay/Weapons/RossMkIII/RossMkIII	1	
+Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38	1	
+Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897	2	
+Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10	1	
+Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5	0	
+Gameplay/Weapons/Shotguns/SjogrenShotgun/SjogrenShotgun	0	
+Gameplay/Weapons/Shotguns/RemingtonModel1900/RemingtonModel1900	0	3
+Gameplay/Weapons/SideArms/ColtM1911/M1911	0	
+Gameplay/Weapons/SideArms/LugerP08/LugerP08	0	
+Gameplay/Weapons/SideArms/ColtPocket1903/Hammerless	0	
+Gameplay/Weapons/SideArms/SmithWesson/SmithWesson	0	3
+Gameplay/Weapons/SideArms/MauserC96/MauserC96	0	
+Gameplay/Weapons/SideArms/SteyrM1912/SteyrM1912	0	
+Gameplay/Weapons/SideArms/Beretta1915/BerettaM1915	0	
+Gameplay/Weapons/SideArms/Bodeo1889/Bodeo1889	0	
+Gameplay/Weapons/SideArms/BorchardtC93/BorchardtC93	0	
+Gameplay/Weapons/SideArms/Bulldog/Bulldog	0	
+Gameplay/Weapons/SideArms/FrommerStop/FrommerStop	0	
+Gameplay/Weapons/SideArms/GasserM1870/GasserM1870	2	3
+Gameplay/Weapons/SideArms/Kolibri/Kolibri	0	
+Gameplay/Weapons/SideArms/LancasterHowdah/LancasterHowdah	0	
+Gameplay/Weapons/SideArms/MarsAutoPistol/MarsAutoPistol	0	
+Gameplay/Weapons/SideArms/Mauser1914/Mauser1914	0	
+Gameplay/Weapons/SideArms/WebFosAutoRev/WebFosAutoRev	0	
+Gameplay/Weapons/SideArms/FN1903/FN1903	0	
+Xpack2/Gameplay/Weapons/NagantM1895/NagantM1895	0	3
+Xpack2/Gameplay/Weapons/Obrez/Obrez	1	
+XPack4/Gameplay/Weapons/Webley_MK6/Webley_Mk6	0	
+Y201/Gameplay/Weapons/SingleActionArmyRevolver/SingleActionArmy	2	3
+Gameplay/Weapons/VehicleKits/1911Stock/M1911_Stock	0	
+Gameplay/Weapons/VehicleKits/C93Carbine/C93Carbine	0	
+Gameplay/Weapons/VehicleKits/FN1903stock/FN1903stock	0	
+Gameplay/Weapons/VehicleKits/FrommerStopAuto/FrommerStopAuto	2	0
+Gameplay/Weapons/VehicleKits/LugerArtillery/LugerArtillery	0	
+Gameplay/Weapons/VehicleKits/MauserC96AutoPistol/MauserC96AutoPistol	0	
+Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine	0	
+Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun	0	3
+Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16	3	0
