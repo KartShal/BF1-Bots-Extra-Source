@@ -26,7 +26,7 @@
 - Проверка (из корня репозитория): `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial custom -DryRun` → строки `mod: BF1 Custom C96` и `check ok`. Затем `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1,tools\scripts\test-trial.ps1 -Severity Error,Warning` → без новых замечаний (старое `PSAvoidUsingWriteHost` допустимо).
 - Готово, когда: обе проверки прошли.
 
-## [ ] 3. Галочка в главном окне
+## [x] 3. Галочка в главном окне
 - Файл: `BF1-Bots-Extra/files/Menu.cs` (изменить)
 - Шаги:
   1) Класс `Options`: в `public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots;` добавить `, Custom`.
@@ -50,7 +50,7 @@
 - Проверка: сборка меню строкой `csc` из `START.bat` (строка 8) с `/out:` во временную папку scratchpad, `%FW%` = `C:\Windows\Microsoft.NET\Framework64\v4.0.30319`, `%DIR%` = `BF1-Bots-Extra\files`, все файлы `.cs` из той строки → без ошибок (exit 0, нет строк `error CS`).
 - Готово, когда: собирается без ошибок и предупреждений сверх прежних.
 
-## [ ] 4. Галочка в окне карт
+## [x] 4. Галочка в окне карт
 - Файл: `BF1-Bots-Extra/files/Servers.cs` (изменить)
 - Шаги:
   1) Поле: в `CheckBox ammo, cooldown, eliteDeploy, eliteArmor, eliteBots, kits, respawn;` добавить `, custom`.

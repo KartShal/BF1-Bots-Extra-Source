@@ -51,7 +51,7 @@ internal sealed class SettingsWindow : DarkWindow {
     bool loading = true;
 
     ComboBox languages, score, sinai;
-    CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots;
+    CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots, custom;
     TextBox game, frosty;
     Border statusBox;
     TextBlock status, weaponsNote;
@@ -136,7 +136,11 @@ internal sealed class SettingsWindow : DarkWindow {
         weaponSettings.Margin = new Thickness(0, 10, 0, 6);
         weaponSettings.MinWidth = 190;
         weaponsNote = Ui.Note("");
-        Border weapons = Card(T("Оружие", "Weapons", "Armas"), Ui.Stack(ammo, cooldown, weaponSettings, weaponsNote));
+        custom = Check("c96", false, T("«C96 Особый» у санитара", "\"C96 Особый\" for the Medic", "«C96 Особый» para el Médico"));
+        Tip(custom, T("Новый пистолет в выборе санитара рядом с обычным C96: магазин 20, 600 выстрелов в минуту. Вид и звук как у C96. Бесконечные патроны и настройки оружия на него не действуют. Название видно только в русской игре.",
+            "A new pistol in the Medic's choice next to the usual C96: 20 rounds, 600 rounds a minute. Looks and sounds like the C96. Unlimited ammo and the weapon settings do not apply to it. Its name shows only in the Russian game.",
+            "Una pistola nueva en la elección del Médico junto a la C96 normal: cargador de 20, 600 disparos por minuto. Se ve y suena como la C96. La munición ilimitada y los ajustes de armas no se aplican a ella. Su nombre solo se ve con el juego en ruso."));
+        Border weapons = Card(T("Оружие", "Weapons", "Armas"), Ui.Stack(ammo, cooldown, custom, weaponSettings, weaponsNote));
 
         // Vehicles
         sinai = Ui.Combo(new string[0], 0);
@@ -265,7 +269,7 @@ internal sealed class SettingsWindow : DarkWindow {
         ammo.IsChecked = kits.IsChecked = respawn.IsChecked = on;
         sinai.SelectedIndex = on ? 2 : 0;
         // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
-        if (!on) { cooldown.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.SelectedIndex = 0; }
+        if (!on) { cooldown.IsChecked = custom.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.SelectedIndex = 0; }
         loading = false;
         Changed();
     }
@@ -277,7 +281,7 @@ internal sealed class SettingsWindow : DarkWindow {
     internal Options CurrentOptions() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score,
-            Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Weapons = WeaponSettings.Signature(files)
+            Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Weapons = WeaponSettings.Signature(files)
         };
     }
 
@@ -320,7 +324,7 @@ internal sealed class SettingsWindow : DarkWindow {
         saved["language"] = language.ToString();
         saved["ammo"] = YN(ammo); saved["sinai"] = Sinai; saved["cooldown"] = YN(cooldown);
         saved["kits"] = YN(kits); saved["respawn"] = YN(respawn); saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
-        saved["ebots"] = YN(eliteBots);
+        saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom);
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
         saved["game"] = game.Text; saved["frosty"] = frosty.Text;
@@ -552,7 +556,7 @@ internal sealed class Options {
     public static readonly string[] Scores = { "1", "2", "3", "5" };
     // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
     public static readonly string[] SinaiLevels = { "0", "565", "898" };
-    public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots;
+    public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots, Custom;
     public string Sinai = "0", Score = "1";
     // Made on each PC by the AI patch's own tool (from the game files), so it is not in the zip.
     public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
@@ -562,7 +566,7 @@ internal sealed class Options {
     static string YN(bool on) { return on ? "y" : "n"; }
 
     // What has to be built into the game folder. Respawn and score are not part of it: they are passed at start.
-    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots" : "") + (Custom ? ",c96" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
     public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots", "b").Replace(",", ""); } }
@@ -570,7 +574,7 @@ internal sealed class Options {
     public string InstallFlags {
         get {
             return " -Ammo " + YN(Ammo) + " -Sinai " + Sinai
-                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Score " + Score;
+                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Score " + Score;
         }
     }
 
@@ -599,17 +603,17 @@ internal sealed class Options {
         return arguments;
     }
 
-    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots) }); }
+    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom) }); }
 
-    // Reads the current 9 fields (with elite bots), the older 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
+    // Reads the current 10 fields (with the custom C96), the older 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
     // the two kinds of 9 differ in the 6th field, a score now and y/n (cavalry) then.
     public static Options Parse(string text) {
         string[] p = text.Split(',');
         bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
-        if (p.Length >= 6 && p.Length <= 9 && !oldNine)
+        if (p.Length >= 6 && p.Length <= 10 && !oldNine)
             return new Options {
                 Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Scores.Contains(p[5]) ? p[5] : "1",
-                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y"
+                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y"
             };
         if (oldNine)
             return new Options {
