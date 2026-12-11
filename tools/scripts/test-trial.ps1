@@ -11,7 +11,7 @@ trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Наж
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Campaign-Variants.fbmod', 'BF1-Custom-C96.fbmod') }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod') }[$Trial]
 $pack = "BF1_Extra_$Trial"
 
 $ini = @{}
@@ -33,7 +33,7 @@ if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\Mo
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
         '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
         '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
-        '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Score', $score,
+        '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Score', $score,
         '-Pack', $pack, '-Extra', ($mods -join ','))
     if ($DryRun) { $arguments += '-DryRun' }
     & powershell.exe @arguments
