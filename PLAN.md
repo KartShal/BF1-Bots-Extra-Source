@@ -189,7 +189,7 @@ cd "$env:USERPROFILE\Downloads\BF1-tools\run"; .\ExportCustomWeapon.exe . "C:\Ga
 - Проверка: сборка; запуск; ожидаются 5 строк `unlock ...`, `unlocks checked: N` и `unlock ok`.
 - Готово, когда: так и есть.
 
-## [ ] 5. Реестры и наборы классов
+## [x] 5. Реестры и наборы классов
 - Файл: `tools/src/ExportCustomWeapon.cs` (изменить).
 - Функции:
   - `static List<Built> Registries(AssetManager am, List<FrostyMod> bases, List<string> names, Guid sourceUnlockFile)` — в каждый `NetworkRegistryAsset`, чьи пакеты пересекаются с пакетами исходной разблокировки и чей список `Objects` ссылается на файл `sourceUnlockFile`, дописать в конец `Objects` внешнюю ссылку `(UnlockFile, UnlockRoot)`. Ожидается ровно 2 таких реестра (`Need`).

@@ -650,6 +650,125 @@ internal static class Tool {
         return new Built { Entry = entry, Patched = result, Asset = after, File = UnlockFile };
     }
 
+    // Each list in prefixes grew by one external reference at its end (the new unlock); nothing else of the file changed.
+    static void CheckAppended(string what, List<string> prefixes, Dictionary<string, string> was, Dictionary<string, string> now) {
+        var changed = was.Keys.Where(k => !now.ContainsKey(k) || now[k] != was[k]).Concat(now.Keys.Where(k => !was.ContainsKey(k))).ToList();
+        string outside = changed.FirstOrDefault(k => !prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)));
+        Need(outside == null, what + ": a value outside the changed lists changed: " + outside);
+        foreach (string prefix in prefixes) {
+            var old = was.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+            foreach (string k in old) Need(now.ContainsKey(k) && now[k] == was[k], what + ": an old entry changed: " + k);
+            Need(now.Keys.Count(k => k.StartsWith(prefix, StringComparison.Ordinal)) == old.Count + 1, what + ": the list did not grow by one: " + prefix);
+            string last = prefix + old.Count + "]";
+            Need(now.ContainsKey(last) && now[last] == "ext " + UnlockFile + " " + UnlockRoot, what + ": the new entry is " + (now.ContainsKey(last) ? now[last] : "(none)"));
+        }
+    }
+
+    // Adds the new unlock to the end of the Objects list of the two network registries that list the source unlock.
+    static List<Built> Registries(AssetManager am, List<FrostyMod> bases, List<string> names, Guid sourceUnlockFile) {
+        EbxAssetEntry source = am.GetEbxEntry(SourceUnlock);
+        var targets = new List<EbxAssetEntry>();
+        foreach (EbxAssetEntry e in am.EnumerateEbx().Where(x => x.Type == "NetworkRegistryAsset" && x.Bundles.Intersect(source.Bundles).Any())) {
+            IList listed = (IList)Get(am.GetEbx(e).RootObject, "Objects");
+            if (listed.Cast<PointerRef>().Any(p => p.Type == PointerRefType.External && p.External.FileGuid == sourceUnlockFile)) targets.Add(e);
+        }
+        Need(targets.Count == 2, "expected 2 network registries, found " + targets.Count);
+
+        var files = new List<Built>();
+        foreach (EbxAssetEntry reg in targets) {
+            byte[] original = Current(reg, bases, names);
+            EbxAsset before = Read(original);
+            Ebx file = new Ebx(original);
+            List<object> objects = before.Objects.ToList();
+            int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, before.RootObject));
+            Need(rootIndex >= 0, reg.Name + ": root object not found");
+
+            IList options = (IList)Get(before.RootObject, "Objects");
+            var current = new List<uint>();
+            foreach (object o in options) {
+                PointerRef p = (PointerRef)o;
+                Need(p.Type == PointerRefType.External, reg.Name + ": a list entry is not an external reference");
+                current.Add(Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid)));
+            }
+            var found = new List<int>();
+            for (int i = 0; i < file.Arrays.Count; i++) {
+                if (file.Arrays[i][1] != current.Count) continue;
+                try { var e = file.Elements(i, 4); if (Enumerable.Range(0, e.Count).All(k => BitConverter.ToUInt32(e[k], 0) == current[k])) found.Add(i); } catch (Exception) { }
+            }
+            Need(found.Count == 1, reg.Name + ": expected one stored Objects list, found " + found.Count);
+
+            var order = new List<uint>(current);
+            order.Add(Ebx.External(file.Import(UnlockFile, UnlockRoot)));
+            file.Replace(found[0], order.Select(v => BitConverter.GetBytes(v)).ToList());
+            byte[] patched = file.Save();
+
+            EbxAsset result = Read(patched);
+            List<object> after = result.Objects.ToList();
+            Need(after.Count == objects.Count, reg.Name + ": object count changed");
+            Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, reg.Name + ": root object moved");
+            string prefix = "o" + rootIndex + ".Objects[";
+            CheckAppended(reg.Name, new List<string> { prefix }, Values(before), Values(result));
+            Console.WriteLine("  {0}: +U_CustomC96 (Objects)", reg.Filename);
+            files.Add(new Built { Entry = reg, Patched = patched, Asset = result, File = result.FileGuid });
+        }
+        return files;
+    }
+
+    // Adds the new unlock to the end of the sidearm lists of the ordinary class kits that hold the source unlock.
+    static List<Built> Kits(AssetManager am, List<FrostyMod> bases, List<string> names, Guid sourceUnlockFile) {
+        var kitRule = new System.Text.RegularExpressions.Regex("^Gameplay/Kits/(USA|UK|UKM|UKG|RUS|OTT|OTM|ITA|GER|FRA|BOL|AHU)(Assault|Medic|Support|Scout|Tanker|Pilot|Cavalry)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var kits = am.EnumerateEbx().Where(e => e.Type == "VeniceSoldierCustomizationAsset" && kitRule.IsMatch(e.Name)).OrderBy(e => e.Name).ToList();
+        Need(kits.Count == 84, "expected 84 class kits, found " + kits.Count);
+
+        var files = new List<Built>();
+        foreach (EbxAssetEntry kit in kits) {
+            byte[] original = Current(kit, bases, names);
+            EbxAsset before = Read(original);
+            Ebx file = new Ebx(original);
+            List<object> objects = before.Objects.ToList();
+            var planned = new Dictionary<int, string>();   // index of the changed part -> its slot
+
+            foreach (string slot in Slots) {
+                var parts = objects.Where(o => o.GetType().Name == "CustomizationUnlockParts" && Convert.ToString(Get(o, "UICategorySid")) == slot).ToList();
+                Need(parts.Count == 1, kit.Name + ": expected one " + slot + " part, found " + parts.Count);
+                IList options = (IList)Get(parts[0], "SelectableUnlocks");
+                var current = new List<uint>();
+                bool holds = false;
+                foreach (object o in options) {
+                    PointerRef p = (PointerRef)o;
+                    Need(p.Type == PointerRefType.External, kit.Name + ": a list entry is not an external reference");
+                    current.Add(Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid)));
+                    if (p.External.FileGuid == sourceUnlockFile) holds = true;
+                }
+                if (!holds) continue;
+
+                var found = new List<int>();
+                for (int i = 0; i < file.Arrays.Count; i++) {
+                    if (file.Arrays[i][1] != current.Count) continue;
+                    try { var e = file.Elements(i, 4); if (Enumerable.Range(0, e.Count).All(k => BitConverter.ToUInt32(e[k], 0) == current[k])) found.Add(i); } catch (Exception) { }
+                }
+                Need(found.Count == 1, kit.Name + ": expected one stored " + slot + " list, found " + found.Count);
+
+                var order = new List<uint>(current);
+                order.Add(Ebx.External(file.Import(UnlockFile, UnlockRoot)));
+                file.Replace(found[0], order.Select(v => BitConverter.GetBytes(v)).ToList());
+                planned[objects.FindIndex(o => Object.ReferenceEquals(o, parts[0]))] = slot;
+            }
+            if (planned.Count == 0) continue;
+            byte[] patched = file.Save();
+
+            EbxAsset result = Read(patched);
+            List<object> after = result.Objects.ToList();
+            Need(after.Count == objects.Count, kit.Name + ": object count changed");
+            var prefixes = planned.Keys.Select(i => "o" + i + ".SelectableUnlocks[").ToList();
+            CheckAppended(kit.Name, prefixes, Values(before), Values(result));
+            foreach (var kv in planned) Console.WriteLine("  {0}: +U_CustomC96 ({1})", kit.Filename, kv.Value);
+            files.Add(new Built { Entry = kit, Patched = patched, Asset = result, File = result.FileGuid });
+        }
+        Need(files.Count > 0, "no class kit holds the source unlock");
+        return files;
+    }
+
     internal static void Run(string[] args) {
         Load(args[1]);
         Console.WriteLine("loaded");
@@ -658,6 +777,12 @@ internal static class Tool {
         Console.WriteLine("blueprint ok");
         Built unlock = Unlock(am, blueprint.Entry.Guid);
         Console.WriteLine("unlock ok");
+        var names = args.Skip(3).Select(Path.GetFileName).ToList();
+        var bases = args.Skip(3).Select(f => new FrostyMod(Path.GetFullPath(f))).ToList();
+        var registries = Registries(am, bases, names, unlock.Entry.Guid);
+        var kits = Kits(am, bases, names, unlock.Entry.Guid);
+        Console.WriteLine("registries: {0}", registries.Count);
+        Console.WriteLine("kits: {0}", kits.Count);
     }
 }
 }
