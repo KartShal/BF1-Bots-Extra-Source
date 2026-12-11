@@ -207,7 +207,7 @@ cd "$env:USERPROFILE\Downloads\BF1-tools\run"; .\ExportCustomWeapon.exe . "C:\Ga
 - Проверка: сборка; запуск; ожидаются `metadata: object 233 ID_P_WNAME_CUSTOMC96 ids=1496726800 magazine=20 rate=600` и `metadata ok`.
 - Готово, когда: так и есть.
 
-## [ ] 7. Строка названия и запись мода
+## [x] 7. Строка названия и запись мода
 - Файл: `tools/src/ExportCustomWeapon.cs` (изменить).
 - Функции:
   - `static void Text()` — после `Load`: `try { Config.AddGame(ProfilesLibrary.ProfileName, game); } catch (Exception) { }`; для каждого значения `ConfigScope`: `try { Config.Add("Language", "Russian", scope, ProfilesLibrary.ProfileName); } catch (Exception) { }`; сборку `FsLocalizationPlugin` взять из `AppDomain.CurrentDomain.GetAssemblies()` (иначе `Assembly.LoadFrom(<frosty>\Plugins\FsLocalizationPlugin.dll)`); зарегистрировать обработчик тем же кодом, что в задаче 1, и `Need(App.PluginManager.GetCustomHandler("FsUITextDatabase") != null)`; `dynamic db = Activator.CreateInstance(plugin.GetType("FsLocalizationPlugin.FsLocalizationStringDatabase")); db.Initialize();`; `uint id = db.AddString(NameId, NameText)`; `Need((string)db.GetString(id) == NameText)`; `Need((string)db.GetString("ID_P_WNAME_C96") == "C96")` (язык русский загрузился); вывести `text: <id в hex> = <NameText>`. Если `game` не виден в `Tool`, передать параметром.

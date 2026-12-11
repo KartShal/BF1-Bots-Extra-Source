@@ -121,6 +121,9 @@ internal static class Tool {
         var files = mod.Resources.Where(r => r.Type == ModResourceType.Ebx).ToList();
         foreach (var file in files) {
             EbxAssetEntry entry = App.AssetManager.GetEbxEntry(file.Name);
+            // A file the mod adds has no game original; a handler resource (added text) holds no EBX.
+            if (entry == null) { Note("file added by the mod (no game original)", file.Name); continue; }
+            if (file.HasHandler) { Note("handler resource (not EBX)", file.Name); continue; }
             byte[] original, changed;
             using (Stream s = App.AssetManager.GetEbxStream(entry))
             using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); original = copy.ToArray(); }

@@ -356,15 +356,19 @@ internal static class Tool {
     static void Replace(string path, List<Built> weapons) {
         byte[] mod = File.ReadAllBytes(path);
         int table = (int)BitConverter.ToInt64(mod, 12), count = BitConverter.ToInt32(mod, 20);
-        Need(count == weapons.Count, "mod data table holds " + count + " entries");
         int start = table + 16 * count;
         byte[] header = new byte[table];
         Array.Copy(mod, header, table);
+        // the Ebx resources of this mod that Frosty wrote itself (not the ones with a handler, such as the text)
+        FrostyMod held = new FrostyMod(path);
+        var ebx = held.Resources.Where(r => r.Type == ModResourceType.Ebx && !r.HasHandler).Select(r => r.Sha1).ToList();
+        var replaced = new Dictionary<Built, int>();
         var blobs = new List<byte[]>();
         for (int i = 0; i < count; i++) {
             int offset = (int)BitConverter.ToInt64(mod, table + 16 * i), size = (int)BitConverter.ToInt64(mod, table + 16 * i + 8);
             byte[] old = new byte[size];
             Array.Copy(mod, start + offset, old, 0, size);
+            if (!ebx.Contains(Utils.GenerateSha1(old))) { blobs.Add(old); continue; }
             byte[] plain;
             using (CasReader cas = new CasReader(new MemoryStream(old))) plain = cas.Read();
             Guid file = Read(plain).FileGuid;
@@ -375,8 +379,10 @@ internal static class Tool {
             Need(at >= 0 && BitConverter.ToInt64(header, at + 20) == plain.Length, "resource record not found for " + weapon.Entry.Name);
             Utils.GenerateSha1(blob).ToByteArray().CopyTo(header, at);
             BitConverter.GetBytes((long)weapon.Patched.Length).CopyTo(header, at + 20);
+            replaced[weapon] = replaced.ContainsKey(weapon) ? replaced[weapon] + 1 : 1;
             blobs.Add(blob);
         }
+        foreach (Built w in weapons) Need(replaced.ContainsKey(w) && replaced[w] == 1, "replaced " + (replaced.ContainsKey(w) ? replaced[w] : 0) + " times: " + w.Entry.Name);
         using (BinaryWriter w = new BinaryWriter(File.Create(path))) {
             w.Write(header);
             long offset = 0;
@@ -892,9 +898,30 @@ internal static class Tool {
         return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid };
     }
 
+    // The name of the new weapon in Russian: the localization plugin registers its text handler (the same way as in Apply.cs), then the string is added.
+    static void Text(string frosty, string game) {
+        try { Config.AddGame(ProfilesLibrary.ProfileName, game); } catch (Exception) { }
+        foreach (object scope in Enum.GetValues(typeof(ConfigScope)))
+            try { Config.Add("Language", "Russian", (ConfigScope)scope, ProfilesLibrary.ProfileName); } catch (Exception) { }
+        Assembly plugin = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == "FsLocalizationPlugin");
+        string textPath = Path.Combine(Path.Combine(frosty, "Plugins"), "FsLocalizationPlugin.dll");
+        if (plugin == null && File.Exists(textPath)) plugin = Assembly.LoadFrom(textPath);
+        Need(plugin != null, "FsLocalizationPlugin not found");
+        MethodInfo define = typeof(PluginManager).GetMethod("LoadDefinitionsFromAssembly", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        foreach (object kind in Enum.GetValues(define.GetParameters()[0].ParameterType)) define.Invoke(App.PluginManager, new object[] { kind, plugin });
+        Need(App.PluginManager.GetCustomHandler("FsUITextDatabase") != null, "text handler is not registered");
+        dynamic db = Activator.CreateInstance(plugin.GetType("FsLocalizationPlugin.FsLocalizationStringDatabase"));
+        db.Initialize();
+        uint id = db.AddString(NameId, NameText);
+        Need((string)db.GetString(id) == NameText, "the new name does not read back");
+        Need((string)db.GetString("ID_P_WNAME_C96") == "C96", "the Russian language did not load");
+        Console.WriteLine("text: {0:x8} = {1}", id, NameText);
+    }
+
     internal static void Run(string[] args) {
         Load(args[1]);
         Console.WriteLine("loaded");
+        Text(args[0], args[1]);
         AssetManager am = App.AssetManager;
         Built blueprint = Blueprint(am);
         Console.WriteLine("blueprint ok");
@@ -908,6 +935,37 @@ internal static class Tool {
         Console.WriteLine("kits: {0}", kits.Count);
         Built metadata = Metadata(am, bases, names, Convert.ToUInt32(Get(am.GetEbx(am.GetEbxEntry(SourceUnlock)).RootObject, "Identifier")));
         Console.WriteLine("metadata ok");
+
+        // the two new files are added to the game's list of assets; the changed ones are modified
+        blueprint.Entry = am.AddEbx(NewBlueprint, blueprint.Asset, blueprint.Entry.Bundles.ToArray());
+        unlock.Entry = am.AddEbx(NewUnlock, unlock.Asset, unlock.Entry.Bundles.ToArray());
+        var changed = registries.Concat(kits).Concat(new[] { metadata }).ToList();
+        foreach (Built b in changed) am.ModifyEbx(b.Entry.Name, b.Asset);
+        var files = new List<Built> { blueprint, unlock };
+        files.AddRange(changed);
+
+        string path = Path.GetFullPath(args[2]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        ModSettings settings = new ModSettings { Title = "BF1 Custom C96", Author = "local", Category = "Gameplay", Version = "0.1",
+            Description = "Trial: a copy of the C96 named C96 Особый, 20 rounds, 600 rpm, in the class kits that carry the C96." };
+        new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
+        Replace(path, files);
+
+        FrostyMod mod = new FrostyMod(path);
+        var stored = mod.Resources.Where(r => r.Type != ModResourceType.Embedded).ToList();
+        Need(stored.Count == files.Count + 1, "mod holds unexpected resources: " + stored.Count);
+        Need(stored.Count(r => r.HasHandler && r.Name.Contains("fs_ru_loc")) == 1, "the text resource is not in the mod");
+        foreach (Built b in files) {
+            var held = stored.Single(r => String.Equals(r.Name, b.Entry.Name, StringComparison.OrdinalIgnoreCase));
+            byte[] blob = mod.GetResourceData(held);
+            using (CasReader cas = new CasReader(new MemoryStream(blob))) Need(cas.Read().SequenceEqual(b.Patched), "stored bytes differ for " + b.Entry.Name);
+            Need(held.Sha1 == Utils.GenerateSha1(blob) && held.Size == b.Patched.Length, "resource record is wrong for " + b.Entry.Name);
+        }
+        foreach (Built b in new[] { blueprint, unlock }) {
+            var held = stored.Single(r => String.Equals(r.Name, b.Entry.Name, StringComparison.OrdinalIgnoreCase));
+            Need(held.IsAdded && held.AddedBundles.Any(), "a new file is not added: " + b.Entry.Name);
+        }
+        Console.WriteLine("verified {0}: {1} files, text, {2} bytes", Path.GetFileName(path), files.Count, new FileInfo(path).Length);
     }
 }
 }
