@@ -90,6 +90,15 @@ internal static class Tool {
         foreach (var source in ProfilesLibrary.Sources) App.FileSystem.AddSource(source.Path, source.SubDirs);
         App.FileSystem.Initialize();
         TypeLibrary.Initialize();
+        // Mods that add text carry a resource of the localization plugin; the mod manager registers its handler only with the UI.
+        Assembly text = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == "FsLocalizationPlugin");
+        string textPath = Path.Combine(Path.Combine(args[0], "Plugins"), "FsLocalizationPlugin.dll");
+        if (text == null && File.Exists(textPath)) text = Assembly.LoadFrom(textPath);
+        if (text != null) {
+            MethodInfo define = typeof(PluginManager).GetMethod("LoadDefinitionsFromAssembly", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            foreach (object kind in Enum.GetValues(define.GetParameters()[0].ParameterType)) define.Invoke(App.PluginManager, new object[] { kind, text });
+        }
+        Console.WriteLine("text handler: " + (App.PluginManager.GetCustomHandler("FsUITextDatabase") != null));
 
         foreach (string file in files) {
             FrostyMod mod = new FrostyMod(Path.Combine(mods, file));
