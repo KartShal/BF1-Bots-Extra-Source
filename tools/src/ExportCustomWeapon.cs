@@ -563,6 +563,47 @@ internal static class Tool {
         }
     }
 
-    internal static void Run(string[] args) { Load(args[1]); Console.WriteLine("loaded"); }
+    // The new blueprint: the C96 blueprint in the game's bytes, with 20 rounds, 600 rounds a minute, its own name, file guid and root id.
+    static Built Blueprint(AssetManager am) {
+        EbxAssetEntry entry = am.GetEbxEntry(SourceBlueprint);
+        Need(am.GetEbxEntry(NewBlueprint) == null && am.GetEbxEntry(BlueprintFile) == null, "the new blueprint already exists in the game");
+        byte[] original = Current(entry, new List<FrostyMod>(), new List<string>());
+        byte[] patched = (byte[])original.Clone();
+        var written = new HashSet<int>();
+        PatchPart(original, patched, written, "Ammo", new[] { "MagazineCapacity" }, Magazine);
+        PatchPart(original, patched, written, "FireLogic", new[] { "RateOfFire", "RateOfFireForBurst" }, Rate);
+        Ebx file = new Ebx(patched);
+        Need(file.FileGuid == entry.Guid, "file guid differs from the entry");
+        Guid root = Id(Read(original).RootObject);
+        file.ReplaceInData(root.ToByteArray(), BlueprintRoot.ToByteArray());
+        file.ReplaceString(SourceBlueprint, NewBlueprint);
+        file.FileGuid = BlueprintFile;
+        byte[] result = file.Save();
+
+        EbxAsset before = Read(original);
+        EbxAsset after = Read(result);
+        Need(after.FileGuid == BlueprintFile && Id(after.RootObject) == BlueprintRoot, "new guids are not in the file");
+        Need(Convert.ToString(Get(after.RootObject, "Name")) == NewBlueprint, "name is not " + NewBlueprint);
+        Need(before.Objects.Count() == after.Objects.Count(), "object count differs");
+        Dictionary<string, string> was = Values(before), now = Values(after);
+        var keys = was.Keys.Union(now.Keys)
+            .Where(k => !was.ContainsKey(k) || !now.ContainsKey(k) || was[k] != now[k])
+            .OrderBy(k => k, StringComparer.Ordinal).ToList();
+        foreach (string k in keys) {
+            string a = was.ContainsKey(k) ? was[k] : "(none)";
+            string b = now.ContainsKey(k) ? now[k] : "(none)";
+            Console.WriteLine("  blueprint {0}: {1} -> {2}", k, a, b);
+            Need(k == "o0.Name" || k.EndsWith(".MagazineCapacity") || k.EndsWith(".RateOfFire") || k.EndsWith(".RateOfFireForBurst"), "unexpected change: " + k);
+        }
+        return new Built { Entry = entry, Patched = result, Asset = after, File = BlueprintFile };
+    }
+
+    internal static void Run(string[] args) {
+        Load(args[1]);
+        Console.WriteLine("loaded");
+        AssetManager am = App.AssetManager;
+        Built blueprint = Blueprint(am);
+        Console.WriteLine("blueprint ok");
+    }
 }
 }
