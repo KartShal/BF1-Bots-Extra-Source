@@ -1,5 +1,6 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Score = '1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
+if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
 # Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
 # ModData\BF1_Extra and, if missing, adds CryptBase.dll from your Frosty. It never starts the game.
 $ErrorActionPreference = 'Stop'
@@ -257,6 +258,7 @@ if ($fast) { $arguments += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.Ma
 # Always: most of the freezes we saw were at the round restart that follows the warm-up.
 $arguments += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($Score -in '2', '3', '5') { $arguments += " -SyncedBFSettings.TicketCountScale $Score.0" }
+if ($Weather -ne '-1') { $arguments += " -SyncedBFSettings.WeatherSequencerState $Weather" }
 $lines = @('@echo off', 'chcp 65001 >nul', "set `"GAME=$Game`"", 'if not exist "%GAME%\BF1OFFLINE.exe" goto missing')
 if ($mods.Count -gt 0) { $lines += "if not exist `"%GAME%\ModData\$pack\Patch\layout.toc`" goto missing" }
 $lines += "start `"`" /D `"%GAME%`" `"%GAME%\BF1OFFLINE.exe`"$arguments", "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$files\watchdog.ps1`" -Reports `"%GAME%\reports`"", 'exit /b 0', ':missing',

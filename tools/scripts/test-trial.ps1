@@ -25,6 +25,7 @@ foreach ($line in Get-Content -LiteralPath (Join-Path $files 'menu.ini') -Encodi
 function Flag($name) { if ($ini[$name] -eq 'y') { 'y' } else { 'n' } }
 $game = $ini['game']
 $score = $ini['score']
+$weather = $ini['weather']
 
 if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { throw 'Сначала закройте игру.' }
 
@@ -38,7 +39,7 @@ if (-not $fog) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
             '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
             '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
-            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Score', $score,
+            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
             '-Pack', $pack, '-Extra', ($mods -join ','))
         if ($DryRun) { $arguments += '-DryRun' }
         & powershell.exe @arguments
@@ -56,6 +57,7 @@ if ($hasProfile) { $run = "-dataPath `"ModData/$pack`"" }
 if ((Flag 'respawn') -eq 'y') { $run += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
 $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($score -in '2', '3', '5') { $run += " -SyncedBFSettings.TicketCountScale $score.0" }
+if ($weather -in '0', '1', '2', '3', '4', '5') { $run += " -SyncedBFSettings.WeatherSequencerState $weather" }
 if ($fog) { $run += ' -BFServer.EnableAlwaysFog true' }
 Start-Process -FilePath "$game\BF1OFFLINE.exe" -WorkingDirectory $game -ArgumentList $run
 # The same watchdog as the menu's: closes the game if it freezes on the way to the main menu.

@@ -50,7 +50,7 @@ internal sealed class SettingsWindow : DarkWindow {
     int language;
     bool loading = true;
 
-    ComboBox languages, score, sinai;
+    ComboBox languages, score, sinai, weather;
     CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots, custom;
     TextBox game, frosty;
     Border statusBox;
@@ -202,7 +202,28 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(scoreRow, T("Сколько очков или билетов нужно для победы. Действует на все режимы, применяется при нажатии «ИГРАТЬ».",
             "Points or tickets needed to win. Applies to every mode and takes effect when you press PLAY.",
             "Puntos o tiques para ganar. Vale para todos los modos y se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(respawn, scoreRow));
+        weather = Ui.Combo(new string[0], 0);
+        int weatherStart = Math.Max(0, Array.IndexOf(Options.Weathers, Read("weather", "-1")));
+        translate.Add(() => {
+            int chosen = weather.Items.Count > 0 ? weather.SelectedIndex : weatherStart;
+            bool before = loading;
+            loading = true;
+            Ui.Fill(weather, new[] {
+                Say(T("как в игре", "as in the game", "como el juego")), Say(T("солнце", "sun", "sol")), Say(T("пасмурно", "overcast", "nublado")),
+                Say(T("дождь", "rain", "lluvia")), Say(T("туман", "fog", "niebla")), Say(T("густой туман", "thick fog", "niebla densa")), Say(T("буря", "storm", "tormenta")) }, chosen);
+            loading = before;
+        });
+        weather.SelectionChanged += (s, e) => Changed();
+        TextBlock sky = Caption(Ui.Label(""), T("Погода", "Weather", "Clima"));
+        sky.Width = 130;
+        DockPanel weatherRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        weatherRow.Children.Add(sky);
+        weatherRow.Children.Add(weather);
+        // The game's own weather sequencer setting, passed at start: the chosen weather is on from the start and stays all round.
+        Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
+            "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
+            "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(respawn, scoreRow, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -269,18 +290,19 @@ internal sealed class SettingsWindow : DarkWindow {
         ammo.IsChecked = kits.IsChecked = respawn.IsChecked = on;
         sinai.SelectedIndex = on ? 2 : 0;
         // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
-        if (!on) { cooldown.IsChecked = custom.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.SelectedIndex = 0; }
+        if (!on) { cooldown.IsChecked = custom.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.SelectedIndex = 0; weather.SelectedIndex = 0; }
         loading = false;
         Changed();
     }
 
     string Sinai { get { return Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)]; } }
     string Score { get { return Options.Scores[Math.Max(0, score.SelectedIndex)]; } }
+    string Weather { get { return Options.Weathers[Math.Max(0, weather.SelectedIndex)]; } }
     static string YN(CheckBox box) { return Ui.On(box) ? "y" : "n"; }
 
     internal Options CurrentOptions() {
         return new Options {
-            Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score,
+            Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score, Weather = Weather,
             Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Weapons = WeaponSettings.Signature(files)
         };
     }
@@ -327,6 +349,7 @@ internal sealed class SettingsWindow : DarkWindow {
         saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom);
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
+        saved["weather"] = Weather;
         saved["game"] = game.Text; saved["frosty"] = frosty.Text;
         File.WriteAllLines(store, saved.Select(p => p.Key + "=" + p.Value).ToArray(), Encoding.UTF8);
     }
@@ -554,10 +577,12 @@ internal sealed class SettingsWindow : DarkWindow {
 // The settings of one match: what the ticks of the main window hold, or what a saved server holds.
 internal sealed class Options {
     public static readonly string[] Scores = { "1", "2", "3", "5" };
+    // SyncedBFSettings.WeatherSequencerState: -1 as in the game (random weather late in the round), 0 sun, 1 overcast, 2 rain, 3 fog, 4 thick fog, 5 storm.
+    public static readonly string[] Weathers = { "-1", "0", "1", "2", "3", "4", "5" };
     // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
     public static readonly string[] SinaiLevels = { "0", "565", "898" };
     public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots, Custom;
-    public string Sinai = "0", Score = "1";
+    public string Sinai = "0", Score = "1", Weather = "-1";
     // Made on each PC by the AI patch's own tool (from the game files), so it is not in the zip.
     public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
     // Fingerprint of files\weapons.txt, "" when the weapons are as in the game. Not stored with a server.
@@ -565,7 +590,7 @@ internal sealed class Options {
 
     static string YN(bool on) { return on ? "y" : "n"; }
 
-    // What has to be built into the game folder. Respawn and score are not part of it: they are passed at start.
+    // What has to be built into the game folder. Respawn, score and weather are not part of it: they are passed at start.
     public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots" : "") + (Custom ? ",c96" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
@@ -574,7 +599,7 @@ internal sealed class Options {
     public string InstallFlags {
         get {
             return " -Ammo " + YN(Ammo) + " -Sinai " + Sinai
-                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Score " + Score;
+                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Score " + Score + " -Weather " + Weather;
         }
     }
 
@@ -600,20 +625,21 @@ internal sealed class Options {
         // Always: most of the freezes we saw were at the round restart that follows the warm-up.
         arguments += " -Game.DisablePreRound true -GameSettings.DisablePreRound true";
         if (Score != "1") arguments += " -SyncedBFSettings.TicketCountScale " + Score + ".0";
+        if (Weather != "-1") arguments += " -SyncedBFSettings.WeatherSequencerState " + Weather;
         return arguments;
     }
 
-    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom) }); }
+    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather }); }
 
-    // Reads the current 10 fields (with the custom C96), the older 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
+    // Reads the current 11 fields (with the weather), the older 10 (with the custom C96), 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
     // the two kinds of 9 differ in the 6th field, a score now and y/n (cavalry) then.
     public static Options Parse(string text) {
         string[] p = text.Split(',');
         bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
-        if (p.Length >= 6 && p.Length <= 10 && !oldNine)
+        if (p.Length >= 6 && p.Length <= 11 && !oldNine)
             return new Options {
                 Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Scores.Contains(p[5]) ? p[5] : "1",
-                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y"
+                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1"
             };
         if (oldNine)
             return new Options {

@@ -60,7 +60,7 @@ internal sealed class ServersWindow : DarkWindow {
     TextBlock title, state;
     Border card;
     CheckBox ammo, cooldown, eliteDeploy, eliteArmor, eliteBots, kits, respawn, custom;
-    ComboBox sinai, score;
+    ComboBox sinai, score, weather;
     Button forget, play;
     bool showing;
 
@@ -138,8 +138,18 @@ internal sealed class ServersWindow : DarkWindow {
         scoreRow.Children.Add(scoreLabel);
         scoreRow.Children.Add(score);
 
+        TextBlock weatherLabel = Ui.Label(Say("Погода:", "Weather:", "Clima:"));
+        weatherLabel.Width = 200;
+        weather = Ui.Combo(new[] { Say("как в игре", "as in the game", "como el juego"), Say("солнце", "sun", "sol"), Say("пасмурно", "overcast", "nublado"),
+            Say("дождь", "rain", "lluvia"), Say("туман", "fog", "niebla"), Say("густой туман", "thick fog", "niebla densa"), Say("буря", "storm", "tormenta") }, 0);
+        weather.SelectionChanged += (s, e) => Edited();
+        DockPanel weatherRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel.SetDock(weatherLabel, Dock.Left);
+        weatherRow.Children.Add(weatherLabel);
+        weatherRow.Children.Add(weather);
+
         card = Ui.Card(Say("Настройки режима", "Mode settings", "Ajustes del modo"),
-            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, eliteArmor, eliteBots, kits, respawn, scoreRow));
+            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, eliteArmor, eliteBots, kits, respawn, scoreRow, weatherRow));
 
         forget = Ui.Button(Say("Убрать свои настройки (как в главном окне)", "Remove own settings (same as main window)", "Quitar ajustes propios (como la ventana principal)"), () => {
             own.Remove(Key);
@@ -199,7 +209,7 @@ internal sealed class ServersWindow : DarkWindow {
     Options Current() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)],
-            Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Options.Scores[Math.Max(0, score.SelectedIndex)],
+            Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Options.Scores[Math.Max(0, score.SelectedIndex)], Weather = Options.Weathers[Math.Max(0, weather.SelectedIndex)],
             Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom)
         };
     }
@@ -231,6 +241,7 @@ internal sealed class ServersWindow : DarkWindow {
         eliteBots.IsEnabled = main.EliteBotsReady || options.EliteBots;
         sinai.SelectedIndex = Math.Max(0, Array.IndexOf(Options.SinaiLevels, options.Sinai));
         score.SelectedIndex = Math.Max(0, Array.IndexOf(Options.Scores, options.Score));
+        weather.SelectedIndex = Math.Max(0, Array.IndexOf(Options.Weathers, options.Weather));
         showing = false;
         State(has);
     }
