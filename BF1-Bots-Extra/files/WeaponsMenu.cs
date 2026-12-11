@@ -163,14 +163,14 @@ internal static class WeaponCatalog {
 //   W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //   Z <zoom asset> <new magnification>
 //   F <flamethrower fire damage factor>
-//   A <infiltrator artillery shells factor> <replenish factor> <flares factor>   ("" = as in the game)
+//   A <infiltrator artillery shells factor> <replenish factor> <flares factor> <at once>   ("" = as in the game)
 internal sealed class WeaponSettings {
     // weapon asset -> key -> value as typed (invariant culture)
     public readonly Dictionary<string, Dictionary<string, string>> Weapons = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
     public readonly Dictionary<string, string> Zooms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public string Flame = "";
-    // Infiltrator artillery: shells, replenish time, flares ("" = as in the game)
-    public string[] Artillery = { "", "", "" };
+    // Infiltrator artillery: shells, replenish time, flares, at once ("" = as in the game)
+    public string[] Artillery = { "", "", "", "" };
 
     public static string FileOf(string files) { return Path.Combine(files, "weapons.txt"); }
 
@@ -190,7 +190,7 @@ internal sealed class WeaponSettings {
             }
             else if (p[0] == "Z" && p.Length >= 3) s.Zooms[p[1]] = p[2];
             else if (p[0] == "F" && p.Length >= 2) s.Flame = p[1];
-            else if (p[0] == "A" && p.Length >= 4) s.Artillery = new[] { p[1], p[2], p[3] };
+            else if (p[0] == "A" && p.Length >= 4) s.Artillery = new[] { p[1], p[2], p[3], p.Length > 4 ? p[4] : "" };
         }
         return s;
     }
@@ -314,25 +314,35 @@ internal sealed class WeaponsWindow : DarkWindow {
         StackPanel flame = Ui.Row(flameLabel, flameBox);
         flame.Margin = new Thickness(0, 12, 0, 0);
 
-        // Infiltrator artillery: three lists of ×1..×5 (shells, replenish time, flares). Empty = as in the game.
+        // Infiltrator artillery: three lists of ×1..×5 (shells, replenish time, flares) and "at once" (2 = as in the game). Empty = as in the game.
         string[] artilleryText = {
             Say("Артобстрел инфильтратора: снарядов", "Infiltrator artillery: shells", "Artillería del infiltrado: proyectiles"),
             Say("перезарядка", "replenish", "recarga"),
-            Say("ракет", "flares", "bengalas")
+            Say("ракет", "flares", "bengalas"),
+            Say("одновременно", "at once", "a la vez")
         };
-        artilleryBoxes = new ComboBox[3];
+        artilleryBoxes = new ComboBox[4];
         List<UIElement> artilleryItems = new List<UIElement>();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             int k = i;
             TextBlock artilleryLabel = Ui.Label(artilleryText[i]);
             artilleryLabel.Margin = new Thickness(0, 0, 10, 0);
-            int value;
-            int artilleryIndex = int.TryParse(settings.Artillery[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value >= 1 && value <= 5 ? value - 1 : 0;
-            ComboBox artilleryBox = Ui.Combo(new[] { "×1", "×2", "×3", "×4", "×5" }, artilleryIndex);
+            string[] choices = i < 3 ? new[] { "×1", "×2", "×3", "×4", "×5" } : new[] { "2", "3", "4", "5", "6", "8", "10" };
+            int artilleryIndex = 0;
+            if (i < 3) {
+                int value;
+                artilleryIndex = int.TryParse(settings.Artillery[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value >= 1 && value <= 5 ? value - 1 : 0;
+            } else {
+                int found = Array.IndexOf(choices, settings.Artillery[i]);
+                artilleryIndex = found >= 0 ? found : 0;
+            }
+            ComboBox artilleryBox = Ui.Combo(choices, artilleryIndex);
             artilleryBox.Width = 70;
             artilleryBox.Margin = new Thickness(0, 0, 24, 0);
             artilleryBox.SelectionChanged += delegate {
-                settings.Artillery[k] = artilleryBox.SelectedIndex == 0 ? "" : (artilleryBox.SelectedIndex + 1).ToString(CultureInfo.InvariantCulture);
+                int at = artilleryBox.SelectedIndex;
+                if (at == 0) settings.Artillery[k] = "";
+                else settings.Artillery[k] = k < 3 ? (at + 1).ToString(CultureInfo.InvariantCulture) : choices[at];
             };
             artilleryBoxes[i] = artilleryBox;
             artilleryItems.Add(artilleryLabel);
@@ -340,9 +350,9 @@ internal sealed class WeaponsWindow : DarkWindow {
         }
         StackPanel artillery = Ui.Row(artilleryItems.ToArray());
         artillery.Margin = new Thickness(0, 12, 0, 0);
-        TextBlock artilleryHint = Ui.Note(Say("×2: вдвое больше снарядов в залпе (18 → 36), ракета восстанавливается вдвое быстрее (60 → 30 с), вдвое больше ракет. Боты тоже.",
-                                              "×2: twice the shells per strike (18 → 36), the flare comes back twice as fast (60 → 30 s), twice the flares. Bots too.",
-                                              "×2: el doble de proyectiles (18 → 36), la bengala vuelve el doble de rápido (60 → 30 s), el doble de bengalas. También los bots."));
+        TextBlock artilleryHint = Ui.Note(Say("×2: вдвое больше снарядов в залпе (18 → 36), ракета восстанавливается вдвое быстрее (60 → 30 с), вдвое больше ракет. Боты тоже. «Одновременно» — сколько обстрелов идут сразу (в игре 2, лишний гасит самый старый).",
+                                              "×2: twice the shells per strike (18 → 36), the flare comes back twice as fast (60 → 30 s), twice the flares. Bots too. 'At once': how many strikes run together (2 in the game; one more cancels the oldest).",
+                                              "×2: el doble de proyectiles (18 → 36), la bengala vuelve el doble de rápido (60 → 30 s), el doble de bengalas. También los bots. «A la vez»: cuántos bombardeos a la vez (2 en el juego; uno más cancela el más antiguo)."));
         artilleryHint.Margin = new Thickness(0, 4, 0, 0);
 
         kindBox.SelectionChanged += delegate { FillRows(); };

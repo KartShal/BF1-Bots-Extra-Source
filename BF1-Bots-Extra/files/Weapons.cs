@@ -6,7 +6,7 @@
 //                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode, only where the gun can switch)
 //                        Z <zoom asset> <new magnification>
 //                        F <flamethrower fire damage factor>
-//                        A <flare rounds> <flare reload> <flare rockets>   (1 or empty = as in the game)
+//                        A <flare rounds> <flare reload> <flare rockets> <active flares>   (1 or empty = as in the game)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -345,7 +345,10 @@ internal static class Tool {
                     double rounds = p.Length > 1 && p[1].Length > 0 ? Num(p[1]) : 1;
                     double reload = p.Length > 2 && p[2].Length > 0 ? Num(p[2]) : 1;
                     double rockets = p.Length > 3 && p[3].Length > 0 ? Num(p[3]) : 1;
+                    double active = p.Length > 4 && p[4].Length > 0 ? Num(p[4]) : 0;
                     if (rounds != 1) rules.Add(new Rule { Asset = Signal, Path = new Regex(@"^IntEntityData#\d+\.DefaultValue$"), How = "mul", Number = rounds, Only = 18 });
+                    if (rounds != 1) Add(rules, Signal, @"^FlareEntityData#\d+\.TimeToLive$", "mulpos", rounds);
+                    if (active > 0) Add(rules, Signal, @"^FlareEntityData#\d+\.MaxCount$", "set", active);
                     if (reload != 1 || rockets != 1)
                         foreach (int i in FiringOf(am, Flare, "Runner_Flare_Unlit")) {
                             if (reload != 1) Add(rules, Flare, "^FiringFunctionData#" + i + @"\.Ammo\.AutoReplenishDelay$", "mulpos", 1 / reload);
