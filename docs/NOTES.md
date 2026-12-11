@@ -51,6 +51,7 @@
 - Консольные команды `WSRain`, `WSFogClose`, `WSSun`, `WSExtreme`, `WSStart`, `WSStop` и др. (группа `WorldSequencer`), на Синае `endsandstorm`: в продаваемой сборке консоли, скорее всего, нет; не проверялось.
 - `Gameplay/GameModes/Event` — не событие карты, а таймер приветствия турниров (`BFServer.EventWelcomeTimer`).
 - Не выяснено: видят ли боты бот-мода хуже в тумане (у контроллера есть `SpottingDistanceScaleEntityData`, это метки, а не зрение ботов).
+- Проба: `tools/scripts/test-trial.ps1 -Trial fog` запускает обычный профиль меню `BF1_Extra` (ничего не собирает) с `-BFServer.EnableAlwaysFog true`; ярлык `BF1_test_fog.bat` лежит рядом с другими пробными ярлыками (не в git). Что увидит игра, пока не проверено.
 
 ## Инструменты и защита (10 декабря 2026)
 
