@@ -79,12 +79,15 @@ internal sealed class BehaviourWindow : DarkWindow {
     static readonly string[] Classes = { "assault", "medic", "support", "scout" };
     static readonly string[] Tanks = { "heavy_tank", "landship", "light_tank", "assault_tank" };
     static readonly string[] Planes = { "fighter", "attack_plane", "bomber", "heavy_bomber" };
+    static readonly string[] EliteClasses = { "Sentry", "Flamethrower", "AntiTank", "Raider", "Runner" };
 
     readonly IniFile ini;
     readonly int language;
     readonly string title;
     Spinner dealt, taken, between, tanks, planes, horses;
     readonly Spinner[] weights = new Spinner[4];
+    Spinner eliteCount, eliteCooldown;
+    readonly CheckBox[] elites = new CheckBox[5];
     CheckBox shotguns, flares, mortar, wires, names;
     ComboBox history, side;
     // Control values as loaded, so that Save touches only what the player changed.
@@ -160,15 +163,39 @@ internal sealed class BehaviourWindow : DarkWindow {
         names = Ui.Toggle(Say("разные имена ботов", "varied bot names", "nombres variados"), ini.Number("rules", "random_bot_names", 0) == 1);
         Border namesCard = Ui.Card(Say("Имена ботов", "Bot names", "Nombres de bots"), names);
 
+        // Elite bots (the AI patch's [elite_kits] section)
+        string[] eliteNames = {
+            Say("часовой", "Sentry", "Centinela"),
+            Say("огнемётчик", "Flame Trooper", "Lanzallamas"),
+            Say("танкобой", "Tank Hunter", "Cazatanques"),
+            Say("рейдер", "Trench Raider", "Asaltante"),
+            Say("инфильтратор", "Infiltrator", "Infiltrado") };
+        eliteCount = new Spinner(0, 32, 1, ini.Number("elite_kits", "max_per_team", 1));
+        eliteCooldown = new Spinner(0, 600, 10, ini.Number("elite_kits", "respawn_cooldown_s", 120));
+        List<string> picked = ini.Get("elite_kits", "classes", "Sentry,Flamethrower").Split(',').Select(x => x.Trim()).ToList();
+        for (int i = 0; i < 5; i++) elites[i] = Ui.Toggle(eliteNames[i], picked.Contains(EliteClasses[i], StringComparer.OrdinalIgnoreCase));
+        StackPanel eliteLeft = Ui.Stack(
+            Ui.Margin(Ui.Note(Say("Работает, когда в главном меню включено «Элитные боты».", "Works when 'Elite bots' is on in the main menu.", "Funciona cuando 'Bots de élite' está activado en el menú principal.")), 0, 0, 0, 6),
+            Line(Say("Сколько в каждой команде (0 = нет)", "Per team (0 = none)", "Por equipo (0 = ninguno)"), eliteCount),
+            Line(Say("Перерыв до замены, с", "Cooldown before a new one, s", "Espera hasta el siguiente, s"), eliteCooldown));
+        StackPanel eliteRight = Ui.Stack(Ui.Margin(Ui.Label(Say("Какие классы", "Which classes", "Qué clases")), 0, 0, 0, 4),
+            elites[0], elites[1], elites[2], elites[3], elites[4]);
+        Ui.Margin(eliteRight, 12, 0, 0, 0);
+        Grid eliteGrid = Ui.Columns(1, 1);
+        eliteGrid.Children.Add(Ui.At(eliteLeft, 0));
+        eliteGrid.Children.Add(Ui.At(eliteRight, 1));
+        Border eliteCard = Ui.Card(Say("Элитные боты", "Elite bots", "Bots de élite"), eliteGrid);
+
         Grid cards = Ui.Columns(1, 1);
-        for (int i = 0; i < 4; i++) cards.RowDefinitions.Add(new RowDefinition());
+        for (int i = 0; i < 5; i++) cards.RowDefinitions.Add(new RowDefinition());
         cards.Margin = new Thickness(12, 12, 12, 0);
         cards.Children.Add(Ui.At(damageCard, 0, 0));
         cards.Children.Add(Ui.At(bansCard, 1, 0));
         cards.Children.Add(Ui.At(classesCard, 0, 1));
         cards.Children.Add(Ui.At(vehiclesCard, 1, 1));
         cards.Children.Add(Ui.At(sidesCard, 0, 2, 2));
-        cards.Children.Add(Ui.At(namesCard, 0, 3, 2));
+        cards.Children.Add(Ui.At(eliteCard, 0, 3, 2));
+        cards.Children.Add(Ui.At(namesCard, 0, 4, 2));
 
         // Buttons
         Button save = Ui.Primary(Say("Сохранить", "Save", "Guardar"), null);
@@ -193,7 +220,7 @@ internal sealed class BehaviourWindow : DarkWindow {
         body.Children.Add(actions);
         Body = body;
 
-        foreach (FrameworkElement c in new FrameworkElement[] { dealt, taken, between, tanks, planes, horses, weights[0], weights[1], weights[2], weights[3], shotguns, flares, mortar, wires, names, history, side })
+        foreach (FrameworkElement c in new FrameworkElement[] { dealt, taken, between, tanks, planes, horses, weights[0], weights[1], weights[2], weights[3], shotguns, flares, mortar, wires, names, history, side, eliteCount, eliteCooldown, elites[0], elites[1], elites[2], elites[3], elites[4] })
             loaded[c] = State(c);
     }
 
@@ -221,6 +248,9 @@ internal sealed class BehaviourWindow : DarkWindow {
         history.SelectedIndex = side.SelectedIndex = 0;
         tanks.Value = 50;
         planes.Value = horses.Value = 100;
+        eliteCount.Value = 1;
+        eliteCooldown.Value = 120;
+        for (int i = 0; i < 5; i++) elites[i].IsChecked = i < 2;
     }
 
     static string State(FrameworkElement c) {
@@ -258,6 +288,10 @@ internal sealed class BehaviourWindow : DarkWindow {
             Dialog.Show(this, Say("Оставьте хотя бы один класс больше нуля.", "Leave at least one class above zero.", "Deja al menos una clase por encima de cero."), title, DialogKind.Info);
             return false;
         }
+        if (eliteCount.Value > 0 && !elites.Any(e => Ui.On(e))) {
+            Dialog.Show(this, Say("Выберите хотя бы один элитный класс или поставьте 0 ботов.", "Pick at least one elite class or set 0 bots.", "Elige al menos una clase de élite o pon 0 bots."), title, DialogKind.Info);
+            return false;
+        }
         if (!loaded.Keys.Any(c => Changed(c))) return true;
         Value(dealt, "rules", "player_damage_dealt_percent");
         Value(taken, "rules", "player_damage_taken_percent");
@@ -277,6 +311,10 @@ internal sealed class BehaviourWindow : DarkWindow {
         Value(planes, "vehicle_claims", Planes);
         Value(horses, "vehicle_claims", "horse");
         if (Changed(names)) ini.Set("rules", "random_bot_names", State(names));
+        Value(eliteCount, "elite_kits", "max_per_team");
+        Value(eliteCooldown, "elite_kits", "respawn_cooldown_s");
+        if (elites.Any(e => Changed(e)))
+            ini.Set("elite_kits", "classes", string.Join(",", Enumerable.Range(0, 5).Where(i => Ui.On(elites[i])).Select(i => EliteClasses[i]).ToArray()));
         ini.Save();
         return true;
     }

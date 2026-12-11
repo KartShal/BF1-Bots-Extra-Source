@@ -1,62 +1,44 @@
-# План: артобстрел инфильтратора в настройках оружия
+# План: элитные боты в окне «Поведение ботов»
 
-Что выяснено (11 декабря, см. `docs/NOTES.md`, раздел «Пехота и оружие»):
-- Ракетница инфильтратора: файл `Gameplay/Gadgets/Scout/FlareGun/FlareGun`, режим `FiringFunctionData`, чей снаряд `Runner_Flare_Unlit`. В нём `Ammo.NumberOfMagazines=1` (ракет в запасе) и `Ammo.AutoReplenishDelay=60` (секунд до новой ракеты).
-- Число снарядов залпа: файл `Gameplay/Gadgets/Scout/FlareGun/Flare_Projectile_Signal`, единственный `IntEntityData.DefaultValue=18`.
-- Урон снаряда (55) не трогаем.
-- Моды `BF1-Cooldown`, `BF1-Unlimited-*` уже меняют `FlareGun`; `Weapons.cs` берёт файл из базового мода, это уже работает.
+Что выяснено (11 декабря):
+- ИИ-патч bf1_bot-Optimize v0.5.21 сам выдаёт ботам элитные наборы. Настройки в `bf1bot_tweaks.ini` (папка игры), раздел `[elite_kits]`:
+  - `enabled` — включает меню само (`Options.ApplyPatch` в `Menu.cs`, галочка «Элитные боты»); окно поведения его НЕ трогает;
+  - `max_per_team` — сколько элитных ботов в каждой команде (патч принимает 0–256, 0 = выключено);
+  - `respawn_cooldown_s` — через сколько секунд освободившееся место элитного бота снова можно занять (0 = сразу);
+  - `classes` — через запятую из `Sentry, Flamethrower, AntiTank, Raider, Runner`;
+  - `player_enabled` — не трогаем.
+- Значения патча из коробки (файл `.before-elite`): `max_per_team=1`, `respawn_cooldown_s=120`, `classes=Sentry,Flamethrower`.
+- Ресурсы всех пяти классов, включая `AntiTank`, есть в `BF1-Bot-Elite-Deploy.fbmod`.
 
-Решение: в `files/weapons.txt` новая строка `A<таб>снаряды<таб>перезарядка<таб>ракеты`, каждое число целое 1..5 (множитель, 1 = как в игре). Мод собирается тем же `Weapons.exe` в `BF1-Bots-Extra-Weapons.fbmod`. Боты-инфильтраторы получают то же.
-
-## [x] 1. Weapons.cs: строка A
-- Файл: `BF1-Bots-Extra/files/Weapons.cs` (изменить)
+## [x] 1. Карточка «Элитные боты» в окне поведения
+- Файл: `BF1-Bots-Extra/files/Behaviour.cs` (изменить)
 - Шаги:
-  1) В класс `Rule` добавить поле `public double Only = double.NaN;` (если задано, правило действует только на значения, равные ему).
-  2) В `Add(...)` ничего не менять; для правила с `Only` создавать `Rule` прямо и класть в список.
-  3) В `Wanted(...)`: в начале цикла `foreach (var x in chosen)` добавить `if (!double.IsNaN(rule.Only) && x.Value != rule.Only) continue;`.
-  4) Новая функция `static List<int> FiringOf(AssetManager am, string asset, string projectile)`: как `Projectiles`, обходит `Parse(data).Objects` со счётчиком индекса (счётчик растёт на каждом объекте, как в `Floats`), возвращает индексы `FiringFunctionData`, у которых `Shot.ProjectileData` внешняя ссылка на файл, чьё имя кончается на `/` + `projectile`. Если ничего нет — `Need(false, "no firing mode with " + projectile)`.
-  5) В `Translate` ветка `else if (p[0] == "A")`: `p[1]` снаряды, `p[2]` перезарядка, `p[3]` ракеты (пусто или 1 = пропустить). Константы `Flare = "Gameplay/Gadgets/Scout/FlareGun/FlareGun"`, `Signal = "Gameplay/Gadgets/Scout/FlareGun/Flare_Projectile_Signal"`.
-     - снаряды v: правило `Asset=Signal, Path=^IntEntityData#\d+\.DefaultValue$, How="mul", Number=v, Only=18`.
-     - для каждого индекса i из `FiringOf(am, Flare, "Runner_Flare_Unlit")`:
-       - перезарядка v: `Add(rules, Flare, "^FiringFunctionData#" + i + @"\.Ammo\.AutoReplenishDelay$", "mulpos", 1 / v)`;
-       - ракеты v: `Add(rules, Flare, "^FiringFunctionData#" + i + @"\.Ammo\.NumberOfMagazines$", "mulpos", v)`.
-  6) В комментарий-описание формата (если он есть в шапке файла) дописать строку `A`.
-- Не трогать: `Replace`, `Offsets`, `Run`, остальные ветки.
-- Проверка: см. задачу 4.
-- Готово, когда: сборка `tools\build.ps1` без ошибок.
+  1) В `BehaviourWindow` рядом с другими массивами добавить
+     `static readonly string[] EliteClasses = { "Sentry", "Flamethrower", "AntiTank", "Raider", "Runner" };`
+     и поля `Spinner eliteCount, eliteCooldown;` и `readonly CheckBox[] elites = new CheckBox[5];`.
+  2) В конструкторе после карточки «Имена ботов» создать:
+     - `eliteCount = new Spinner(0, 32, 1, ini.Number("elite_kits", "max_per_team", 1));`
+     - `eliteCooldown = new Spinner(0, 600, 10, ini.Number("elite_kits", "respawn_cooldown_s", 120));`
+     - список выбранных: `ini.Get("elite_kits", "classes", "Sentry,Flamethrower")`, разбить по запятой, обрезать пробелы; `elites[i] = Ui.Toggle(имя, список содержит EliteClasses[i] без учёта регистра)`.
+     - Имена (ru / en / es): часовой / Sentry / Centinela; огнемётчик / Flame Trooper / Lanzallamas; танкобой / Tank Hunter / Cazatanques; рейдер / Trench Raider / Asaltante; инфильтратор / Infiltrator / Infiltrado.
+     - Карточка `Border eliteCard = Ui.Card(Say("Элитные боты", "Elite bots", "Bots de élite"), ...)`. Внутри `Ui.Columns(1, 1)` в одну строку:
+       слева `Ui.Stack(` заметка `Ui.Note(Say("Работает, когда в главном меню включено «Элитные боты».", "Works when 'Elite bots' is on in the main menu.", "Funciona cuando 'Bots de élite' está activado en el menú principal."))` с отступом снизу 6 (как у других заметок), `Line(Say("Сколько в каждой команде (0 = нет)", "Per team (0 = none)", "Por equipo (0 = ninguno)"), eliteCount)`, `Line(Say("Перерыв до замены, с", "Cooldown before a new one, s", "Espera hasta el siguiente, s"), eliteCooldown)` `)`;
+       справа `Ui.Stack(Ui.Margin(Ui.Label(Say("Какие классы", "Which classes", "Qué clases")), 0, 0, 0, 4), elites[0..4])` с левым отступом 12.
+  3) Сетка карточек `cards`: строк станет 5 (цикл `for (int i = 0; i < 5; i++)`). `eliteCard` поставить в строку 3 на две колонки (`Ui.At(eliteCard, 0, 3, 2)`), `namesCard` сдвинуть в строку 4 (`Ui.At(namesCard, 0, 4, 2)`).
+  4) Добавить `eliteCount, eliteCooldown` и все `elites[i]` в список, который заполняет `loaded` (в конце конструктора).
+  5) `ResetDefaults`: `eliteCount.Value = 1; eliteCooldown.Value = 120;` выбраны только `elites[0]` и `elites[1]` (часовой и огнемётчик), остальные сняты.
+  6) `Save`:
+     - Проверка в начале, рядом с проверкой классов: если `eliteCount.Value > 0` и ни один `elites[i]` не включён — `Dialog.Show(this, Say("Выберите хотя бы один элитный класс или поставьте 0 ботов.", "Pick at least one elite class or set 0 bots.", "Elige al menos una clase de élite o pon 0 bots."), title, DialogKind.Info); return false;`
+     - Перед `ini.Save()`: `Value(eliteCount, "elite_kits", "max_per_team"); Value(eliteCooldown, "elite_kits", "respawn_cooldown_s");` и, если изменилась хоть одна из `elites`, `ini.Set("elite_kits", "classes", string.Join(",", выбранные EliteClasses по порядку))`.
+- Не трогать: ключи `enabled` и `player_enabled`, класс `IniFile`, `Menu.cs`, остальные карточки.
+- Проверка:
+  1) сборка той же строкой `csc`, что в `BF1-Bots-Extra/START.bat` (стр. 8), с `/out:` во временную папку (scratchpad); ожидается пустой вывод, без `error`.
+  2) снимок окна делает архитектор (`Menu.exe --screenshot-behaviour <png> <копия bf1bot_tweaks.ini>`).
+- Готово, когда: сборка без ошибок; на снимке карточка «Элитные боты» с двумя числами (сейчас в файле 3 и 10) и пятью галочками (включены часовой, огнемётчик, рейдер, инфильтратор).
 
-## [x] 2. Меню: три списка ×1..×5
-- Файлы: `BF1-Bots-Extra/files/WeaponsMenu.cs`, `BF1-Bots-Extra/files/Menu.cs` (изменить)
-- Шаги:
-  1) `WeaponSettings`: поле `public string[] Artillery = { "", "", "" };` (снаряды, перезарядка, ракеты; "" = как в игре). `Load`: `else if (p[0] == "A" && p.Length >= 4)` заполнить три значения. `Save`: если хоть одно не пусто, строка `"A\t" + string.Join("\t", Artillery)`. `Empty`: учесть `Artillery.All(a => a.Length == 0)`. `Signature`: брать и строки с `'A'`. Комментарий формата над классом дополнить строкой `A`.
-  2) В `BuildWeapons` под строкой огнемёта ряд: подпись `Say("Артобстрел инфильтратора: снарядов", "Infiltrator artillery: shells", "Artillería del infiltrado: proyectiles")`, список, подпись `Say("перезарядка", "replenish", "recarga")`, список, подпись `Say("ракет", "flares", "bengalas")`, список. Каждый список `Ui.Combo(new[]{"×1","×2","×3","×4","×5"}, индекс)`, индекс = значение−1 (пусто → 0), `Width = 70`. При `SelectionChanged`: индекс 0 → "", иначе `(индекс+1).ToString()`. Поля окна `ComboBox[] artilleryBoxes`.
-  3) Подсказка под рядом (`Ui.Note`): `Say("×2: вдвое больше снарядов в залпе (18 → 36), ракета восстанавливается вдвое быстрее (60 → 30 с), вдвое больше ракет. Боты тоже.", "×2: twice the shells per strike (18 → 36), the flare comes back twice as fast (60 → 30 s), twice the flares. Bots too.", "×2: el doble de proyectiles (18 → 36), la bengala vuelve el doble de rápido (60 → 30 s), el doble de bengalas. También los bots.")`.
-  4) `ResetAll`: обнулить `Artillery` и поставить спискам индекс 0.
-  5) `Menu.cs` в `Changed()` после огнемёта: `+ (chosen.Artillery.Any(a => a.Length > 0) ? Say(T(", артобстрел", ", artillery", ", artillería")) : "")`.
-- Не трогать: таблицу оружия, вкладку прицелов.
-- Проверка: сборка меню строкой `csc` из `START.bat` во временную папку, без ошибок.
-
-## [x] 3. Установщик видит строку A
-- Файл: `BF1-Bots-Extra/files/install.ps1` (изменить)
-- Шаги: в строке `$customWeapons` заменить `'^[WZF]\t'` на `'^[WZFA]\t'`.
-- Проверка: `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1 -Severity Error,Warning` без новых предупреждений.
-
-## [x] 4. Проверка мода (делает архитектор)
-- Временный `weapons.txt` со строкой `A	2	2	2`, собрать `Weapons.exe` (как в install.ps1), запустить с базой `BF1-Cooldown.fbmod` и без неё. Ожидается `FlareGun: 2 values`, `Flare_Projectile_Signal: 1 values`, `weapon mod: 2 files`.
-- `StructDiff.exe` и `ModList.exe` по полученному моду.
-
-# Дополнение: сколько обстрелов одновременно
-
-Что выяснено: в `Flare_Projectile_Signal` объект `FlareEntityData` (единственный) держит `MaxCount=2` (третья вспышка гасит первую вместе с её обстрелом) и `TimeToLive=30` (на обстреле держится логика залпа; при ×2 снарядах залп может не уложиться в 30 с).
-
-Формат строки: `A<таб>снаряды<таб>перезарядка<таб>ракет<таб>одновременно`. Пятое поле — число вспышек одновременно (пусто = как в игре, 2). Старые строки из 4 полей остаются верными.
-
-## [x] 5. Пятое поле: одновременно, и время жизни вспышки
-- Файлы: `BF1-Bots-Extra/files/Weapons.cs`, `BF1-Bots-Extra/files/WeaponsMenu.cs` (изменить)
-- Шаги:
-  1) `Weapons.cs`, ветка `A`: `double active = p.Length > 4 && p[4].Length > 0 ? Num(p[4]) : 0;`. Если `active > 0`: `Add(rules, Signal, @"^FlareEntityData#\d+\.MaxCount$", "set", active);`. Если `rounds != 1` (рядом с правилом снарядов): `Add(rules, Signal, @"^FlareEntityData#\d+\.TimeToLive$", "mulpos", rounds);`. Строку-описание формата в шапке дополнить `<active flares>`.
-  2) `WeaponsMenu.cs`: `Artillery` из 4 элементов `{ "", "", "", "" }`. `Load`: при `p[0] == "A" && p.Length >= 4` брать `p[1..3]`, четвёртый = `p.Length > 4 ? p[4] : ""`. Комментарий формата дополнить. `Save` и `ResetAll` уже работают по длине массива — проверить.
-  3) В ряду артобстрела четвёртый список с подписью `Say("одновременно", "at once", "a la vez")`, элементы `"2","3","4","5","6","8","10"`; индекс 0 ("2") = "" (как в игре), иначе сохраняется само число. При загрузке выбрать элемент, равный сохранённому значению, иначе 0. Сейчас цикл `for (int i = 0; i < 3; i++)` строит списки ×1..×5 — сделать так, чтобы у i==3 были свои элементы и своё правило сохранения; `artilleryBoxes` длины 4.
-  4) Подсказку дополнить: `Say(" «Одновременно» — сколько обстрелов идут сразу (в игре 2, лишний гасит самый старый).", " 'At once': how many strikes run together (2 in the game; one more cancels the oldest).", " «A la vez»: cuántos bombardeos a la vez (2 en el juego; uno más cancela el más antiguo).")` — приписать к каждому из трёх текстов.
-- Не трогать: остальное.
-- Проверка: сборка меню строкой `csc` из `START.bat` во временную папку и `Weapons.cs` как в install.ps1, обе без ошибок.
+## [x] 2. Подсказка галочки «Элитные боты» в главном меню
+- Файл: `BF1-Bots-Extra/files/Menu.cs` (изменить), строки 178–180 (`Tip(eliteBots, T(...))`)
+- Шаги: в трёх строках подсказки заменить начало «До 3 ботов в каждой команде выходят часовым, огнемётчиком, рейдером или инфильтратором.» на «Часть ботов в каждой команде выходит элитными классами: часовым, огнемётчиком, танкобоем, рейдером или инфильтратором.», а конец «Класс и число ботов задаются в настройках патча.» на «Сколько их, каких классов и через сколько секунд приходит замена, задаётся в окне «Поведение ботов».» Так же в английской и испанской строках (en: "Some bots in each team come as elite classes: Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator." / "How many, which classes and the cooldown before a new one are set in the Bot behaviour window."; es: "Parte de los bots de cada equipo sale con clases de élite: Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado." / "Cuántos, qué clases y la espera hasta el siguiente se ajustan en la ventana Conducta de los bots.").
+- Не трогать: середину подсказки (про ИИ-патч и `BF1-Bot-Elite-Deploy.fbmod`), остальной код.
+- Проверка: та же сборка `csc`, без ошибок.
+- Готово, когда: сборка чистая, в `git diff` меняются только эти три строки.
