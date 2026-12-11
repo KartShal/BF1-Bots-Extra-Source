@@ -769,6 +769,129 @@ internal static class Tool {
         return files;
     }
 
+    static List<uint> ItemIdsOf(object o) { return ((IList)Get(o, "ItemIds")).Cast<object>().Select(v => Convert.ToUInt32(v)).ToList(); }
+
+    // Where a field of a class starts in the data of an object: its DataOffset minus 8 (the class has alignment 4).
+    // Fields of the base class (an Inherited field whose ClassRef is the base's index) are looked up in the base class.
+    static int FieldAt(IList classes, IList fields, object type, string name) {
+        dynamic c = type;
+        for (int i = 0; i < (int)c.FieldCount; i++) {
+            dynamic f = fields[(int)c.FieldIndex + i];
+            if ((string)f.Name == name) return (int)f.DataOffset - 8;
+        }
+        for (int i = 0; i < (int)c.FieldCount; i++) {
+            dynamic f = fields[(int)c.FieldIndex + i];
+            if (f.DebugType.ToString() == "Inherited") return FieldAt(classes, fields, classes[(int)f.ClassRef], name);
+        }
+        throw new InvalidDataException("no field " + name + " in " + (string)c.Name + " or its base classes");
+    }
+
+    // The new weapon's description in the menu: a copy of the C96 description (the last object of the file) with its own name, id, magazine and rate;
+    // it is added to the end of the Items list of the root.
+    static Built Metadata(AssetManager am, List<FrostyMod> bases, List<string> names, uint sourceIdentifier) {
+        EbxAssetEntry entry = am.GetEbxEntry("UI/Metadata/UIWeaponMetaData");
+        Need(entry != null, "UI/Metadata/UIWeaponMetaData not found");
+        byte[] original = Current(entry, bases, names);
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        List<object> objects = before.Objects.ToList();
+        int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, before.RootObject));
+        Need(rootIndex >= 0, "root object not found");
+
+        var weapons = objects.Where(o => o.GetType().Name == "UIWeaponDescription" && ItemIdsOf(o).Contains(sourceIdentifier)).ToList();
+        Need(weapons.Count == 1, "expected one UIWeaponDescription with the C96 id, found " + weapons.Count);
+        object source = weapons[0];
+        int c96 = objects.FindIndex(o => Object.ReferenceEquals(o, source));
+        Console.WriteLine("  source description: object {0} {1}", c96, Convert.ToString(Get(source, "Name")));
+        Need(objects.All(o => o.GetType().Name != "UIWeaponDescription" || !ItemIdsOf(o).Contains(NewIdentifier)), "the new identifier is already in the menu");
+
+        object type = classes.Cast<object>().FirstOrDefault(c => (string)((dynamic)c).Name == "UIWeaponDescription");
+        Need(type != null, "no type description for UIWeaponDescription");
+        Need((int)((dynamic)type).Alignment == 4, "UIWeaponDescription alignment is not 4");
+        int offName = FieldAt(classes, fields, type, "Name"), offIds = FieldAt(classes, fields, type, "ItemIds");
+        int offMagazine = FieldAt(classes, fields, type, "MagazineCapacity"), offRate = FieldAt(classes, fields, type, "RateOfFire");
+        Console.WriteLine("  offsets: Name {0}, ItemIds {1}, MagazineCapacity {2}, RateOfFire {3}", offName, offIds, offMagazine, offRate);
+
+        // Check the offsets against the values Frosty reads from the source object.
+        Ebx file = new Ebx(original);
+        List<int> starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 1, "object starts: " + starts.Count + ", objects: " + objects.Count);
+        int s = starts[c96];
+        string storedName = file.StringAt((int)file.ReadU32(s + offName));
+        Need(storedName == Convert.ToString(Get(source, "Name")), "Name at offset is " + storedName + ", Frosty has " + Convert.ToString(Get(source, "Name")));
+        uint storedMagazine = file.ReadU32(s + offMagazine);
+        Need(storedMagazine == Convert.ToUInt32(Get(source, "MagazineCapacity")), "MagazineCapacity at offset is " + storedMagazine + ", Frosty has " + Convert.ToString(Get(source, "MagazineCapacity")));
+        float storedRate = BitConverter.ToSingle(BitConverter.GetBytes(file.ReadU32(s + offRate)), 0);
+        Need(storedRate == Convert.ToSingle(Get(source, "RateOfFire")), "RateOfFire at offset is " + storedRate + ", Frosty has " + Convert.ToString(Get(source, "RateOfFire")));
+        int a = (int)file.ReadU32(s + offIds);
+        List<uint> storedIds = file.Elements(a, 4).Select(e => BitConverter.ToUInt32(e, 0)).ToList();
+        Need(storedIds.SequenceEqual(ItemIdsOf(source)), "ItemIds at offset are " + string.Join(",", storedIds) + ", Frosty has " + string.Join(",", ItemIdsOf(source)));
+
+        // The copy goes after the last object; its fields are then replaced.
+        int n = file.CopyLastGroupObject(c96);
+        Need(n == objects.Count, "new object is " + n + ", expected " + objects.Count);
+        int t = file.ObjectStarts()[n];
+        file.WriteBytes(t + offName, BitConverter.GetBytes(file.AddString(NameId)));
+        file.WriteBytes(t + offIds, BitConverter.GetBytes(file.AddArray(a, new List<byte[]> { BitConverter.GetBytes(NewIdentifier) })));
+        file.WriteBytes(t + offMagazine, BitConverter.GetBytes(Magazine));
+        file.WriteBytes(t + offRate, BitConverter.GetBytes(Rate));
+
+        // The root's Items: the internal pointer stores the object's number + 1.
+        IList rootItems = (IList)Get(before.RootObject, "Items");
+        var items = new List<uint>();
+        foreach (object o in rootItems) {
+            PointerRef p = (PointerRef)o;
+            Need(p.Type == PointerRefType.Internal, "an Items entry is not an internal reference");
+            int index = objects.FindIndex(x => Object.ReferenceEquals(x, p.Internal));
+            Need(index >= 0, "an Items entry points to no object");
+            items.Add((uint)(index + 1));
+        }
+        var found = new List<int>();
+        for (int i = 0; i < file.Arrays.Count; i++) {
+            if (file.Arrays[i][1] != items.Count) continue;
+            try { var e = file.Elements(i, 4); if (Enumerable.Range(0, e.Count).All(k => BitConverter.ToUInt32(e[k], 0) == items[k])) found.Add(i); } catch (Exception) { }
+        }
+        Need(found.Count == 1, "expected one stored Items list, found " + found.Count);
+        var order = new List<byte[]>();
+        foreach (uint v in items) order.Add(BitConverter.GetBytes(v));
+        order.Add(BitConverter.GetBytes((uint)(n + 1)));
+        file.Replace(found[0], order);
+        byte[] patched = file.Save();
+
+        EbxAsset result = Read(patched);
+        List<object> after = result.Objects.ToList();
+        Need(after.Count == objects.Count + 1, "object count is " + after.Count);
+        Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, "root object moved");
+        Dictionary<string, string> was = Values(before), now = Values(result);
+        string itemsPrefix = "o" + rootIndex + ".Items[", newPrefix = "o" + n + ".", sourcePrefix = "o" + c96 + ".";
+
+        var changed = was.Keys.Where(k => !now.ContainsKey(k) || now[k] != was[k]).ToList();
+        Need(changed.Count == 0, "old values changed: " + string.Join(", ", changed.Take(5).ToArray()));
+        string itemsLast = itemsPrefix + items.Count + "]";
+        foreach (string k in now.Keys.Where(k => !was.ContainsKey(k)))
+            Need(k == itemsLast || k.StartsWith(newPrefix, StringComparison.Ordinal), "unexpected new value: " + k);
+        Need(now.ContainsKey(itemsLast) && now[itemsLast] == "int " + n, "new Items entry is " + (now.ContainsKey(itemsLast) ? now[itemsLast] : "(none)"));
+
+        var sourceSuffixes = was.Keys.Where(k => k.StartsWith(sourcePrefix, StringComparison.Ordinal)).Select(k => k.Substring(sourcePrefix.Length)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        var newSuffixes = now.Keys.Where(k => k.StartsWith(newPrefix, StringComparison.Ordinal)).Select(k => k.Substring(newPrefix.Length)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        Need(sourceSuffixes.SequenceEqual(newSuffixes), "the new object has other fields than the C96 description");
+        var expected = new Dictionary<string, string> {
+            { "Name", NameId },
+            { "ItemIds[0]", NewIdentifier.ToString(CultureInfo.InvariantCulture) },
+            { "MagazineCapacity", Magazine.ToString(CultureInfo.InvariantCulture) },
+            { "RateOfFire", Text(Rate) },
+        };
+        var differs = new List<string>();
+        foreach (string suffix in sourceSuffixes) {
+            string want = expected.ContainsKey(suffix) ? expected[suffix] : was[sourcePrefix + suffix];
+            if (now[newPrefix + suffix] != want) differs.Add(suffix + " = " + now[newPrefix + suffix] + " (want " + want + ")");
+        }
+        Need(differs.Count == 0, "the new description differs from the C96 in: " + string.Join("; ", differs.ToArray()));
+
+        Console.WriteLine("  metadata: object {0} {1} ids={2} magazine={3} rate={4}", n, now[newPrefix + "Name"], now[newPrefix + "ItemIds[0]"], now[newPrefix + "MagazineCapacity"], now[newPrefix + "RateOfFire"]);
+        return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid };
+    }
+
     internal static void Run(string[] args) {
         Load(args[1]);
         Console.WriteLine("loaded");
@@ -783,6 +906,8 @@ internal static class Tool {
         var kits = Kits(am, bases, names, unlock.Entry.Guid);
         Console.WriteLine("registries: {0}", registries.Count);
         Console.WriteLine("kits: {0}", kits.Count);
+        Built metadata = Metadata(am, bases, names, Convert.ToUInt32(Get(am.GetEbx(am.GetEbxEntry(SourceUnlock)).RootObject, "Identifier")));
+        Console.WriteLine("metadata ok");
     }
 }
 }
