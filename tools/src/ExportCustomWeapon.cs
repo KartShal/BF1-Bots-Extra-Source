@@ -598,12 +598,66 @@ internal static class Tool {
         return new Built { Entry = entry, Patched = result, Asset = after, File = BlueprintFile };
     }
 
+    // The new unlock: the C96 unlock in the game's bytes, with its own name, ids and file guid, pointing to the new blueprint.
+    static Built Unlock(AssetManager am, Guid sourceBlueprintFile) {
+        EbxAssetEntry entry = am.GetEbxEntry(SourceUnlock);
+        Need(am.GetEbxEntry(NewUnlock) == null && am.GetEbxEntry(UnlockFile) == null, "the new unlock already exists in the game");
+        int checkedCount = 0;
+        foreach (var e in am.EnumerateEbx().Where(x => x.Type == "SoldierWeaponUnlockAsset")) {
+            object root = am.GetEbx(e).RootObject;
+            uint identifier = Convert.ToUInt32(Get(root, "Identifier")), weapon = Convert.ToUInt32(Get(root, "WeaponIdentifier"));
+            Need(identifier != NewIdentifier && weapon != NewWeaponIdentifier, "the new ids are already used by " + e.Name);
+            checkedCount++;
+        }
+        Console.WriteLine("unlocks checked: {0}", checkedCount);
+
+        byte[] original = Current(entry, new List<FrostyMod>(), new List<string>());
+        EbxAsset before = Read(original);
+        uint oldId = Convert.ToUInt32(Get(before.RootObject, "Identifier"));
+        uint oldWeapon = Convert.ToUInt32(Get(before.RootObject, "WeaponIdentifier"));
+        Ebx file = new Ebx(original);
+        Need(file.ReplaceImports(sourceBlueprintFile, BlueprintFile, BlueprintRoot) == 1, "expected one reference to the blueprint");
+        file.ReplaceInData(Id(before.RootObject).ToByteArray(), UnlockRoot.ToByteArray());
+        file.ReplaceInData(BitConverter.GetBytes(oldId), BitConverter.GetBytes(NewIdentifier));
+        file.ReplaceInData(BitConverter.GetBytes(oldWeapon), BitConverter.GetBytes(NewWeaponIdentifier));
+        file.ReplaceString(SourceUnlock, NewUnlock);
+        file.ReplaceString("U_MauserC96", "U_CustomC96");
+        file.FileGuid = UnlockFile;
+        byte[] result = file.Save();
+
+        EbxAsset after = Read(result);
+        Need(after.FileGuid == UnlockFile && Id(after.RootObject) == UnlockRoot, "new guids are not in the file");
+        Need(before.Objects.Count() == after.Objects.Count(), "object count differs");
+        Dictionary<string, string> was = Values(before), now = Values(after);
+        var expected = new Dictionary<string, string> {
+            { "o0.Name", NewUnlock },
+            { "o0.DebugUnlockId", "U_CustomC96" },
+            { "o0.Identifier", NewIdentifier.ToString(CultureInfo.InvariantCulture) },
+            { "o0.WeaponIdentifier", NewWeaponIdentifier.ToString(CultureInfo.InvariantCulture) },
+            { "o0.NonStreamedBlueprint", "ext " + BlueprintFile + " " + BlueprintRoot },
+        };
+        var keys = was.Keys.Union(now.Keys)
+            .Where(k => !was.ContainsKey(k) || !now.ContainsKey(k) || was[k] != now[k])
+            .OrderBy(k => k, StringComparer.Ordinal).ToList();
+        foreach (string k in keys) {
+            string a = was.ContainsKey(k) ? was[k] : "(none)";
+            string b = now.ContainsKey(k) ? now[k] : "(none)";
+            Console.WriteLine("  unlock {0}: {1} -> {2}", k, a, b);
+            Need(expected.ContainsKey(k), "unexpected change: " + k);
+        }
+        foreach (var pair in expected)
+            Need(now.ContainsKey(pair.Key) && now[pair.Key] == pair.Value, "value of " + pair.Key + " is " + (now.ContainsKey(pair.Key) ? now[pair.Key] : "(none)") + ", not " + pair.Value);
+        return new Built { Entry = entry, Patched = result, Asset = after, File = UnlockFile };
+    }
+
     internal static void Run(string[] args) {
         Load(args[1]);
         Console.WriteLine("loaded");
         AssetManager am = App.AssetManager;
         Built blueprint = Blueprint(am);
         Console.WriteLine("blueprint ok");
+        Built unlock = Unlock(am, blueprint.Entry.Guid);
+        Console.WriteLine("unlock ok");
     }
 }
 }
