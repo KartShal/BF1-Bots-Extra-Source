@@ -6,6 +6,7 @@
 //                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode, only where the gun can switch)
 //                        Z <zoom asset> <new magnification>
 //                        F <flamethrower fire damage factor>
+//                        A <flare rounds> <flare reload> <flare rockets>   (1 or empty = as in the game)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -191,7 +192,7 @@ internal static class Tool {
         return found;
     }
 
-    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; }
+    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double Only = double.NaN; }
 
     static readonly double Half55 = Math.Tan(27.5 * Math.PI / 180);
     static double Num(string text) { return double.Parse(text, CultureInfo.InvariantCulture); }
@@ -233,6 +234,31 @@ internal static class Tool {
                 found.Add(target.Name);
         }
         if (found.Count == 0) Console.WriteLine("no exploding projectile in " + asset.Split('/').Last() + ": blast and radius skipped");
+        return found;
+    }
+
+    // Indices of the firing modes (FiringFunctionData#index) that fire the named projectile file.
+    static List<int> FiringOf(AssetManager am, string asset, string projectile) {
+        var found = new List<int>();
+        EbxAssetEntry entry = am.GetEbxEntry(asset);
+        Need(entry != null, "no such file: " + asset);
+        byte[] data;
+        using (Stream s = am.GetEbxStream(entry))
+        using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); data = copy.ToArray(); }
+        IList a, b;
+        int index = 0;
+        foreach (object o in Parse(data, out a, out b).Objects) {
+            int at = index++;
+            if (o == null || o.GetType().Name != "FiringFunctionData") continue;
+            object shot = o.GetType().GetProperty("Shot").GetValue(o, null);
+            object link = shot.GetType().GetProperty("ProjectileData").GetValue(shot, null);
+            if (!(link is PointerRef)) continue;
+            PointerRef pr = (PointerRef)link;
+            if (pr.Type != PointerRefType.External) continue;
+            EbxAssetEntry target = am.GetEbxEntry(pr.External.FileGuid);
+            if (target != null && target.Name.EndsWith("/" + projectile)) found.Add(at);
+        }
+        Need(found.Count > 0, "no firing mode with " + projectile);
         return found;
     }
 
@@ -312,6 +338,20 @@ internal static class Tool {
                     Add(rules, p[1], @"\.(FieldOfView|FieldOfViewSP)$", "fov", k);
                     Add(rules, p[1], @"\.LookSpeedMultiplier$", "mul", k);
                 }
+                else if (p[0] == "A") {
+                    // Signal flare: rounds per shot (DefaultValue 18), reload time and number of flares. 1 or empty = unchanged.
+                    const string Flare = "Gameplay/Gadgets/Scout/FlareGun/FlareGun";
+                    const string Signal = "Gameplay/Gadgets/Scout/FlareGun/Flare_Projectile_Signal";
+                    double rounds = p.Length > 1 && p[1].Length > 0 ? Num(p[1]) : 1;
+                    double reload = p.Length > 2 && p[2].Length > 0 ? Num(p[2]) : 1;
+                    double rockets = p.Length > 3 && p[3].Length > 0 ? Num(p[3]) : 1;
+                    if (rounds != 1) rules.Add(new Rule { Asset = Signal, Path = new Regex(@"^IntEntityData#\d+\.DefaultValue$"), How = "mul", Number = rounds, Only = 18 });
+                    if (reload != 1 || rockets != 1)
+                        foreach (int i in FiringOf(am, Flare, "Runner_Flare_Unlit")) {
+                            if (reload != 1) Add(rules, Flare, "^FiringFunctionData#" + i + @"\.Ammo\.AutoReplenishDelay$", "mulpos", 1 / reload);
+                            if (rockets != 1) Add(rules, Flare, "^FiringFunctionData#" + i + @"\.Ammo\.NumberOfMagazines$", "mulpos", rockets);
+                        }
+                }
                 else if (p[0] == "F") {
                     double v = Num(p[1]);
                     foreach (string s in new[] { "", "_SP_Player" })
@@ -333,6 +373,7 @@ internal static class Tool {
         }
         if (rule.How == "pellets") chosen = matched.Any(x => x.Value > 1) ? matched.Where(x => x.Value > 1) : matched;
         foreach (var x in chosen) {
+            if (!double.IsNaN(rule.Only) && x.Value != rule.Only) continue;
             double now = x.Value, want;
             switch (rule.How) {
                 case "mag": case "pellets": case "set": want = rule.Number; break;

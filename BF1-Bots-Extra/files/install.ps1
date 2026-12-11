@@ -153,7 +153,7 @@ $weaponsMod = 'BF1-Bots-Extra-Weapons.fbmod'
 $weaponsBase = @($mods | Where-Object { $_ -match 'Ammo|Cooldown' }) | Select-Object -First 1
 Remove-Item -LiteralPath (Join-Path $files "mods\$weaponsMod") -ErrorAction SilentlyContinue
 $customWeapons = (Test-Path -LiteralPath $weaponsFile) -and
-    @(Get-Content -LiteralPath $weaponsFile -Encoding UTF8 | Where-Object { $_ -match '^[WZF]\t' }).Count -gt 0
+    @(Get-Content -LiteralPath $weaponsFile -Encoding UTF8 | Where-Object { $_ -match '^[WZFA]\t' }).Count -gt 0
 if ($customWeapons) { $mods += $weaponsMod }
 # Elite kits (and the Infiltrator, 'Runner' in the files) in the class choice at deploy: only the kit files.
 # The swap mod is built on top of the elite classes mod (it holds the same kit files): it comes right after it and lets

@@ -163,11 +163,14 @@ internal static class WeaponCatalog {
 //   W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //   Z <zoom asset> <new magnification>
 //   F <flamethrower fire damage factor>
+//   A <infiltrator artillery shells factor> <replenish factor> <flares factor>   ("" = as in the game)
 internal sealed class WeaponSettings {
     // weapon asset -> key -> value as typed (invariant culture)
     public readonly Dictionary<string, Dictionary<string, string>> Weapons = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
     public readonly Dictionary<string, string> Zooms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public string Flame = "";
+    // Infiltrator artillery: shells, replenish time, flares ("" = as in the game)
+    public string[] Artillery = { "", "", "" };
 
     public static string FileOf(string files) { return Path.Combine(files, "weapons.txt"); }
 
@@ -187,6 +190,7 @@ internal sealed class WeaponSettings {
             }
             else if (p[0] == "Z" && p.Length >= 3) s.Zooms[p[1]] = p[2];
             else if (p[0] == "F" && p.Length >= 2) s.Flame = p[1];
+            else if (p[0] == "A" && p.Length >= 4) s.Artillery = new[] { p[1], p[2], p[3] };
         }
         return s;
     }
@@ -203,16 +207,17 @@ internal sealed class WeaponSettings {
             if (Zooms.TryGetValue(z.Asset, out power) && power.Length > 0) lines.Add("Z\t" + z.Asset + "\t" + power);
         }
         if (Flame.Length > 0) lines.Add("F\t" + Flame);
+        if (Artillery.Any(a => a.Length > 0)) lines.Add("A\t" + string.Join("\t", Artillery));
         File.WriteAllLines(FileOf(files), lines.ToArray(), new UTF8Encoding(false));
     }
 
-    public bool Empty { get { return Weapons.Count == 0 && Zooms.Count == 0 && Flame.Length == 0; } }
+    public bool Empty { get { return Weapons.Count == 0 && Zooms.Count == 0 && Flame.Length == 0 && Artillery.All(a => a.Length == 0); } }
 
     // Short fingerprint of the chosen settings ("" when none): a change means the mods must be installed again.
     public static string Signature(string files) {
         string path = FileOf(files);
         if (!File.Exists(path)) return "";
-        string text = string.Join("\n", File.ReadAllLines(path, Encoding.UTF8).Where(l => l.Length > 1 && (l[0] == 'W' || l[0] == 'Z' || l[0] == 'F') && l[1] == '\t').ToArray());
+        string text = string.Join("\n", File.ReadAllLines(path, Encoding.UTF8).Where(l => l.Length > 1 && (l[0] == 'W' || l[0] == 'Z' || l[0] == 'F' || l[0] == 'A') && l[1] == '\t').ToArray());
         if (text.Length == 0) return "";
         using (SHA1 sha = SHA1.Create())
             return string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(text)).Take(3).Select(b => b.ToString("x2")).ToArray());
@@ -244,6 +249,7 @@ internal sealed class WeaponsWindow : DarkWindow {
     private TextBlock statusText;
     private TextBox flameBox;
     private StackPanel zoomRows;
+    private ComboBox[] artilleryBoxes;
 
     public WeaponsWindow(string files, int language) : base(false, true) {
         this.files = files;
@@ -308,9 +314,40 @@ internal sealed class WeaponsWindow : DarkWindow {
         StackPanel flame = Ui.Row(flameLabel, flameBox);
         flame.Margin = new Thickness(0, 12, 0, 0);
 
+        // Infiltrator artillery: three lists of ×1..×5 (shells, replenish time, flares). Empty = as in the game.
+        string[] artilleryText = {
+            Say("Артобстрел инфильтратора: снарядов", "Infiltrator artillery: shells", "Artillería del infiltrado: proyectiles"),
+            Say("перезарядка", "replenish", "recarga"),
+            Say("ракет", "flares", "bengalas")
+        };
+        artilleryBoxes = new ComboBox[3];
+        List<UIElement> artilleryItems = new List<UIElement>();
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            TextBlock artilleryLabel = Ui.Label(artilleryText[i]);
+            artilleryLabel.Margin = new Thickness(0, 0, 10, 0);
+            int value;
+            int artilleryIndex = int.TryParse(settings.Artillery[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value >= 1 && value <= 5 ? value - 1 : 0;
+            ComboBox artilleryBox = Ui.Combo(new[] { "×1", "×2", "×3", "×4", "×5" }, artilleryIndex);
+            artilleryBox.Width = 70;
+            artilleryBox.Margin = new Thickness(0, 0, 24, 0);
+            artilleryBox.SelectionChanged += delegate {
+                settings.Artillery[k] = artilleryBox.SelectedIndex == 0 ? "" : (artilleryBox.SelectedIndex + 1).ToString(CultureInfo.InvariantCulture);
+            };
+            artilleryBoxes[i] = artilleryBox;
+            artilleryItems.Add(artilleryLabel);
+            artilleryItems.Add(artilleryBox);
+        }
+        StackPanel artillery = Ui.Row(artilleryItems.ToArray());
+        artillery.Margin = new Thickness(0, 12, 0, 0);
+        TextBlock artilleryHint = Ui.Note(Say("×2: вдвое больше снарядов в залпе (18 → 36), ракета восстанавливается вдвое быстрее (60 → 30 с), вдвое больше ракет. Боты тоже.",
+                                              "×2: twice the shells per strike (18 → 36), the flare comes back twice as fast (60 → 30 s), twice the flares. Bots too.",
+                                              "×2: el doble de proyectiles (18 → 36), la bengala vuelve el doble de rápido (60 → 30 s), el doble de bengalas. También los bots."));
+        artilleryHint.Margin = new Thickness(0, 4, 0, 0);
+
         kindBox.SelectionChanged += delegate { FillRows(); };
         FillRows();
-        return Ui.Stack(top, BuildHeader(), scroll, statusText, flame);
+        return Ui.Stack(top, BuildHeader(), scroll, statusText, flame, artillery, artilleryHint);
     }
 
     private Grid ColumnGrid() {
@@ -678,6 +715,8 @@ internal sealed class WeaponsWindow : DarkWindow {
         settings.Weapons.Clear();
         settings.Zooms.Clear();
         settings.Flame = "";
+        for (int i = 0; i < settings.Artillery.Length; i++) settings.Artillery[i] = "";
+        foreach (ComboBox box in artilleryBoxes) box.SelectedIndex = 0;
         invalidText.Clear();
         flameBox.Text = "";
         ValidateFlame();

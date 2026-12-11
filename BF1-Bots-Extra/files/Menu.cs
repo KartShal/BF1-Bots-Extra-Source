@@ -330,7 +330,8 @@ internal sealed class SettingsWindow : DarkWindow {
         WeaponSettings chosen = WeaponSettings.Load(files);
         weaponsNote.Text = chosen.Empty ? Say(T("всё как в игре", "all as in the game", "todo como el juego"))
             : Say(T("изменено: стволов ", "changed: guns ", "cambiado: armas ")) + chosen.Weapons.Count + Say(T(", прицелов ", ", sights ", ", miras ")) + chosen.Zooms.Count
-              + (chosen.Flame.Length > 0 ? Say(T(", огнемёт", ", flamethrower", ", lanzallamas")) : "");
+              + (chosen.Flame.Length > 0 ? Say(T(", огнемёт", ", flamethrower", ", lanzallamas")) : "")
+              + (chosen.Artillery.Any(a => a.Length > 0) ? Say(T(", артобстрел", ", artillery", ", artillería")) : "");
         bool ready = Installed;
         status.Text = ready
             ? "✔  " + Say(T("Готово: можно играть.", "Ready: you can play.", "Listo: puedes jugar."))
