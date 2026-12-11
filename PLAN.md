@@ -46,7 +46,7 @@ cd "$env:USERPROFILE\Downloads\BF1-tools\run"; .\ExportCustomWeapon.exe . "C:\Ga
 - Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial variants -DryRun`; ожидаются строки `text handler: True` и `check ok`.
 - Готово, когда: обе строки есть.
 
-## [ ] 2. Заготовка инструмента ExportCustomWeapon
+## [x] 2. Заготовка инструмента ExportCustomWeapon
 - Файл: `tools/src/ExportCustomWeapon.cs` (создать).
 - Шаги:
   1) Скопировать `tools/src/ExportVariants.cs` целиком в `ExportCustomWeapon.cs`. Заменить `namespace ExportVariants` на `namespace ExportCustomWeapon`. Первые строки-комментарии заменить на:
