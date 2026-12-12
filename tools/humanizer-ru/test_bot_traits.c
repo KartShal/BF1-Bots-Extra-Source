@@ -123,6 +123,49 @@ static void case_rifle_class(void) {
   printf("PASS elite rifle is a sniper class\n");
 }
 
+/* 10) hunt aim: straight ahead is 0; a target to the side is -pi/2; up 10 m at 100 m; lead 2 m at 200 m. */
+static void case_hunt_angles(void) {
+  SpotVec eye = {0, 0, 0}, still = {0, 0, 0};
+  float yaw, pitch;
+  traits_hunt_angles(eye, (SpotVec){0, 0, 100}, still, 0, &yaw, &pitch);
+  assert(fabsf(yaw) < 1e-6f && fabsf(pitch) < 1e-6f);
+  traits_hunt_angles(eye, (SpotVec){100, 0, 0}, still, 0, &yaw, &pitch);
+  assert(fabsf(yaw + 1.5707963f) < 1e-5f && fabsf(pitch) < 1e-6f);
+  traits_hunt_angles(eye, (SpotVec){0, 10, 100}, still, 0, &yaw, &pitch);
+  assert(fabsf(pitch - 0.0997f) < 1e-3f);
+  traits_hunt_angles(eye, (SpotVec){0, 0, 200}, (SpotVec){10, 0, 0}, 0, &yaw, &pitch);
+  assert(fabsf(yaw + atan2f(2.0f, 200.0f)) < 1e-5f);
+  printf("PASS hunt angles\n");
+}
+
+/* 11) hunt trigger: nothing before 600 ms after settle; hold 120 ms; pause; no fire without ammo. */
+static void case_hunt_trigger(void) {
+  TraitsHunt h; memset(&h, 0, sizeof h);
+  h.settle_ms = 1000;
+  assert(!traits_hunt_trigger(&h, true, 1599, 500));
+  assert(traits_hunt_trigger(&h, true, 1600, 500) && h.pressed);
+  assert(traits_hunt_trigger(&h, true, 1719, 500) && h.pressed);
+  assert(!traits_hunt_trigger(&h, true, 1720, 500) && !h.pressed);
+  assert(!traits_hunt_trigger(&h, true, 2219, 500));
+  assert(traits_hunt_trigger(&h, true, 2220, 500) && h.pressed);
+  assert(!traits_hunt_trigger(&h, false, 2300, 500) && !h.pressed);
+  printf("PASS hunt trigger\n");
+}
+
+/* 12) which vehicle models are hunted. */
+static void case_vehicle_model(void) {
+  assert(traits_vehicle_model("Gameplay/Vehicles/GBR_MarkV/GBR_MarkV"));
+  assert(traits_vehicle_model("GER_A7V"));
+  assert(traits_vehicle_model("GBR_RollsRoyce_ArmoredCar"));
+  assert(traits_vehicle_model("GER_Romfell"));
+  assert(!traits_vehicle_model("Horse"));
+  assert(!traits_vehicle_model("GBR_Bristol_F2B"));
+  assert(!traits_vehicle_model("GER_NSU_1914"));
+  assert(!traits_vehicle_model("GER_FK_96"));
+  assert(!traits_vehicle_model("GBR_VickersHMG_Trench"));
+  printf("PASS vehicle model\n");
+}
+
 int main(void) {
   setvbuf(stdout, NULL, _IONBF, 0);
   case_idle();
@@ -134,6 +177,9 @@ int main(void) {
   case_reload();
   case_limit();
   case_rifle_class();
+  case_hunt_angles();
+  case_hunt_trigger();
+  case_vehicle_model();
   puts("bot traits test ok");
   return 0;
 }

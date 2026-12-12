@@ -102,7 +102,7 @@
 - Готово, когда все шесть проверок прошли.
 
 ## [x] 1г. Ружьё танкобоя считать снайперским
-**Собрано 12 декабря: `out\ru`, 449 003 байта, SHA-256 `5e4fb25b…`; тесты 6 из 6. Поставлено в игру 12 декабря, прежняя сборка рядом: `dinput8.dll.ru2.bak`. В игре не проверено.** Что смотреть после боя: выстрелы танкобоев дальше 48 м у ботов с любым прежним оружием; до правки 61 выстрел и 23 убийства за 12 минут, середина 46 м.
+**Собрано 12 декабря: `out\ru`, 449 003 байта, SHA-256 `5e4fb25b…`; тесты 6 из 6. Поставлено в игру 12 декабря, прежняя сборка рядом: `dinput8.dll.ru2.bak`.** **Бой 14:49–14:56: 55 выстрелов, 12 убийств на 3 танкобоев за 7 минут, один набрал 11 за одну жизнь; пользователь доволен.** Что смотрели: выстрелы танкобоев дальше 48 м у ботов с любым прежним оружием; до правки 61 выстрел и 23 убийства за 12 минут, середина 46 м.
 
 `combat_get_bot_wclass` смотрит в таблицу `0xeb5540`, где лежит обычное оружие бота, поэтому танкобой получает предел стрельбы и кривую меткости прежнего класса (ПП 48 м, дробовик 24 м). Решение пользователя 12 декабря: исправить только танкобою.
 
@@ -124,8 +124,45 @@
 ### Предел 80 м (отдельно, ждёт решения пользователя)
 Задан внутри бот-мода: выбор цели пешим ботом, `0x0776F6`, проверка кандидатов на 80 м (`docs/逆向与验证-v3.3.md` humanizer, строка 18). `bf1bot.dll` на диске упакован Themida: байты этого места по файлу не узнать, а патч без сверки байтов ставить нельзя. Снимков памяти не делаем. Возможный путь: наша DLL, которая и так живёт внутри бот-мода и сверяет его байты, один раз при запуске пишет в журнал код вокруг `0x0776F6`.
 
-## [ ] 1б. Элитный танкобой охотится на танки (решение за пользователем)
-Сейчас он от танков убегает (см. 1а). Почему бот-мод не признаёт его ружьё противотанковым, неизвестно: этот код в упакованном `bf1bot.dll`. Путь: в своём такте взять ближайшую вражескую технику до 120 м, навести (`human_set_aim`) и стрелять лёжа.
+## [x] 1б. Элитный танкобой охотится на танки до 200 м (решение пользователя 12 декабря)
+**Собрано 12 декабря: `out\ru`, 457 615 байт, SHA-256 `dbacea15…`; тесты 6 из 6. В игру не ставилось, в игре не проверено:** тесты не трогают поиск машин, лучи и наведение. После боя смотреть: `elite_at_vehicle` в `bf1bot_patch.log` (цели, расстояния, нажатия) и `native_vehicle_damage` с `attacker_vehicle=0` от танкобоя (попадания, по ~110). Нажатия есть, а урона нет → искать в прицеле или лучах.
+
+Бот-мод сам по технике его не наводит (`armor_response … anti_armor=0 fire=0`, бот прячется). Ружьё танк пробивает: одно случайное попадание сняло 110 из 1000 у `GBR_MarkV`, то есть нужно 9–10 попаданий, с 200 м около 13. Наводим сами в своём такте, предел 80 м тут не мешает: он стоит в выборе пехоты.
+
+- Файлы: `tools/humanizer-ru/bot_traits.inc`, `tools/humanizer-ru/test_bot_traits.c`. `code.patch` и `apply.py` не трогать: такт уже подключён.
+- Настройка `[bots_extra] elite_at_vehicle_m`, читать в `configure_bot_traits`: по умолчанию 200, 0 = выключено, иначе 50–300, вне пределов = 200. `static unsigned traits_vehicle_m = 200;`. Записать в ту же строку журнала: `bots_extra elite_at_prone=%u elite_at_vehicle_m=%u`. Охота работает только при `elite_at_prone=1`.
+
+**Состояние** `static TraitsHunt traits_hunt[256];`: `Addr entity; SpotVec pos, vel; ULONGLONG pos_ms, seen_ms, ray_ms, search_ms, settle_ms, press_ms, next_shot_ms, empty_ms; bool prone_ok, pressed, acting; float err_yaw, err_pitch;`. Обнулять там же, где обнуляется `traits_prone[bot]` (не элитный, другое тело), и в `configure_bot_traits`.
+
+**Расчёты без обращения к игре (их проверяет тест):**
+- `static void traits_hunt_angles(SpotVec eye, SpotVec at, SpotVec vel, float age_s, float *yaw, float *pitch)`: расстояние `d` от глаз до `at`; `lead = age_s + d / 1000`; точка `at + vel * lead`; `*yaw = -atan2f(dx, dz)`, `*pitch = atan2f(dy, max(hypotf(dx, dz), 1))`.
+- `static bool traits_hunt_trigger(TraitsHunt *h, bool can_fire, ULONGLONG now, unsigned pause_ms)`: нужно ли держать огонь в этом такте. Нажат и прошло ≥ 120 мс → отпустить (`pressed = false`, `next_shot_ms = now + pause_ms`), вернуть `false`. Нажат → `true`. Не нажат: если `!can_fire`, или `!settle_ms`, или `now - settle_ms < 600`, или `now < next_shot_ms` → `false`; иначе `pressed = true`, `press_ms = now` → `true`. Если нажат, а `!can_fire`, тоже отпустить.
+
+**Помощники с игрой:**
+- `static int traits_ray(const SpotVec *a, const SpotVec *b, Addr from, Addr to)`: 1 чисто, 0 закрыто, −1 неизвестно. −1, если `!combat_raycast_ready`, бюджет (`COMBAT_RAYCAST_BUDGET_RVA`, как в `combat_ray_clear`) ≤ 40 или после луча `*(volatile BYTE *)(p1_mod + MOD_SIGHT_DEFERRED)` не ноль. Луч: `CombatRaycastFn` по `COMBAT_RAYCAST_RVA`, допуск `0.25f`.
+- `static bool traits_vehicle_read(Addr entity, unsigned team, CrewSnapshot *out)`: снимок через `((BYTE (*)(Addr, void *))(p1_mod + MOD_VEHICLE))(entity, &live)` в `union { CrewSnapshot crew; BYTE native[0x160]; } live = {0}`. Проверки: `crew.entity == entity`, `seats`, `count` 1–64, `crew.team == 3 - team`, `spot_ptr(entity) == spot_game + VEHICLE_VT`, прочность > 0 (так же, как в `spot_vehicle_kind`: `VEHICLE_HP_VT`, `vt + 0xf0`, `VEHICLE_HP`), водитель `seat_occupant(&crew, 0)` не ноль, координаты конечны. Последний байт `model` обнулить до строковых проверок.
+- `static bool traits_vehicle_model(const char *m)`: `chat_model_is_tank(m)` и не `antitank`, не `train` (`chat_str_has_ci`). Тест: да `Gameplay/Vehicles/GBR_MarkV/GBR_MarkV`, `GER_A7V`, `GBR_RollsRoyce_ArmoredCar`, `GER_Romfell`; нет `Horse`, `GBR_Bristol_F2B`, `GER_NSU_1914`, `GER_FK_96`, `GBR_VickersHMG_Trench`.
+- `static int traits_clip(Addr soldier)`: `elite_live_weapon(soldier)` → `+0x288` → `+0x2f0`, таблица методов `spot_game + 0x2dfe890`, `int` по `+0x220`; не прочиталось → −1.
+
+**`static bool traits_hunt_update(unsigned bot, unsigned team, Addr soldier, ULONGLONG now, SpotVec *foot)`**, есть ли цель:
+1. `traits_vehicle_m == 0` или `team` не 1 и не 2 → нет. Место бота: `SightPosition` (`p1_mod + 0xf3220`), не прочиталось → нет.
+2. Пехота важнее вблизи: `combat_bots[bot].target_ms` свежее 1200 мс и `target_dist < 35` → цель бросить (`entity = 0`), нет. В руках не ружьё (`((Addr (*)(Addr))(p1_mod + 0xaabd0))(soldier) != elite_live_weapon(soldier)`) → нет.
+3. Есть цель: раз в 100 мс `traits_vehicle_read`; не вышло → бросить. Скорость: `(новое − старое) / dt`, сглаживание 0,5; длина больше 30 м/с → ноль. Расстояние < 12 или > `traits_vehicle_m + 15` → бросить. Раз в 400 мс луч от глаз в нынешней позе (лёжа +0,4 м, стоя +1,5 м) в точку `pos.y + 1.3`: чисто → `seen_ms = now`. `now - seen_ms > 1800` → бросить. Бросая: `entity = 0`, `search_ms = now + 1000`.
+4. Нет цели и `now >= search_ms`: `search_ms = now + 500 + (bot % 7) * 30`. Обойти таблицу машин бот-мода как в `nearby_gun` (`fixed_takeover.inc`): число `spot_int(p1_mod + 0xb80498)` (> 512 → нет), строки `CrewSnapshot` по `p1_mod + 0xb85060 + i * 0x140`. Отбор: команда `3 - team`, `entity`, расстояние 12…`traits_vehicle_m`, модель (строку скопировать в свой буфер с нулём в конце), `MOD_FIXED_KIND(model)` не 1–3 (это пушки). Оставить три ближайших. По порядку: `traits_vehicle_read`, луч лёжа; чисто → `prone_ok = true`; закрыто → луч стоя; чисто → `prone_ok = false`. Первая видимая машина становится целью: `pos`, `pos_ms`, `seen_ms`, `ray_ms` = сейчас, `vel = 0`, `settle_ms = press_ms = next_shot_ms = empty_ms = 0`, `pressed = false`; записать `elite_at_vehicle bot=%u model=%s distance=%.0f prone=%u` (имя после последней `/`).
+
+**`static void traits_hunt_shoot(unsigned bot, Addr soldier, Addr entry_input, BYTE reloading, bool prone, bool hold, SpotVec foot, ULONGLONG now)`:** прицел по `traits_hunt_angles` (глаза как в п. 3, цель `pos.y + 1.3`, `age_s` от `pos_ms`) плюс `err_yaw`, `err_pitch`; `human_set_aim`. `human_set_action(bot, HUMAN_EIA_ZOOM, 1)`. `hold` → огонь 0, `pressed = false`, `settle_ms = 0`, выход. Иначе `settle_ms`, если ноль, = `now`. Магазин: `traits_clip`; 0 → `can_fire = false`, запомнить `empty_ms`; пусто дольше 8 с → бросить цель и `search_ms = now + 15000`; не 0 → `empty_ms = 0`. `can_fire` = не перезаряжает и магазин не 0. `traits_hunt_trigger` с паузой `human_rand_range(1600, 2600)` → `human_set_action(bot, HUMAN_EIA_FIRE, …)`. После каждого нового нажатия счётчик `traits_vehicle_shots++`; после отпускания новая ошибка прицела: каждая `±0.006` рад (`human_rand_range(0, 1200)`).
+
+**`traits_infantry_tick`:** `hunting = traits_hunt_update(…, a->team, …)`. В `traits_prone_step` передавать `want_fire = firing || hunting`, `can_prone = hunting ? h->prone_ok : !close`.
+- `LIE` и `hunting`: после обычных действий `traits_hunt_shoot(…, prone = true, hold = (r & TRAITS_HOLD) != 0, …)`, `acting = true`, вернуть `true`. Строку, которая гасит огонь при `HOLD`, оставить.
+- `hunting`, `!prone_ok` и `phase == 0` (в том числе в такте с `RISE`): ход, стрейф, бег, прыжок в ноль, поза 0, `traits_hunt_shoot(…, prone = false, hold = false, …)`, `acting = true`, вернуть `true`.
+- Во всех остальных случаях, если `acting`: один раз `FIRE` 0 и `ZOOM` 0, `pressed = false`, `settle_ms = 0`, `acting = false`; дальше как раньше.
+- Без цели поведение по пехоте ровно прежнее.
+- Журнал раз в 60 с вместе с `elite_at_prone`: `elite_at_vehicle targets=%u shots=%u lost=%u`, если что-то изменилось.
+
+- Тест: `case_hunt_angles` (прямо вперёд по +z: 0 и 0; цель по +x: yaw −π/2; выше на 10 м на 100 м: pitch ≈ 0,0997; едет 10 м/с вбок на 200 м: упреждение 2 м); `case_hunt_trigger` (до 600 мс нет; нажатие 120 мс, затем пауза; `can_fire = false` отпускает); `case_vehicle_model`. Прежние проверки не менять.
+- Не трогать: `elite_kits.inc`, другие элитные классы, стрельбу по пехоте, папку игры.
+- Проверка: `apply.py` без замечаний; `proxy\build.ps1` выход 0 без предупреждений; `bot traits test ok`; 5 прежних тестов.
+- Готово, когда DLL собрана в `out\ru` и все проверки прошли.
 
 ## [ ] 2. Основа: `bot_traits.inc`, настройки, журнал, тест
 - Файлы: `tools/humanizer-ru/bot_traits.inc`, `test_bot_traits.c`, `code.patch` (дополнить; созданы в задаче 1а).
