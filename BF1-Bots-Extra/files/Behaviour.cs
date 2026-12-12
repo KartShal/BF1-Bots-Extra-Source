@@ -87,8 +87,9 @@ internal sealed class BehaviourWindow : DarkWindow {
     Spinner dealt, taken, between, tanks, planes, horses;
     readonly Spinner[] weights = new Spinner[4];
     Spinner eliteCount, eliteCooldown;
+    Spinner grenades, shotgunDelay, flak, guns, botRespawn;
     readonly CheckBox[] elites = new CheckBox[5];
-    CheckBox shotguns, flares, mortar, wires, names;
+    CheckBox shotguns, flares, mortar, wires, names, smoke;
     ComboBox history, side;
     // Control values as loaded, so that Save touches only what the player changed.
     readonly Dictionary<FrameworkElement, string> loaded = new Dictionary<FrameworkElement, string>();
@@ -186,16 +187,35 @@ internal sealed class BehaviourWindow : DarkWindow {
         eliteGrid.Children.Add(Ui.At(eliteRight, 1));
         Border eliteCard = Ui.Card(Say("Элитные боты", "Elite bots", "Bots de élite"), eliteGrid);
 
-        Grid cards = Ui.Columns(1, 1);
-        for (int i = 0; i < 5; i++) cards.RowDefinitions.Add(new RowDefinition());
+        // In battle and guns
+        grenades = new Spinner(25, 200, 5, ini.Number("grenades", "base_cooldown_pct", 55));
+        shotgunDelay = new Spinner(0, 800, 100, ini.Number("rules", "shotgun_reaction_ms", 0));
+        smoke = Ui.Toggle(Say("дым мешает ботам целиться", "smoke spoils their aim", "el humo les estropea la puntería"), ini.Number("rules", "smoke_sight", 0) == 1);
+        Border fightCard = Ui.Card(Say("В бою", "In battle", "En combate"), Ui.Stack(
+            Line(Say("Перерыв между гранатами, % (меньше = чаще)", "Pause between grenades, % (less = more often)", "Pausa entre granadas, % (menos = más seguido)"), grenades),
+            Line(Say("Задержка выстрела из дробовика по вам, мс", "Shotgun delay before firing at you, ms", "Retraso de la escopeta contra ti, ms"), shotgunDelay),
+            smoke));
+
+        flak = new Spinner(5, 100, 5, FlakPercent(ini.Number("aircraft", "fixed_aa_pause_ticks", 24)));
+        guns = new Spinner(0, 200, 25, ini.Number("fixed_weapons", "use_frequency_pct", 150));
+        botRespawn = new Spinner(0, 120, 5, ini.Number("respawn", "bot_extra_seconds", 0));
+        Border gunsCard = Ui.Card(Say("Орудия и возрождение", "Guns and respawn", "Cañones y reaparición"), Ui.Stack(
+            Line(Say("Сила зениток у ботов, % (100 = без пауз)", "Bot anti-air fire, % (100 = no pauses)", "Fuego antiaéreo de los bots, % (100 = sin pausas)"), flak),
+            Line(Say("Как часто садятся за орудия, %", "How often they man fixed guns, %", "Frecuencia con que usan cañones fijos, %"), guns),
+            Line(Say("Боты возрождаются позже на, с", "Bots respawn later by, s", "Los bots reaparecen más tarde, s"), botRespawn)));
+
+        Grid cards = Ui.Columns(1, 1, 1);
+        for (int i = 0; i < 4; i++) cards.RowDefinitions.Add(new RowDefinition());
         cards.Margin = new Thickness(12, 12, 12, 0);
         cards.Children.Add(Ui.At(damageCard, 0, 0));
         cards.Children.Add(Ui.At(bansCard, 1, 0));
+        cards.Children.Add(Ui.At(fightCard, 2, 0));
         cards.Children.Add(Ui.At(classesCard, 0, 1));
         cards.Children.Add(Ui.At(vehiclesCard, 1, 1));
+        cards.Children.Add(Ui.At(gunsCard, 2, 1));
         cards.Children.Add(Ui.At(sidesCard, 0, 2, 2));
-        cards.Children.Add(Ui.At(eliteCard, 0, 3, 2));
-        cards.Children.Add(Ui.At(namesCard, 0, 4, 2));
+        cards.Children.Add(Ui.At(namesCard, 2, 2));
+        cards.Children.Add(Ui.At(eliteCard, 0, 3, 3));
 
         // Buttons
         Button save = Ui.Primary(Say("Сохранить", "Save", "Guardar"), null);
@@ -215,14 +235,18 @@ internal sealed class BehaviourWindow : DarkWindow {
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         actions.Margin = new Thickness(12, 4, 12, 12);
 
-        StackPanel body = new StackPanel { Width = 800 };
+        StackPanel body = new StackPanel { Width = 1190 };
         body.Children.Add(cards);
         body.Children.Add(actions);
         Body = body;
 
-        foreach (FrameworkElement c in new FrameworkElement[] { dealt, taken, between, tanks, planes, horses, weights[0], weights[1], weights[2], weights[3], shotguns, flares, mortar, wires, names, history, side, eliteCount, eliteCooldown, elites[0], elites[1], elites[2], elites[3], elites[4] })
+        foreach (FrameworkElement c in new FrameworkElement[] { dealt, taken, between, tanks, planes, horses, weights[0], weights[1], weights[2], weights[3], shotguns, flares, mortar, wires, names, history, side, eliteCount, eliteCooldown, elites[0], elites[1], elites[2], elites[3], elites[4], grenades, shotgunDelay, smoke, flak, guns, botRespawn })
             loaded[c] = State(c);
     }
+
+    // The patch counts the ticks of silence in every 32; the window shows how much of the time the gun may fire.
+    static int FlakPercent(int pause) { return (int)Math.Round((32 - Math.Max(0, Math.Min(31, pause))) * 100 / 32.0); }
+    static int FlakPause(int percent) { return Math.Max(0, Math.Min(31, 32 - (int)Math.Round(percent * 32 / 100.0))); }
 
     // A label on the left and a number field on the right of one line.
     static DockPanel Line(string text, FrameworkElement control) {
@@ -243,13 +267,18 @@ internal sealed class BehaviourWindow : DarkWindow {
 
     void ResetDefaults() {
         dealt.Value = taken.Value = between.Value = 100;
-        shotguns.IsChecked = flares.IsChecked = mortar.IsChecked = wires.IsChecked = names.IsChecked = false;
+        shotguns.IsChecked = flares.IsChecked = mortar.IsChecked = wires.IsChecked = names.IsChecked = smoke.IsChecked = false;
         foreach (Spinner w in weights) w.Value = 25;
         history.SelectedIndex = side.SelectedIndex = 0;
         tanks.Value = 50;
         planes.Value = horses.Value = 100;
         eliteCount.Value = 1;
         eliteCooldown.Value = 120;
+        grenades.Value = 55;
+        shotgunDelay.Value = 0;
+        flak.Value = 25;
+        guns.Value = 150;
+        botRespawn.Value = 0;
         for (int i = 0; i < 5; i++) elites[i].IsChecked = i < 2;
     }
 
@@ -315,6 +344,12 @@ internal sealed class BehaviourWindow : DarkWindow {
         Value(eliteCooldown, "elite_kits", "respawn_cooldown_s");
         if (elites.Any(e => Changed(e)))
             ini.Set("elite_kits", "classes", string.Join(",", Enumerable.Range(0, 5).Where(i => Ui.On(elites[i])).Select(i => EliteClasses[i]).ToArray()));
+        Value(grenades, "grenades", "base_cooldown_pct");
+        Value(shotgunDelay, "rules", "shotgun_reaction_ms");
+        Value(guns, "fixed_weapons", "use_frequency_pct");
+        Value(botRespawn, "respawn", "bot_extra_seconds");
+        if (Changed(smoke)) ini.Set("rules", "smoke_sight", State(smoke));
+        if (Changed(flak)) ini.Set("aircraft", "fixed_aa_pause_ticks", FlakPause(flak.Value).ToString());
         ini.Save();
         return true;
     }

@@ -1,44 +1,40 @@
-# План: элитные боты в окне «Поведение ботов»
+# План: гранаты, дым, дробовики, зенитки, орудия и возрождение в окне «Поведение ботов»
 
-Что выяснено (11 декабря):
-- ИИ-патч bf1_bot-Optimize v0.5.21 сам выдаёт ботам элитные наборы. Настройки в `bf1bot_tweaks.ini` (папка игры), раздел `[elite_kits]`:
-  - `enabled` — включает меню само (`Options.ApplyPatch` в `Menu.cs`, галочка «Элитные боты»); окно поведения его НЕ трогает;
-  - `max_per_team` — сколько элитных ботов в каждой команде (патч принимает 0–256, 0 = выключено);
-  - `respawn_cooldown_s` — через сколько секунд освободившееся место элитного бота снова можно занять (0 = сразу);
-  - `classes` — через запятую из `Sentry, Flamethrower, AntiTank, Raider, Runner`;
-  - `player_enabled` — не трогаем.
-- Значения патча из коробки (файл `.before-elite`): `max_per_team=1`, `respawn_cooldown_s=120`, `classes=Sentry,Flamethrower`.
-- Ресурсы всех пяти классов, включая `AntiTank`, есть в `BF1-Bot-Elite-Deploy.fbmod`.
+Что выяснено (12 декабря, подробнее в `docs/BOTS.md`): все шесть настроек уже есть в `bf1bot_tweaks.ini` ИИ-патча v0.5.21, меню их только не показывает.
+Сейчас окно высотой 1021 точку, ещё одна строка карточек не влезет на экран 1080. Поэтому окно становится шире: три колонки вместо двух.
 
-## [x] 1. Карточка «Элитные боты» в окне поведения
-- Файл: `BF1-Bots-Extra/files/Behaviour.cs` (изменить)
+## [x] 1. Карточки «В бою» и «Орудия и возрождение»
+- Файл: `BF1-Bots-Extra/files/Behaviour.cs` (изменить), класс `BehaviourWindow`
 - Шаги:
-  1) В `BehaviourWindow` рядом с другими массивами добавить
-     `static readonly string[] EliteClasses = { "Sentry", "Flamethrower", "AntiTank", "Raider", "Runner" };`
-     и поля `Spinner eliteCount, eliteCooldown;` и `readonly CheckBox[] elites = new CheckBox[5];`.
-  2) В конструкторе после карточки «Имена ботов» создать:
-     - `eliteCount = new Spinner(0, 32, 1, ini.Number("elite_kits", "max_per_team", 1));`
-     - `eliteCooldown = new Spinner(0, 600, 10, ini.Number("elite_kits", "respawn_cooldown_s", 120));`
-     - список выбранных: `ini.Get("elite_kits", "classes", "Sentry,Flamethrower")`, разбить по запятой, обрезать пробелы; `elites[i] = Ui.Toggle(имя, список содержит EliteClasses[i] без учёта регистра)`.
-     - Имена (ru / en / es): часовой / Sentry / Centinela; огнемётчик / Flame Trooper / Lanzallamas; танкобой / Tank Hunter / Cazatanques; рейдер / Trench Raider / Asaltante; инфильтратор / Infiltrator / Infiltrado.
-     - Карточка `Border eliteCard = Ui.Card(Say("Элитные боты", "Elite bots", "Bots de élite"), ...)`. Внутри `Ui.Columns(1, 1)` в одну строку:
-       слева `Ui.Stack(` заметка `Ui.Note(Say("Работает, когда в главном меню включено «Элитные боты».", "Works when 'Elite bots' is on in the main menu.", "Funciona cuando 'Bots de élite' está activado en el menú principal."))` с отступом снизу 6 (как у других заметок), `Line(Say("Сколько в каждой команде (0 = нет)", "Per team (0 = none)", "Por equipo (0 = ninguno)"), eliteCount)`, `Line(Say("Перерыв до замены, с", "Cooldown before a new one, s", "Espera hasta el siguiente, s"), eliteCooldown)` `)`;
-       справа `Ui.Stack(Ui.Margin(Ui.Label(Say("Какие классы", "Which classes", "Qué clases")), 0, 0, 0, 4), elites[0..4])` с левым отступом 12.
-  3) Сетка карточек `cards`: строк станет 5 (цикл `for (int i = 0; i < 5; i++)`). `eliteCard` поставить в строку 3 на две колонки (`Ui.At(eliteCard, 0, 3, 2)`), `namesCard` сдвинуть в строку 4 (`Ui.At(namesCard, 0, 4, 2)`).
-  4) Добавить `eliteCount, eliteCooldown` и все `elites[i]` в список, который заполняет `loaded` (в конце конструктора).
-  5) `ResetDefaults`: `eliteCount.Value = 1; eliteCooldown.Value = 120;` выбраны только `elites[0]` и `elites[1]` (часовой и огнемётчик), остальные сняты.
-  6) `Save`:
-     - Проверка в начале, рядом с проверкой классов: если `eliteCount.Value > 0` и ни один `elites[i]` не включён — `Dialog.Show(this, Say("Выберите хотя бы один элитный класс или поставьте 0 ботов.", "Pick at least one elite class or set 0 bots.", "Elige al menos una clase de élite o pon 0 bots."), title, DialogKind.Info); return false;`
-     - Перед `ini.Save()`: `Value(eliteCount, "elite_kits", "max_per_team"); Value(eliteCooldown, "elite_kits", "respawn_cooldown_s");` и, если изменилась хоть одна из `elites`, `ini.Set("elite_kits", "classes", string.Join(",", выбранные EliteClasses по порядку))`.
-- Не трогать: ключи `enabled` и `player_enabled`, класс `IniFile`, `Menu.cs`, остальные карточки.
-- Проверка:
-  1) сборка той же строкой `csc`, что в `BF1-Bots-Extra/START.bat` (стр. 8), с `/out:` во временную папку (scratchpad); ожидается пустой вывод, без `error`.
-  2) снимок окна делает архитектор (`Menu.exe --screenshot-behaviour <png> <копия bf1bot_tweaks.ini>`).
-- Готово, когда: сборка без ошибок; на снимке карточка «Элитные боты» с двумя числами (сейчас в файле 3 и 10) и пятью галочками (включены часовой, огнемётчик, рейдер, инфильтратор).
-
-## [x] 2. Подсказка галочки «Элитные боты» в главном меню
-- Файл: `BF1-Bots-Extra/files/Menu.cs` (изменить), строки 178–180 (`Tip(eliteBots, T(...))`)
-- Шаги: в трёх строках подсказки заменить начало «До 3 ботов в каждой команде выходят часовым, огнемётчиком, рейдером или инфильтратором.» на «Часть ботов в каждой команде выходит элитными классами: часовым, огнемётчиком, танкобоем, рейдером или инфильтратором.», а конец «Класс и число ботов задаются в настройках патча.» на «Сколько их, каких классов и через сколько секунд приходит замена, задаётся в окне «Поведение ботов».» Так же в английской и испанской строках (en: "Some bots in each team come as elite classes: Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator." / "How many, which classes and the cooldown before a new one are set in the Bot behaviour window."; es: "Parte de los bots de cada equipo sale con clases de élite: Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado." / "Cuántos, qué clases y la espera hasta el siguiente se ajustan en la ventana Conducta de los bots.").
-- Не трогать: середину подсказки (про ИИ-патч и `BF1-Bot-Elite-Deploy.fbmod`), остальной код.
-- Проверка: та же сборка `csc`, без ошибок.
-- Готово, когда: сборка чистая, в `git diff` меняются только эти три строки.
+  1) Поля: рядом с `Spinner eliteCount, eliteCooldown;` добавить `Spinner grenades, shotgunDelay, flak, guns, botRespawn;`, к `CheckBox shotguns, flares, mortar, wires, names;` добавить `smoke`.
+  2) Две функции рядом с `Line`:
+     ```csharp
+     // The patch counts the ticks of silence in every 32; the window shows how much of the time the gun may fire.
+     static int FlakPercent(int pause) { return (int)Math.Round((32 - Math.Max(0, Math.Min(31, pause))) * 100 / 32.0); }
+     static int FlakPause(int percent) { return Math.Max(0, Math.Min(31, 32 - (int)Math.Round(percent * 32 / 100.0))); }
+     ```
+  3) В конструкторе после карточки «Элитные боты», до `Grid cards`:
+     - `grenades = new Spinner(25, 200, 5, ini.Number("grenades", "base_cooldown_pct", 55));`
+     - `shotgunDelay = new Spinner(0, 800, 100, ini.Number("rules", "shotgun_reaction_ms", 0));`
+     - `smoke = Ui.Toggle(Say("дым мешает ботам целиться", "smoke spoils their aim", "el humo les estropea la puntería"), ini.Number("rules", "smoke_sight", 0) == 1);`
+     - `Border fightCard = Ui.Card(Say("В бою", "In battle", "En combate"), Ui.Stack(...))`: 
+       `Line(Say("Перерыв между гранатами, % (меньше = чаще)", "Pause between grenades, % (less = more often)", "Pausa entre granadas, % (menos = más seguido)"), grenades)`,
+       `Line(Say("Задержка выстрела из дробовика по вам, мс", "Shotgun delay before firing at you, ms", "Retraso de la escopeta contra ti, ms"), shotgunDelay)`,
+       `smoke`.
+     - `flak = new Spinner(5, 100, 5, FlakPercent(ini.Number("aircraft", "fixed_aa_pause_ticks", 24)));`
+     - `guns = new Spinner(0, 200, 25, ini.Number("fixed_weapons", "use_frequency_pct", 150));`
+     - `botRespawn = new Spinner(0, 120, 5, ini.Number("respawn", "bot_extra_seconds", 0));`
+     - `Border gunsCard = Ui.Card(Say("Орудия и возрождение", "Guns and respawn", "Cañones y reaparición"), Ui.Stack(...))`:
+       `Line(Say("Сила зениток у ботов, % (100 = без пауз)", "Bot anti-air fire, % (100 = no pauses)", "Fuego antiaéreo de los bots, % (100 = sin pausas)"), flak)`,
+       `Line(Say("Как часто садятся за орудия, %", "How often they man fixed guns, %", "Frecuencia con que usan cañones fijos, %"), guns)`,
+       `Line(Say("Боты возрождаются позже на, с", "Bots respawn later by, s", "Los bots reaparecen más tarde, s"), botRespawn)`.
+  4) Сетка `cards`: `Ui.Columns(1, 1, 1)`, строк 4 (цикл `i < 4`). Места (колонка, строка, ширина): `damageCard` 0,0; `bansCard` 1,0; `fightCard` 2,0; `classesCard` 0,1; `vehiclesCard` 1,1; `gunsCard` 2,1; `sidesCard` 0,2,2; `namesCard` 2,2; `eliteCard` 0,3,3. Ширина `body`: 1190 вместо 800.
+  5) Массив, который заполняет `loaded`: добавить `grenades, shotgunDelay, smoke, flak, guns, botRespawn`.
+  6) `ResetDefaults`: `grenades.Value = 55; shotgunDelay.Value = 0; flak.Value = 25; guns.Value = 150; botRespawn.Value = 0;`, `smoke` снять вместе с другими галочками.
+  7) `Save`, перед `ini.Save()`:
+     `Value(grenades, "grenades", "base_cooldown_pct"); Value(shotgunDelay, "rules", "shotgun_reaction_ms"); Value(guns, "fixed_weapons", "use_frequency_pct"); Value(botRespawn, "respawn", "bot_extra_seconds");`
+     `if (Changed(smoke)) ini.Set("rules", "smoke_sight", State(smoke));`
+     `if (Changed(flak)) ini.Set("aircraft", "fixed_aa_pause_ticks", FlakPause(flak.Value).ToString());`
+- Не трогать: класс `IniFile`, `Menu.cs`, `Ui.cs`, остальные карточки и их тексты, ключи `respawn.enabled`, `respawn.seconds`, `respawn.apply_to_bots`.
+- Проверка: сборка той же строкой `csc`, что в `BF1-Bots-Extra/START.bat` (стр. 8), с `/out:` во временную папку. Ожидается пустой вывод, без `error`. Программу не запускать: снимок и проверку сохранения делает архитектор.
+- Готово, когда: сборка чистая, `git diff --stat` показывает из кода только `Behaviour.cs`.

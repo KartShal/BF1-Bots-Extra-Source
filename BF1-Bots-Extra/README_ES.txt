@@ -116,8 +116,8 @@ Ajustar armas…
    de armas con tu Frosty (unos minutos la primera vez).
 
 Conducta bots…
-   Ajustes del parche IA bf1_bot-Optimize: daño, lo que los bots no pueden hacer, clases de bots
-   y vehículos. Solo cambia las líneas de bf1bot_tweaks.ini que hayas modificado.
+   Ajustes del parche IA bf1_bot-Optimize: daño, lo que los bots no pueden hacer, clases de bots,
+   vehículos, granadas, humo, escopetas, antiaéreos y cañones fijos, reaparición más tardía. Solo cambia las líneas de bf1bot_tweaks.ini que hayas modificado.
 
 Ajustar servidores…
    Tus propios ajustes para cada mapa y modo. Se inicia con el botón "JUGAR ESTE MODO"; luego, en el
