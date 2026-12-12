@@ -220,6 +220,20 @@ index 366bd34..07c98ec 100644
    plog("humanizer_chat enabled=1 ready=%u style=%u freq_pct=%u flare_sec=%u custom_lines=%u builtin=%u",
         (unsigned)chat_dir_ready, chat_dir_style, chat_dir_freq_pct,
         chat_dir_flare_drought_sec, chat_custom_count, (unsigned)CHAT_BUILTIN_COUNT);
+diff --git a/proxy/combat_humanizer.inc b/proxy/combat_humanizer.inc
+index e2628dc..b7d188e 100644
+--- a/proxy/combat_humanizer.inc
++++ b/proxy/combat_humanizer.inc
+@@ -158,6 +158,9 @@ static uint8_t combat_classify_asset(Addr asset) {
+ 
+ static uint8_t combat_get_bot_wclass(unsigned bot) {
+   if (bot >= 254 || !p1_mod) return WCLASS_OTHER;
++  /* The table below keeps the bot's ordinary gun; the elite AntiTank kit holds the TankGewehr. */
++  const EliteAttempt *elite = elite_pending + bot;
++  if (elite->verified && !elite->expired && elite->kind == 2) return WCLASS_SCOUT_SNIPER;
+   Addr asset = __atomic_load_n((const Addr *)(p1_mod + 0xeb5540 + 0x80u * bot), __ATOMIC_RELAXED);
+   CombatBotState *cb = &combat_bots[bot];
+   if (asset != cb->cached_asset || cb->wclass == WCLASS_UNKNOWN) {
 diff --git a/proxy/human_emote.inc b/proxy/human_emote.inc
 index fd210b1..f22abb4 100644
 --- a/proxy/human_emote.inc

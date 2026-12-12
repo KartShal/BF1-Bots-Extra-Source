@@ -99,6 +99,30 @@ static void case_limit(void) {
   printf("PASS 12 s limit with fire -> pause 1.5 s\n");
 }
 
+/* 9) elite AntiTank rifle (kind 2) is a sniper class only while the attempt is verified and alive. */
+static void case_rifle_class(void) {
+  unsigned char *mod = calloc(1, 0xeb5540 + 0x80 * 256 + 0x100);
+  assert(mod);
+  p1_mod = (Addr)mod;
+  EliteAttempt *a = elite_pending + 5;
+  memset(a, 0, sizeof *a);
+  assert(combat_get_bot_wclass(5) != WCLASS_SCOUT_SNIPER);
+  a->verified = true;
+  a->kind = 2;
+  assert(combat_get_bot_wclass(5) == WCLASS_SCOUT_SNIPER);
+  assert(combat_max_range_for_class(combat_get_bot_wclass(5)) == 180.0f);
+  a->expired = true;
+  assert(combat_get_bot_wclass(5) != WCLASS_SCOUT_SNIPER);
+  a->expired = false;
+  a->kind = 0;
+  assert(combat_get_bot_wclass(5) != WCLASS_SCOUT_SNIPER);
+  memset(a, 0, sizeof *a);
+  assert(combat_get_bot_wclass(5) != WCLASS_SCOUT_SNIPER);
+  p1_mod = 0;
+  free(mod);
+  printf("PASS elite rifle is a sniper class\n");
+}
+
 int main(void) {
   setvbuf(stdout, NULL, _IONBF, 0);
   case_idle();
@@ -109,6 +133,7 @@ int main(void) {
   case_lay_shot();
   case_reload();
   case_limit();
+  case_rifle_class();
   puts("bot traits test ok");
   return 0;
 }
