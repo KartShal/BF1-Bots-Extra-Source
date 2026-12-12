@@ -37,7 +37,7 @@
 - Без раздела `[humanizer]` в ini все его возможности **включены** (умолчания в коде). В ini из репозитория часть имён не совпадает с кодом и не действует: код читает `enable_chat_director`, `enable_flag_emote`, `flag_emote_safe_radius_m`, `enable_last_point_aggro`, `nemesis_threshold`, `enable_nemesis_tbag`.
 
 ## [x] 1а. Элитный танкобой ложится перед выстрелом
-**Собрано 12 декабря** (450 027 байт, SHA-256 `625dd7d1…`), 6 тестов из 6. В игру не поставлено, в игре не проверено. Искать в журнале: `bots_extra elite_at_prone=1` и `elite_at_prone started= lay= failed= shots=`. Если `failed` близко к `started`, элитный солдат ложиться не умеет.
+**Собрано 12 декабря** (450 027 байт, SHA-256 `625dd7d1…`), 6 тестов из 6. Поставлено в игру 12 декабря, в игре не проверено; прежняя рабочая сборка рядом: `dinput8.dll.ru1.bak`. Искать в журнале: `bots_extra elite_at_prone=1` и `elite_at_prone started= lay= failed= shots=`. Если `failed` близко к `started`, элитный солдат ложиться не умеет.
 
 Выяснено по журналу боя 12 декабря: обычный штурмовик с ПТ-ружьём ложится сам (`bipod_input_support requested=1 native_pose=2`). Элитный танкобой (`U_TankGewehr`) для бот-мода не противотанковый: 210 из 210 `armor_response` с `anti_armor=0 fire=0`, он только прячется от танков; по пехоте стреляет стоя. Ружьё имеет сошки (`WeaponAnimType_Bipod`, `CanBeInSupportedShooting`).
 
