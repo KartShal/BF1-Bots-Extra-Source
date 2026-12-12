@@ -220,11 +220,40 @@ index 366bd34..07c98ec 100644
    plog("humanizer_chat enabled=1 ready=%u style=%u freq_pct=%u flare_sec=%u custom_lines=%u builtin=%u",
         (unsigned)chat_dir_ready, chat_dir_style, chat_dir_freq_pct,
         chat_dir_flare_drought_sec, chat_custom_count, (unsigned)CHAT_BUILTIN_COUNT);
+diff --git a/proxy/human_emote.inc b/proxy/human_emote.inc
+index fd210b1..f22abb4 100644
+--- a/proxy/human_emote.inc
++++ b/proxy/human_emote.inc
+@@ -211,6 +211,7 @@ static bool combat_humanizer_infantry_tick(unsigned bot, unsigned team, Addr sol
+                                            const BYTE *frame, const HumanTickView *view,
+                                            float throttle, float strafe, BYTE firing,
+                                            BYTE reloading, ULONGLONG now);
++static bool traits_infantry_tick(unsigned bot, Addr soldier, Addr entry_input, BYTE firing, BYTE reloading, ULONGLONG now);
+ static bool combat_bot_is_crouched_or_prone(unsigned bot);
+ 
+ static uint32_t human_rand_u32(void) {
+@@ -693,6 +694,8 @@ static void humanizer_infantry_tick_body(unsigned bot, const BYTE *frame, ULONGL
+     if (!soldier || spot_ptr(player + 0x1d58) != soldier) return;
+   }
+ 
++  if (traits_infantry_tick(bot, soldier, entry_input, firing, reloading, now)) return;
++
+   /* 1. Phase 3 Nemesis priority (takes precedence over casual emotes/jumps) */
+   if (nemesis_enabled && view.have_bot_pos &&
+       nemesis_handle_infantry_tick(bot, player, soldier, entry_input, frame, &view, now)) {
 diff --git a/proxy/proxy.c b/proxy/proxy.c
-index bd5159b..817a749 100644
+index bd5159b..39b30aa 100644
 --- a/proxy/proxy.c
 +++ b/proxy/proxy.c
-@@ -2574,6 +2574,9 @@ static const BYTE *scale_soldier_hit(const BYTE *hit, BYTE *local, const BYTE *f
+@@ -2522,6 +2522,7 @@ static void tactical_routing_on_round_end(void);
+ #include "combat_humanizer.inc"
+ #include "nemesis.inc"
+ #include "llm_chat.inc"
++#include "bot_traits.inc"
+ 
+ static float soldier_damage_scale = 1.0f;
+ static float damage_dealt=1, damage_taken=1, damage_bots=1;
+@@ -2574,6 +2575,9 @@ static const BYTE *scale_soldier_hit(const BYTE *hit, BYTE *local, const BYTE *f
  }
  
  static char bot_names[255][24];
@@ -234,7 +263,7 @@ index bd5159b..817a749 100644
  static unsigned name_count, name_seed;
  static bool names_active, crate_active;
  
-@@ -2584,6 +2587,7 @@ static int is_ammo_crate(const char *asset_path) {
+@@ -2584,6 +2588,7 @@ static int is_ammo_crate(const char *asset_path) {
  static void add_bot_name(const char *name, unsigned *count) {
    for (unsigned i=0;i<*count;++i)
      if (!_stricmp(name,bot_names[i])) return;
@@ -242,7 +271,7 @@ index bd5159b..817a749 100644
    strcpy(bot_names[(*count)++],name);
  }
  
-@@ -2613,6 +2617,12 @@ static void load_bot_names(const WCHAR *path) {
+@@ -2613,6 +2618,12 @@ static void load_bot_names(const WCHAR *path) {
        size_t n=strlen(start);
        while (n && strchr(" \t\r\n",start[n-1])) start[--n]=0;
        if (n==0 || n>23) continue;
@@ -255,7 +284,7 @@ index bd5159b..817a749 100644
        bool clean=true;
        for (size_t i=0;i<n;i++) if ((BYTE)start[i]<32 || start[i]==127) clean=false;
        if (clean && MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,start,(int)n,NULL,0))
-@@ -2621,6 +2631,7 @@ static void load_bot_names(const WCHAR *path) {
+@@ -2621,6 +2632,7 @@ static void load_bot_names(const WCHAR *path) {
      fclose(file);
    }
    name_count=count;
@@ -263,7 +292,7 @@ index bd5159b..817a749 100644
    for (unsigned i=0;count<255 && i<256;i++) {
      char fallback[24];
      unsigned slot=(name_seed+((name_seed>>8)|1u)*i)&255;
-@@ -2640,11 +2651,32 @@ static unsigned name_slot(unsigned i,unsigned count,unsigned generation) {
+@@ -2640,11 +2652,32 @@ static unsigned name_slot(unsigned i,unsigned count,unsigned generation) {
    return (name_seed%count+generation%count+i*step)%count;
  }
  
@@ -296,3 +325,11 @@ index bd5159b..817a749 100644
    return snprintf(out,size,"%s",bot_names[slot]);
  }
  
+@@ -3769,6 +3802,7 @@ static bool apply_configured_patches(HMODULE m, DWORD image_size) {
+   configure_human_emote((Addr)m,g_tweakpath);
+   configure_tactical_routing(g_tweakpath);
+   configure_combat_humanizer((Addr)m,g_tweakpath);
++  configure_bot_traits(g_tweakpath);
+   configure_nemesis(g_tweakpath);
+   configure_llm_chat(g_tweakpath);
+   if (GetPrivateProfileIntW(L"humanizer",L"enable_tactical_routing",1,g_tweakpath)==1) {

@@ -31,8 +31,9 @@ def current(path):
 
 subprocess.check_call(['git', '-C', fork, 'checkout', '-q', '--', 'proxy'])
 subprocess.check_call(['git', '-C', fork, 'apply', '--whitespace=nowarn', os.path.join(HERE, 'code.patch')])
-for name in ('lang_mix.inc', 'events_mix.inc'):
+for name in ('lang_mix.inc', 'events_mix.inc', 'bot_traits.inc'):
     shutil.copyfile(os.path.join(HERE, name), os.path.join(fork, 'proxy', name))
+shutil.copyfile(os.path.join(HERE, 'test_bot_traits.c'), os.path.join(fork, 'proxy', 'tests', 'bot_traits.c'))
 
 
 def cstr(text):

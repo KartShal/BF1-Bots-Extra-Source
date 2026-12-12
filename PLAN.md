@@ -36,8 +36,45 @@
 - Маршруты (`0xe48bc`, `tactical_routing_resolve_goal`) меняют цель по карте, а не точку ближнего шага: отход через `0xE44C7` их на время перекрывает.
 - Без раздела `[humanizer]` в ini все его возможности **включены** (умолчания в коде). В ini из репозитория часть имён не совпадает с кодом и не действует: код читает `enable_chat_director`, `enable_flag_emote`, `flag_emote_safe_radius_m`, `enable_last_point_aggro`, `nemesis_threshold`, `enable_nemesis_tbag`.
 
+## [x] 1а. Элитный танкобой ложится перед выстрелом
+**Собрано 12 декабря** (450 027 байт, SHA-256 `625dd7d1…`), 6 тестов из 6. В игру не поставлено, в игре не проверено. Искать в журнале: `bots_extra elite_at_prone=1` и `elite_at_prone started= lay= failed= shots=`. Если `failed` близко к `started`, элитный солдат ложиться не умеет.
+
+Выяснено по журналу боя 12 декабря: обычный штурмовик с ПТ-ружьём ложится сам (`bipod_input_support requested=1 native_pose=2`). Элитный танкобой (`U_TankGewehr`) для бот-мода не противотанковый: 210 из 210 `armor_response` с `anti_armor=0 fire=0`, он только прячется от танков; по пехоте стреляет стоя. Ружьё имеет сошки (`WeaponAnimType_Bipod`, `CanBeInSupportedShooting`).
+
+- Файлы: создать `tools/humanizer-ru/bot_traits.inc` и `tools/humanizer-ru/test_bot_traits.c`; изменить `code.patch`, `apply.py`.
+- `apply.py`: копировать `bot_traits.inc` в `proxy` вместе с `lang_mix.inc` и `events_mix.inc`, а `test_bot_traits.c` в `proxy/tests/bot_traits.c`.
+- `code.patch` получить так: в исходниках `git checkout -- proxy`, `git apply` старого `code.patch`, внести правки ниже, `git diff -- proxy` в `code.patch` (LF, без `\r`). Прежние куски обязаны остаться без изменений. Правки:
+  1. `proxy.c`: после `#include "llm_chat.inc"` строка `#include "bot_traits.inc"`; после `configure_combat_humanizer((Addr)m,g_tweakpath);` строка `configure_bot_traits(g_tweakpath);`.
+  2. `human_emote.inc`: рядом с предварительным объявлением `combat_humanizer_infantry_tick` добавить `static bool traits_infantry_tick(unsigned bot, Addr soldier, Addr entry_input, BYTE firing, BYTE reloading, ULONGLONG now);`.
+  3. `human_emote.inc`, `humanizer_infantry_tick_body`: перед комментарием `/* 1. Phase 3 Nemesis priority` вставить `if (traits_infantry_tick(bot, soldier, entry_input, firing, reloading, now)) return;`.
+- `bot_traits.inc`, расчёт без обращения к игре:
+  - `typedef struct { Addr body; uint8_t phase; bool fired; ULONGLONG since, last_want, stand_until; } TraitsProne;` фазы: 0 стоит, 1 ложится, 2 лежит.
+  - `enum { TRAITS_LIE = 1, TRAITS_HOLD = 2, TRAITS_RISE = 4 };`
+  - `static unsigned traits_prone_step(TraitsProne *s, bool want_fire, bool can_prone, bool reloading, int pose, ULONGLONG now)`:
+    - Фаза 0: если `!want_fire || !can_prone || now < stand_until`, вернуть 0. Иначе фаза 1, `since = last_want = now`, `fired = false`, вернуть `LIE|HOLD`.
+    - Дальше: `want_fire` или (`phase == 2 && reloading`) обновляет `last_want`.
+    - `!can_prone`: фаза 0, `stand_until = now + 2000`, вернуть `RISE`.
+    - Фаза 1: `pose == 2` → фаза 2, `since = now`, вернуть `LIE|HOLD`; прошло 1500 мс → фаза 0, `stand_until = now + 6000`, вернуть `RISE`; иначе `LIE|HOLD`.
+    - Фаза 2: первые 350 мс `LIE|HOLD`. Затем `want_fire` ставит `fired = true`. Если `now - last_want >= 3500` или `now - since >= 12000`: фаза 0, `stand_until = now + (fired ? 1500 : 8000)`, вернуть `RISE`. Иначе `LIE`.
+    - 8000 нужны, чтобы бот, который лёжа не видит врага, встал и стрелял стоя, а не ложился по кругу.
+- `bot_traits.inc`, связь с игрой:
+  - `static bool traits_elite_prone = true; static TraitsProne traits_prone[256];` и счётчики `started, lay, failed, shots`.
+  - `static bool traits_infantry_tick(...)`: выключено или `bot >= 254` → `false`. Запись `const EliteAttempt *a = elite_pending + bot;` нужна подтверждённая: `a->verified && !a->expired && a->kind == 2 && a->body == soldier`, иначе обнулить состояние бота и вернуть `false`. Другое тело в состоянии → обнулить и записать тело.
+  - `can_prone`: цель из `combat_bots[bot]` свежее 2200 мс и ближе 12 м → `false`, иначе `true`. Поза: `human_read_soldier_pose(soldier)` только при `phase != 0`, иначе −1.
+  - 0 → вернуть `false`. `RISE` → `human_set_pose(soldier, bot, 0)`, `combat_bots[bot].want_pose = 0`, `pose_owned = false`, вернуть `false`.
+  - `LIE` → `human_set_pose(soldier, bot, 2)`, `want_pose = 2`, `pose_owned = false`, `cover_mode = COVER_NONE`; `THROTTLE` и `STRAFE` в 0 (`human_set_analog`), `SPRINT` и `JUMP` в 0 (`human_set_action`), `human_jump_release_pending[bot] = false`; при `HOLD` ещё `HUMAN_EIA_FIRE` в 0. Вернуть `true`.
+  - Раз в 60 с, если `started` вырос: `plog("elite_at_prone started=%u lay=%u failed=%u shots=%u", …)`. Счётчики общие, `shots` считает приходы в `fired = true`.
+  - `static void configure_bot_traits(const WCHAR *ini)`: `[bots_extra] elite_at_prone`, по умолчанию 1; обнулить состояния; `plog("bots_extra elite_at_prone=%u", …)`.
+- Тест `test_bot_traits.c`: `#include "../proxy.c"`, проверяет только `traits_prone_step`: не хочет стрелять → 0; обычный ход 0→1→2 с запретом огня до 350 мс и разрешением после; не лёг за 1500 мс → встаёт и 6 с не пробует; враг вплотную → встаёт; лежал и не стрелял → пауза 8 с, стрелял → 1,5 с; перезарядка не поднимает; предел 12 с. В конце печатает `bot traits test ok`. `assert` должен работать (не собирать с `NDEBUG`).
+- Не трогать: `elite_kits.inc`, файлы других элитных классов, папку игры.
+- Проверка: `apply.py` без замечаний, `proxy\build.ps1` выход 0 без новых предупреждений, тест, 5 прежних тестов.
+- Готово, когда тест печатает `bot traits test ok`, а DLL собрана в `out\ru`.
+
+## [ ] 1б. Элитный танкобой охотится на танки (решение за пользователем)
+Сейчас он от танков убегает (см. 1а). Почему бот-мод не признаёт его ружьё противотанковым, неизвестно: этот код в упакованном `bf1bot.dll`. Путь: в своём такте взять ближайшую вражескую технику до 120 м, навести (`human_set_aim`) и стрелять лёжа.
+
 ## [ ] 2. Основа: `bot_traits.inc`, настройки, журнал, тест
-- Файлы: `tools/humanizer-ru/bot_traits.inc`, `tools/humanizer-ru/test_bot_traits.c` (создать), `code.patch`, `apply.py` (изменить).
+- Файлы: `tools/humanizer-ru/bot_traits.inc`, `test_bot_traits.c`, `code.patch` (дополнить; созданы в задаче 1а).
 - Настройки, чтение один раз при запуске, вне пределов = по умолчанию:
 
 | Ключ `[bots_extra]` | По умолчанию | Пределы | Смысл |
@@ -78,7 +115,7 @@
 - Проверка: сборка `csc`, снимки на трёх языках, сохранение на копии ini.
 
 ## [ ] 6. Проба в игре (только с согласия пользователя)
-- На рабочем ПК стоит чистый v0.5.21: сначала отдельный запуск с контрольной сборкой из задачи 1 (появятся русская речь и движения humanizer), потом наши настройки.
+- контрольная сборка из задачи 1 проверена пользователем 12 декабря, всё работает; дальше наши настройки.
 - Сохранить рядом текущий `dinput8.dll` патча, поставить новый. `bf1bot.dll` не трогать. Если Защитник сработает, исключений не добавлять, остановиться.
 - Запуск 1, всё по умолчанию: игра идёт как раньше, в журнале есть строка `bots_extra`.
 - Запуск 2: промахи 400. Боты заметно чаще мажут по вам, друг с другом воюют как раньше.
