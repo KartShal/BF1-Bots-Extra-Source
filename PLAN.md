@@ -1,40 +1,83 @@
-# План: гранаты, дым, дробовики, зенитки, орудия и возрождение в окне «Поведение ботов»
+# План: боты против вас, туман, отход раненых
 
-Что выяснено (12 декабря, подробнее в `docs/BOTS.md`): все шесть настроек уже есть в `bf1bot_tweaks.ini` ИИ-патча v0.5.21, меню их только не показывает.
-Сейчас окно высотой 1021 точку, ещё одна строка карточек не влезет на экран 1080. Поэтому окно становится шире: три колонки вместо двух.
+Три новые возможности в нашей сборке патча (`bf1-bot-humanizer` + русская речь). **Ждёт исходников humanizer: до задачи 1 код не писать.** Разбор ИИ-патча: `docs/BOTS.md`.
 
-## [x] 1. Карточки «В бою» и «Орудия и возрождение»
-- Файл: `BF1-Bots-Extra/files/Behaviour.cs` (изменить), класс `BehaviourWindow`
-- Шаги:
-  1) Поля: рядом с `Spinner eliteCount, eliteCooldown;` добавить `Spinner grenades, shotgunDelay, flak, guns, botRespawn;`, к `CheckBox shotguns, flares, mortar, wires, names;` добавить `smoke`.
-  2) Две функции рядом с `Line`:
-     ```csharp
-     // The patch counts the ticks of silence in every 32; the window shows how much of the time the gun may fire.
-     static int FlakPercent(int pause) { return (int)Math.Round((32 - Math.Max(0, Math.Min(31, pause))) * 100 / 32.0); }
-     static int FlakPause(int percent) { return Math.Max(0, Math.Min(31, 32 - (int)Math.Round(percent * 32 / 100.0))); }
-     ```
-  3) В конструкторе после карточки «Элитные боты», до `Grid cards`:
-     - `grenades = new Spinner(25, 200, 5, ini.Number("grenades", "base_cooldown_pct", 55));`
-     - `shotgunDelay = new Spinner(0, 800, 100, ini.Number("rules", "shotgun_reaction_ms", 0));`
-     - `smoke = Ui.Toggle(Say("дым мешает ботам целиться", "smoke spoils their aim", "el humo les estropea la puntería"), ini.Number("rules", "smoke_sight", 0) == 1);`
-     - `Border fightCard = Ui.Card(Say("В бою", "In battle", "En combate"), Ui.Stack(...))`: 
-       `Line(Say("Перерыв между гранатами, % (меньше = чаще)", "Pause between grenades, % (less = more often)", "Pausa entre granadas, % (menos = más seguido)"), grenades)`,
-       `Line(Say("Задержка выстрела из дробовика по вам, мс", "Shotgun delay before firing at you, ms", "Retraso de la escopeta contra ti, ms"), shotgunDelay)`,
-       `smoke`.
-     - `flak = new Spinner(5, 100, 5, FlakPercent(ini.Number("aircraft", "fixed_aa_pause_ticks", 24)));`
-     - `guns = new Spinner(0, 200, 25, ini.Number("fixed_weapons", "use_frequency_pct", 150));`
-     - `botRespawn = new Spinner(0, 120, 5, ini.Number("respawn", "bot_extra_seconds", 0));`
-     - `Border gunsCard = Ui.Card(Say("Орудия и возрождение", "Guns and respawn", "Cañones y reaparición"), Ui.Stack(...))`:
-       `Line(Say("Сила зениток у ботов, % (100 = без пауз)", "Bot anti-air fire, % (100 = no pauses)", "Fuego antiaéreo de los bots, % (100 = sin pausas)"), flak)`,
-       `Line(Say("Как часто садятся за орудия, %", "How often they man fixed guns, %", "Frecuencia con que usan cañones fijos, %"), guns)`,
-       `Line(Say("Боты возрождаются позже на, с", "Bots respawn later by, s", "Los bots reaparecen más tarde, s"), botRespawn)`.
-  4) Сетка `cards`: `Ui.Columns(1, 1, 1)`, строк 4 (цикл `i < 4`). Места (колонка, строка, ширина): `damageCard` 0,0; `bansCard` 1,0; `fightCard` 2,0; `classesCard` 0,1; `vehiclesCard` 1,1; `gunsCard` 2,1; `sidesCard` 0,2,2; `namesCard` 2,2; `eliteCard` 0,3,3. Ширина `body`: 1190 вместо 800.
-  5) Массив, который заполняет `loaded`: добавить `grenades, shotgunDelay, smoke, flak, guns, botRespawn`.
-  6) `ResetDefaults`: `grenades.Value = 55; shotgunDelay.Value = 0; flak.Value = 25; guns.Value = 150; botRespawn.Value = 0;`, `smoke` снять вместе с другими галочками.
-  7) `Save`, перед `ini.Save()`:
-     `Value(grenades, "grenades", "base_cooldown_pct"); Value(shotgunDelay, "rules", "shotgun_reaction_ms"); Value(guns, "fixed_weapons", "use_frequency_pct"); Value(botRespawn, "respawn", "bot_extra_seconds");`
-     `if (Changed(smoke)) ini.Set("rules", "smoke_sight", State(smoke));`
-     `if (Changed(flak)) ini.Set("aircraft", "fixed_aa_pause_ticks", FlakPause(flak.Value).ToString());`
-- Не трогать: класс `IniFile`, `Menu.cs`, `Ui.cs`, остальные карточки и их тексты, ключи `respawn.enabled`, `respawn.seconds`, `respawn.apply_to_bots`.
-- Проверка: сборка той же строкой `csc`, что в `BF1-Bots-Extra/START.bat` (стр. 8), с `/out:` во временную папку. Ожидается пустой вывод, без `error`. Программу не запускать: снимок и проверку сохранения делает архитектор.
-- Готово, когда: сборка чистая, `git diff --stat` показывает из кода только `Behaviour.cs`.
+Решения:
+- Новый код целиком в своём файле `tools/humanizer-ru/bot_traits.inc`; в чужие файлы только вызовы, через `code.patch`. `apply.py` копирует его так же, как `lang_mix.inc`.
+- Настройки в новом разделе `[bots_extra]` файла `bf1bot_tweaks.ini`. Нет раздела или значение по умолчанию = поведение ровно как сейчас.
+- Расчёты отдельными функциями без обращения к игре: их проверяет тест на ПК. Игру запускает только пользователь.
+- Из `siilm/battlefield-director` (MIT, `Downloads\BF1-ai-patch-src`) берём приёмы; если переносим куски кода, в начале `bot_traits.inc` оставить текст их лицензии.
+
+## Что выяснено (12 декабря, без запуска)
+
+| Место в бот-моде | Что там | v0.5.21 |
+|---|---|---|
+| `0xBA6D5`, вызов `0x13B0E0` | ошибка прицела; на выходе поворот, наклон и флаг «можно стрелять» | **занято**: в DLL есть и адрес, и ожидаемые байты `E8 06 0A 08 00` (вероятно, дробовик и дым) |
+| `0xE44C7`, вызов `0xD47B0` | куда боту идти | в DLL не найдено, похоже, свободно |
+| `0x133FC8`, вызов `0xF7DC0` | команды боту: ход, прицел, огонь, прицеливание, бег | в DLL не найдено, похоже, свободно |
+
+- В humanizer есть `proxy/tactical_routing.inc` (маршруты). Он может занимать `0xE44C7`: **проверить первым делом**. Два перехвата в одном месте не уживутся, патч отключит свой (`EXPECT`).
+- Прицел получает игрока-цель. Вы ли это: метка `player+0x38` равна `MOD_LOCAL_ID` (`0xe7a308`), у ботов метка вида `0x42463144000000xx`.
+- Здоровье: `soldier+0x210` → `+0x20` (сверить таблицу методов `SOLDIER_HP_VT`). Боты: `MOD_ROSTER_PTRS` `0xbb1c00`, команда `+0x1c34`, солдат `+0x1d18`, пешком, если `+0x1d58` равно солдату. Класс: `MOD_KIT_CLASSES` `0xebf810`, медик = 1.
+- Бой бота: `MOD_COMBAT` `0x629f50` + бот × `0x1f8`: видит врага `+0x5c`, когда видел `+0x50`, где видел `+0x180`.
+- Все адреса из `battlefield-director`; перед использованием сверить с humanizer.
+
+## [ ] 0. Исходники и компилятор (пользователь)
+- На домашнем ПК найти папку `bf1-bot-humanizer` (внутри `proxy\proxy.c` и `proxy\build.ps1`). Русскую сборку, скорее всего, делали там, тогда компилятор там уже есть и проще продолжать на домашнем ПК.
+- Если продолжаем здесь: перенести папку вместе с `.git` (в ней `apply.py` берёт чистые исходники). Из папки игры ничего не брать.
+- Компилятор: MSYS2 (`winget install MSYS2.MSYS2`), пакет `mingw-w64-ucrt-x86_64-gcc`. Ставить только после согласия пользователя.
+
+## [ ] 1. Разведка humanizer и контрольная сборка (архитектор)
+- Проверить лицензию, версию (v0.5.21?), кто занимает `0xE44C7`, `0x133FC8`, `0xBA6D5`.
+- Собрать **без новых правок**: `apply.py`, затем `proxy/build.ps1`. Сравнить с установленной DLL: те же экспорты и те же строки журнала.
+- Дописать в задачи 2–5 точные имена функций и строк. Если место навигации занято, задачу 4 переделать: встроиться в чужую функцию, а не вешать второй перехват.
+- Готово, когда: сборка чистая, в задачах 2–5 нет слов «существующая функция» без имени.
+
+## [ ] 2. Основа: `bot_traits.inc`, настройки, журнал, тест
+- Файлы: `tools/humanizer-ru/bot_traits.inc`, `tools/humanizer-ru/test_bot_traits.c` (создать), `code.patch`, `apply.py` (изменить).
+- Настройки, чтение один раз при запуске, вне пределов = по умолчанию:
+
+| Ключ `[bots_extra]` | По умолчанию | Пределы | Смысл |
+|---|---|---|---|
+| `player_aim_error_pct` | 100 | 25–400 | ошибка прицела, когда цель вы; больше = чаще мажут |
+| `fog_sight_m` | 0 | 0, 20–300 | предел стрельбы в густом тумане, м; 0 = выключено |
+| `wounded_retreat_pct` | 0 | 0–100 | какая доля раненых отходит |
+| `wounded_hp` | 35 | 10–60 | ниже какого здоровья |
+
+- Строка журнала при запуске: `bots_extra player_aim=%u fog_m=%u weather=%d retreat_pct=%u retreat_hp=%u`.
+- Проверка: тест собирается тем же gcc и печатает `bot traits test ok`.
+
+## [ ] 3. Меткость против вас и туман
+- Место: существующая функция патча на `0xBA6D5`. Новый перехват **не** ставить.
+- `static float traits_player_error(bool target_is_local, unsigned pct)` — 1.0, если цель не вы, иначе `pct / 100`. Умножить на неё множитель ошибки до вызова оригинала.
+- `static unsigned traits_sight_limit(int weather, unsigned fog_m)` — 4 (густой туман): `fog_m`; 3 (средний): `fog_m * 2`; остальное: 0.
+- `static bool traits_hold_fire(float dist, unsigned limit_m)` — истина, если предел не 0 и `dist` больше него. Тогда после оригинала снять флаг «можно стрелять».
+- Погоду взять из командной строки игры: число после `-SyncedBFSettings.WeatherSequencerState` (`GetCommandLineW`), нет параметра = −1. Так работает и меню, и `2-play.bat`, и настройки карт. Доходит ли параметр до процесса игры, покажет `weather=` в журнале.
+- Порядок: сначала правила патча (дробовик, дым), потом наше; разрешать запрещённую ими стрельбу нельзя.
+- Не входит: стрелки в технике и у орудий (считаются в другом месте); случайный туман посреди боя, когда погода «как в игре».
+- Тест: вы/не вы при 25, 100, 400; погода −1, 0, 3, 4; граница расстояния.
+
+## [ ] 4. Отход раненых
+- `static bool retreat_should_start(float hp, unsigned limit, bool recent_contact, bool busy, uint64_t now, uint64_t ready_at, unsigned roll, unsigned pct)` — здоровье выше 0 и ниже предела, враг был виден за последние 3 с, бот не занят, перерыв прошёл, `roll < pct`. Бросок один на ранение, а не каждый такт.
+- «Занят»: в технике, у орудия, поднимает товарища, элитный класс, выполняет приказ.
+- Куда: живой медик своей команды до 40 м, если он дальше от врага, чем бот; иначе точка в 25–35 м от врага, до 3 направлений. Каждую проверить `MOD_FN_REACHABLE`. Нет подходящей — не отходить.
+- Движение: точка через `0xE44C7` раньше обычной цели бота; бег через `0x133FC8`, только если врага не видно. Огонь и прицел не трогать.
+- Конец: дошёл (4 м), здоровье выше 60, прошло 12 с, сел в технику или погиб. Перерыв 30 с. Новый матч (`MOD_GENERATION`) сбрасывает всё.
+- Предел: одновременно отходит не больше четверти команды, чтобы точки не пустели.
+- Журнал раз в минуту: `retreat started=%u medic=%u away=%u healed=%u timeout=%u no_route=%u`.
+- Тест: начало, отказ по каждой причине, все виды конца, предел четверти, сброс матча.
+
+## [ ] 5. Меню
+- Файл: `BF1-Bots-Extra/files/Behaviour.cs`. «Элитные боты» сузить до двух колонок (`0, 3, 2`), рядом карточка «Особенности ботов» (`2, 3`):
+  «Промахи по вам, % (больше = мажут чаще)» 25–400 шаг 25; «В густом тумане стреляют до, м (0 = как раньше)» 0–300 шаг 10; «Сколько раненых отходит, %» 0–100 шаг 10.
+- Число тумана от 1 до 19 сохранять как 20. Карточку показывать, только если рядом с ini лежит DLL нашей сборки (по какой метке узнавать, решить в задаче 1): в обычном патче эти ключи ничего не делают.
+- «Значения патча»: 100, 0, 0. README на трёх языках, `docs/NOTES.md`.
+- Проверка: сборка `csc`, снимки на трёх языках, сохранение на копии ini.
+
+## [ ] 6. Проба в игре (только с согласия пользователя)
+- Сохранить рядом текущий `dinput8.dll` патча, поставить новый. `bf1bot.dll` не трогать. Если Защитник сработает, исключений не добавлять, остановиться.
+- Запуск 1, всё по умолчанию: игра идёт как раньше, в журнале есть строка `bots_extra`.
+- Запуск 2: промахи 400. Боты заметно чаще мажут по вам, друг с другом воюют как раньше.
+- Запуск 3: погода «густой туман», предел 40. В журнале `weather=4`, издалека не стреляют.
+- Запуск 4: раненые 100 %. Смотреть, не застревают ли и не пустеют ли точки; в журнале растёт `started`, `no_route` мало.
+- Откат: вернуть сохранённый `dinput8.dll`.
