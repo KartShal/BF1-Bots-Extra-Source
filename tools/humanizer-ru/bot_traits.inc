@@ -13,7 +13,7 @@ typedef struct {
 
 static bool traits_elite_prone = true;
 static TraitsProne traits_prone[256];
-static unsigned traits_started, traits_lay, traits_failed, traits_shots;
+static unsigned traits_started, traits_lay, traits_failed, traits_asked;
 static ULONGLONG traits_log_ms;
 static unsigned traits_log_started;
 
@@ -78,17 +78,17 @@ static bool traits_infantry_tick(unsigned bot, Addr soldier, Addr entry_input, B
   bool close = cb->target_ms && now - cb->target_ms <= 2200u && cb->target_dist < 12.0f;
   int pose = s->phase != 0 ? human_read_soldier_pose(soldier) : -1;
   uint8_t prev_phase = s->phase;
-  bool prev_fired = prev_phase != 0 && s->fired;
+  bool prev_fired = s->fired;   /* stays true after standing up, until the next lie */
 
   unsigned r = traits_prone_step(s, firing != 0, !close, reloading != 0, pose, now);
 
   if (prev_phase == 0 && s->phase == 1) traits_started++;
   if (prev_phase == 1 && s->phase == 2) traits_lay++;
   if (prev_phase == 1 && s->phase == 0) traits_failed++;
-  if (!prev_fired && s->fired) traits_shots++;
+  if (!prev_fired && s->fired) traits_asked++;   /* the bot asked to fire; not proof of a real shot */
   if (now - traits_log_ms >= 60000u && traits_started != traits_log_started) {
-    plog("elite_at_prone started=%u lay=%u failed=%u shots=%u", traits_started, traits_lay, traits_failed,
-         traits_shots);
+    plog("elite_at_prone started=%u lay=%u failed=%u fire_asked=%u", traits_started, traits_lay, traits_failed,
+         traits_asked);
     traits_log_ms = now;
     traits_log_started = traits_started;
   }
