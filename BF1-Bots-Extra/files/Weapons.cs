@@ -1,6 +1,7 @@
 ﻿// Builds the weapon mod of the BF1 Bots Extra menu from files\weapons.txt, on the player's PC.
 // It changes chosen values inside the game's ORIGINAL file bytes (nothing is re-serialized) and writes one .fbmod.
 // Usage: Weapons.exe <frostyDir> <gameDir> <weapons.txt> <out.fbmod> [base.fbmod]
+//   --free-tank-rifle (anywhere after weapons.txt): the elite Tank Hunter rifle needs no support (bipod) to shoot or zoom.
 //   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //                        (blast and radius change the gun's explosive projectile, found through its firing data)
 //                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode, only where the gun can switch)
@@ -148,7 +149,7 @@ internal static class Tool {
 
     static void Walk(object o, string path, Dictionary<string, object> found, int depth) {
         if (o == null || depth > 12) return;
-        if (o is float || o is int || o is uint) { found[path] = o; return; }
+        if (o is float || o is int || o is uint || o is bool) { found[path] = o; return; }
         Type t = o.GetType();
         if (t.IsEnum) { found[path] = Convert.ToInt32(o); return; }      // enums (FireLogicType) are 4-byte numbers in the file
         if (t.IsPrimitive || t.IsEnum || o is string || o is PointerRef || o is Guid || t.Name == "CString" || t.Name == "ResourceRef") return;
@@ -190,6 +191,36 @@ internal static class Tool {
             }
         }
         return found;
+    }
+
+    // Bool values are one byte (0 or 1). Each candidate byte is flipped in a copy: it is the place if that changes exactly one value, a wanted one.
+    static Dictionary<string, int> FlagOffsets(byte[] original, Dictionary<string, object> values, HashSet<string> wanted) {
+        var found = new Dictionary<string, int>();
+        var current = new HashSet<byte>(wanted.Select(k => (byte)((bool)values[k] ? 1 : 0)));
+        for (int at = BitConverter.ToInt32(original, 4); at < original.Length && found.Count < wanted.Count; at++) {
+            if (!current.Contains(original[at])) continue;
+            byte[] test = (byte[])original.Clone();
+            test[at] = (byte)(1 - test[at]);
+            Dictionary<string, object> after;
+            try {
+                IList a, b;
+                after = Floats(Parse(test, out a, out b));
+            }
+            catch (Exception) { continue; }
+            if (after.Count != values.Count || !values.Keys.All(after.ContainsKey)) continue;
+            var changed = values.Keys.Where(k => !after[k].Equals(values[k])).ToList();
+            if (changed.Count != 1 || !wanted.Contains(changed[0])) continue;
+            Need(!found.ContainsKey(changed[0]), "one value answers to two places: " + changed[0]);
+            found[changed[0]] = at;
+        }
+        return found;
+    }
+
+    static byte[] Bytes(object v) {
+        if (v is bool) return new[] { (byte)((bool)v ? 1 : 0) };
+        if (v is int) return BitConverter.GetBytes((int)v);
+        if (v is uint) return BitConverter.GetBytes((uint)v);
+        return BitConverter.GetBytes((float)v);
     }
 
     sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double Only = double.NaN; }
@@ -265,6 +296,7 @@ internal static class Tool {
     // The menu's choices -> exact value rules.
     static List<Rule> Translate(AssetManager am, string file) {
         var rules = new List<Rule>();
+        if (!File.Exists(file)) return rules;
         const string Fire = @"^FiringFunctionData#\d+\.";
         foreach (string raw in File.ReadAllLines(file, Encoding.UTF8)) {
             string line = raw.Trim('\uFEFF', ' ', '\r');
@@ -393,11 +425,17 @@ internal static class Tool {
     }
 
     internal static int Run(string[] args) {
+        // --free-tank-rifle may come anywhere after weapons.txt; it is taken out, so args[4] stays the base mod.
+        bool freeTankRifle = false;
+        var kept = args.Take(3).ToList();
+        foreach (string arg in args.Skip(3)) { if (arg == "--free-tank-rifle") freeTankRifle = true; else kept.Add(arg); }
+        args = kept.ToArray();
         Load(args[1]);
         AssetManager am = App.AssetManager;
         string path = Path.GetFullPath(args[3]);
         if (File.Exists(path)) File.Delete(path);
         var rules = Translate(am, args[2]);
+        if (freeTankRifle) Add(rules, "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr", @"^SoldierWeaponData#\d+\.SupportIsRequiredFor(Shooting|Zooming)$", "set", 0);
         var files = new List<Weapon>();
         FrostyMod source = args.Length > 4 && File.Exists(args[4]) ? new FrostyMod(Path.GetFullPath(args[4])) : null;
         foreach (var byAsset in rules.GroupBy(r => r.Asset, StringComparer.OrdinalIgnoreCase)) {
@@ -421,16 +459,20 @@ internal static class Tool {
                         object old = before[pair.Key];
                         double want = pair.Value;
                         if (!(old is float)) want = Math.Max(0, Math.Round(want));
-                        object value = old is int ? (object)(int)want : old is uint ? (object)(uint)want : (object)(float)want;
+                        object value = old is bool ? (object)(want != 0) : old is int ? (object)(int)want : old is uint ? (object)(uint)want : (object)(float)want;
                         if (!value.Equals(old)) target[pair.Key] = value; else target.Remove(pair.Key);
                     }
                 }
                 if (target.Count == 0) continue;
-                Dictionary<string, int> places = Offsets(original, before, new HashSet<string>(target.Keys));
+                // Numbers are found by their values, bools (one byte each) by flipping bytes.
+                var numbers = new HashSet<string>(target.Keys.Where(k => !(target[k] is bool)));
+                var flags = new HashSet<string>(target.Keys.Where(k => target[k] is bool));
+                Dictionary<string, int> places = Offsets(original, before, numbers);
+                foreach (var kv in FlagOffsets(original, before, flags)) places[kv.Key] = kv.Value;
                 Need(places.Count == target.Count, string.Format("found {0} of {1} values", places.Count, target.Count));
 
                 byte[] patched = (byte[])original.Clone();
-                foreach (var pair in target) (pair.Value is int ? BitConverter.GetBytes((int)pair.Value) : pair.Value is uint ? BitConverter.GetBytes((uint)pair.Value) : BitConverter.GetBytes((float)pair.Value)).CopyTo(patched, places[pair.Key]);
+                foreach (var pair in target) Bytes(pair.Value).CopyTo(patched, places[pair.Key]);
                 EbxAsset result = Parse(patched, out a, out b);
                 Dictionary<string, object> after = Floats(result);
                 Need(after.Count == before.Count, "value count changed");

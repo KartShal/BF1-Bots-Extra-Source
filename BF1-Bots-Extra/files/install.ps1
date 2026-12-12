@@ -154,7 +154,9 @@ $weaponsBase = @($mods | Where-Object { $_ -match 'Ammo|Cooldown' }) | Select-Ob
 Remove-Item -LiteralPath (Join-Path $files "mods\$weaponsMod") -ErrorAction SilentlyContinue
 $customWeapons = (Test-Path -LiteralPath $weaponsFile) -and
     @(Get-Content -LiteralPath $weaponsFile -Encoding UTF8 | Where-Object { $_ -match '^[WZFA]\t' }).Count -gt 0
-if ($customWeapons) { $mods += $weaponsMod }
+# Elite bots: the weapon mod also frees the elite Tank Hunter rifle (see --free-tank-rifle below), so it is built then too.
+$freeTankRifle = $EliteBots -eq 'y'
+if ($customWeapons -or $freeTankRifle) { $mods += $weaponsMod }
 # Elite kits (and the Infiltrator, 'Runner' in the files) in the class choice at deploy: only the kit files.
 # The swap mod is built on top of the elite classes mod (it holds the same kit files): it comes right after it and lets
 # every elite kit take the weapons of the other elite kits as its second weapon.
@@ -165,6 +167,7 @@ if ($Armor -eq 'y') { $mods += 'BF1-Elite-Armor.fbmod' }
 # Elite bots: the AI patch gives some bots an elite kit at spawn. It needs its own resources mod, made on this PC by the
 # patch's 'Prepare Elite Resources' tool and copied to files\mods, plus two of ours: the flamethrower gets a real magazine
 # (9999 instead of -1, which the bot mod takes for no weapon) and its AI data lets the bots keep firing.
+# The elite Tank Hunter rifle needs bipod support to shoot, which the bots never give: the weapon mod drops that need.
 if ($EliteBots -eq 'y') {
     if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod'))) { Stop-Install $t.noEliteBots }
     $mods += 'BF1-Bot-Elite-Deploy.fbmod'; $mods += 'BF1-Elite-Bot-AI.fbmod'; $mods += 'BF1-Elite-Bot-Flame-Ammo.fbmod'
@@ -218,14 +221,17 @@ if ($mods.Count -gt 0) {
     & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Apply.exe" $refs (Join-Path $files 'Apply.cs')
     if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
 
-    if ($customWeapons) {
+    if ($customWeapons -or $freeTankRifle) {
         & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
         if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
         Write-Host ""
         Write-Host $t.weapons -ForegroundColor Cyan
-        $base = if ($weaponsBase) { Join-Path $files "mods\$weaponsBase" } else { '' }
+        # The base mod is added only if there is one (an empty string argument would be lost in PowerShell 5.1).
+        $weaponArgs = @($Frosty, $Game, $weaponsFile, (Join-Path $files "mods\$weaponsMod"))
+        if ($weaponsBase) { $weaponArgs += (Join-Path $files "mods\$weaponsBase") }
+        if ($freeTankRifle) { $weaponArgs += '--free-tank-rifle' }
         Push-Location $work
-        & "$work\Weapons.exe" $Frosty $Game $weaponsFile (Join-Path $files "mods\$weaponsMod") $base
+        & "$work\Weapons.exe" @weaponArgs
         $code = $LASTEXITCODE
         Pop-Location
         if ($code -ne 0) { Stop-Install $t.weaponsFailed }

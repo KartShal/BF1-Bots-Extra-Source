@@ -175,9 +175,9 @@ internal sealed class SettingsWindow : DarkWindow {
             "Elite classes take half of the damage they take in the game (bullets, melee, explosions). Health stays 100 for every class: only the armor of the elite classes changes. Works for the kits on the map too.",
             "Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo, explosiones). La vida sigue en 100 para todas las clases: solo cambia la armadura de las clases de élite. Vale también para los equipos del mapa."));
         eliteBots = Check("ebots", false, T("Элитные боты (нужен ИИ-патч)", "Elite bots (needs the AI patch)", "Bots de élite (requiere el parche IA)"));
-        Tip(eliteBots, T("Часть ботов в каждой команде выходит элитными классами: часовым, огнемётчиком, танкобоем, рейдером или инфильтратором. Нужен ИИ-патч bf1_bot-Optimize v0.5.21 и его файл BF1-Bot-Elite-Deploy.fbmod в папке files\\mods (делается его программой «Подготовить элитные ресурсы»). Сколько их, каких классов и через сколько секунд приходит замена, задаётся в окне «Поведение ботов».",
-            "Some bots in each team come as elite classes: Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator. Needs the AI patch bf1_bot-Optimize v0.5.21 and its file BF1-Bot-Elite-Deploy.fbmod in the files\\mods folder (made by its 'Prepare Elite Resources' tool). How many, which classes and the cooldown before a new one are set in the Bot behaviour window.",
-            "Parte de los bots de cada equipo sale con clases de élite: Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado. Requiere el parche IA bf1_bot-Optimize v0.5.21 y su archivo BF1-Bot-Elite-Deploy.fbmod en la carpeta files\\mods (lo crea su herramienta 'Prepare Elite Resources'). Cuántos, qué clases y la espera hasta el siguiente se ajustan en la ventana Conducta de los bots."));
+        Tip(eliteBots, T("Часть ботов в каждой команде выходит элитными классами: часовым, огнемётчиком, танкобоем, рейдером или инфильтратором. Нужен ИИ-патч bf1_bot-Optimize v0.5.21 и его файл BF1-Bot-Elite-Deploy.fbmod в папке files\\mods (делается его программой «Подготовить элитные ресурсы»). Сколько их, каких классов и через сколько секунд приходит замена, задаётся в окне «Поведение ботов». Ружьё танкобоя стреляет без сошек, у игрока тоже.",
+            "Some bots in each team come as elite classes: Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator. Needs the AI patch bf1_bot-Optimize v0.5.21 and its file BF1-Bot-Elite-Deploy.fbmod in the files\\mods folder (made by its 'Prepare Elite Resources' tool). How many, which classes and the cooldown before a new one are set in the Bot behaviour window. The Tank Hunter rifle fires without a bipod, for the player too.",
+            "Parte de los bots de cada equipo sale con clases de élite: Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado. Requiere el parche IA bf1_bot-Optimize v0.5.21 y su archivo BF1-Bot-Elite-Deploy.fbmod en la carpeta files\\mods (lo crea su herramienta 'Prepare Elite Resources'). Cuántos, qué clases y la espera hasta el siguiente se ajustan en la ventana Conducta de los bots. El rifle del Cazatanques dispara sin bípode, también para el jugador."));
         Border elite = Card(T("Элитные классы", "Elite classes", "Clases de élite"), Ui.Stack(kits, eliteDeploy, eliteArmor, eliteBots,
             Ui.Margin(Caption(Ui.Note(""), T("Рейдер, огнемётчик, часовой, танкобой, инфильтратор", "Raider, Flame Trooper, Sentry, Tank Hunter, Infiltrator", "Asaltante, Lanzallamas, Centinela, Cazatanques, Infiltrado")), 48, 0, 0, 0)));
 
@@ -592,10 +592,10 @@ internal sealed class Options {
     static string YN(bool on) { return on ? "y" : "n"; }
 
     // What has to be built into the game folder. Respawn, score and weather are not part of it: they are passed at start.
-    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots" : "") + (Custom ? ",c96" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
-    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots", "b").Replace(",", ""); } }
+    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",", ""); } }
 
     public string InstallFlags {
         get {

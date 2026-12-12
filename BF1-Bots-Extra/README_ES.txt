@@ -97,7 +97,7 @@ Bots de élite (opcional, requiere el parche IA)
    activa o desactiva al pulsar JUGAR. Incluye dos mods pequeños: el lanzallamas recibe un
    cargador de 9999, que en la práctica no se acaba (con el infinito los bots no disparaban; tu HUD también muestra el cargador)
    y su IA sigue disparando. Los bots Cazatanques disparan pero casi nunca aciertan (la puntería
-   del mod de bots), así que deja AntiTank fuera de las clases.
+   del mod de bots), así que deja AntiTank fuera de las clases. El rifle del Cazatanques dispara sin bípode, también para el jugador.
 
 Reaparición rápida
    Los soldados y los vehículos vuelven unas tres veces más rápido.

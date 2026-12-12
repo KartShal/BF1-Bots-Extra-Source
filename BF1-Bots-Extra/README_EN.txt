@@ -89,7 +89,7 @@ Elite bots (optional, needs the AI patch)
    (bf1bot_tweaks.ini, section [elite_kits]); the menu only switches them on and off at PLAY.
    Two small mods come with it: the flamethrower gets a magazine of 9999, which in practice never runs out (bots did not fire it
    with the endless one; your HUD shows the magazine too) and its AI keeps firing. Tank Hunter
-   bots fire but hardly ever hit (the bot mod's aiming), so leave AntiTank out of the classes.
+   bots fire but hardly ever hit (the bot mod's aiming), so leave AntiTank out of the classes. The Tank Hunter rifle fires without a bipod, for the player too.
 
 Fast respawn
    Soldiers and vehicles come back about three times faster.
