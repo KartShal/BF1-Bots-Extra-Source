@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
+Version 1.1. This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -44,7 +44,10 @@ HOW TO USE
 5. Press "PLAY".
 
 After changing a tick, press "Install" again (close the game first).
-Fast respawn and the score list work at once, without installing.
+Fast respawn, the score list and the weather work at once, without installing.
+
+The window fits your screen by itself. Drag its edges or corners to make it wider, longer or smaller;
+the square button or a double click on the title makes it fill the screen.
 
 
 THE OPTIONS
@@ -56,6 +59,11 @@ Grenade and gadget cooldown (optional, off by default)
    Grenades and gadgets keep their normal number and come back by themselves after a timer
    (about 20 to 50 seconds), no ammo crate needed. With "Unlimited ammo" also ticked, only
    the guns are unlimited. Bots too. The "Turn all on" button does not tick this one.
+
+"C96 Особый" for the Medic (optional, off by default)
+   A new pistol next to the usual C96: 20 rounds, 600 rounds a minute, looks and sounds like the
+   C96. Unlimited ammo and the weapon settings do not apply to it. Its name shows only in the
+   Russian game.
 
 Sinai Conquest: more vehicles: off / 5-6-5 / 8-9-8
    New vehicle stands at both main bases of Sinai Desert, Conquest only: 5 tanks, 6 planes,
@@ -81,15 +89,15 @@ Elite class armor x2 (optional, off at first)
    game; the value x2 has not been played for long yet.
 
 Elite bots (optional, needs the AI patch)
-   Up to 3 bots per team spawn as Sentry, Flame Trooper, Trench Raider or Infiltrator.
+   Some bots in each team spawn as Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator.
    The tick works only when the community AI patch bf1_bot-Optimize v0.5.21 is installed in
    the game folder AND its file BF1-Bot-Elite-Deploy.fbmod is in this add-on's files\mods
    folder: make it with the patch's "Prepare Elite Resources" tool, it is not in this archive.
-   Classes, number per team and the pause between elite bots are set in the patch's settings
-   (bf1bot_tweaks.ini, section [elite_kits]); the menu only switches them on and off at PLAY.
+   Classes, number per team and the pause between elite bots are set in "Bot behaviour…".
    Two small mods come with it: the flamethrower gets a magazine of 9999, which in practice never runs out (bots did not fire it
-   with the endless one; your HUD shows the magazine too) and its AI keeps firing. Tank Hunter
-   bots fire but hardly ever hit (the bot mod's aiming), so leave AntiTank out of the classes. The Tank Hunter rifle fires without a bipod, for the player too.
+   with the endless one; your HUD shows the magazine too) and its AI keeps firing.
+   The Tank Hunter rifle fires without a bipod, for the player too: before, Tank Hunter bots could
+   not shoot it properly.
 
 Fast respawn
    Soldiers and vehicles come back about three times faster.
@@ -98,11 +106,16 @@ Score, all modes: as in the game / x2 / x3 / x5
    How many points or tickets are needed to win. Team Deathmatch: 100 becomes 200, 300 or 500.
    It is one setting of the game, so it applies to every mode. Tested with x3.
 
+Weather: as in the game / sun / overcast / rain / fog / thick fog / storm
+   The weather of the whole match, from the start. New, not tested in the game yet.
+
 Weapon settings…
    For any gun, elite ones included: magazine, rate of fire, reload and bolt speed, bullet
-   speed, recoil, spread, pellets of shotguns, no overheating. An empty cell means "as in the game". The "Sights" tab
+   speed, recoil, spread, pellets of shotguns, overheating, fire mode (single, automatic, burst). An empty cell means "as in the game". The "Sights" tab
    changes magnification, e.g. every 10x sight becomes 20x. The flamethrower's fire damage can
-   be raised too, and so can the blast damage and radius of the Infiltrator's grenade launcher. Applies on every map, bots too. Press "Install" afterwards: the installer
+   be raised too, and so can the blast damage and radius of the Infiltrator's grenade launcher.
+   Infiltrator artillery: more shells, faster refill, more flares, more strikes at once. Fire mode and
+   artillery are new and not tested in the game yet. Applies on every map, bots too. Press "Install" afterwards: the installer
    builds the weapon mod with your Frosty (a few minutes the first time).
 
 Bot behaviour…

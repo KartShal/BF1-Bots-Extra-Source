@@ -1,6 +1,6 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
+Versión 1.1. Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
 modo Conquista.
 
 
@@ -47,7 +47,10 @@ CÓMO SE USA
 5. Pulsa "JUGAR".
 
 Si cambias una casilla, pulsa "Instalar" otra vez (cierra antes el juego).
-La reaparición rápida y la lista de puntos funcionan al momento, sin instalar.
+La reaparición rápida, la lista de puntos y el clima funcionan al momento, sin instalar.
+
+La ventana se ajusta sola a tu pantalla. Arrastra sus bordes o esquinas para hacerla más ancha, más
+alta o más pequeña; el botón cuadrado o un doble clic en el título la amplía a toda la pantalla.
 
 
 LAS OPCIONES
@@ -60,6 +63,11 @@ Granadas y gadgets con espera (opcional, desactivado al principio)
    (entre unos 20 y 50 segundos), sin caja de munición. Si además marcas "Munición
    ilimitada", solo las armas de fuego son ilimitadas. Bots también. El botón "Activar todo"
    no marca esta casilla.
+
+«C96 Особый» para el Médico (opcional, desactivado al principio)
+   Una pistola nueva junto a la C96 normal: cargador de 20, 600 disparos por minuto, con el aspecto
+   y el sonido de la C96. La munición ilimitada y los ajustes de armas no se aplican a ella. Su
+   nombre solo se ve con el juego en ruso.
 
 Sinaí Conquista: más vehículos: no / 5-6-5 / 8-9-8
    Nuevos puestos de vehículos en las dos bases principales de Desierto del Sinaí, solo en
@@ -88,16 +96,15 @@ Armadura de las clases de élite x2 (opcional, desactivado al principio)
    todavía no se ha jugado mucho tiempo.
 
 Bots de élite (opcional, requiere el parche IA)
-   Hasta 3 bots por equipo salen como Centinela, Lanzallamas, Asaltante o Infiltrado.
+   Parte de los bots de cada equipo sale como Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado.
    La casilla solo funciona si el parche IA de la comunidad bf1_bot-Optimize v0.5.21 está
    instalado en la carpeta del juego Y su archivo BF1-Bot-Elite-Deploy.fbmod está en la carpeta
    files\mods de este complemento: créalo con la herramienta "Prepare Elite Resources" del
    parche, no viene en este archivo. Las clases, el número por equipo y la pausa entre bots de
-   élite se ajustan en el parche (bf1bot_tweaks.ini, sección [elite_kits]); el menú solo los
-   activa o desactiva al pulsar JUGAR. Incluye dos mods pequeños: el lanzallamas recibe un
+   élite se ajustan en "Conducta bots…". Incluye dos mods pequeños: el lanzallamas recibe un
    cargador de 9999, que en la práctica no se acaba (con el infinito los bots no disparaban; tu HUD también muestra el cargador)
-   y su IA sigue disparando. Los bots Cazatanques disparan pero casi nunca aciertan (la puntería
-   del mod de bots), así que deja AntiTank fuera de las clases. El rifle del Cazatanques dispara sin bípode, también para el jugador.
+   y su IA sigue disparando. El rifle del Cazatanques dispara sin bípode, también para el jugador:
+   antes los bots Cazatanques no podían dispararlo bien.
 
 Reaparición rápida
    Los soldados y los vehículos vuelven unas tres veces más rápido.
@@ -106,12 +113,18 @@ Puntos, cada modo: como el juego / x2 / x3 / x5
    Cuántos puntos o tiques hacen falta para ganar. Duelo por equipos: 100 pasa a 200, 300 o 500.
    Es un solo ajuste del juego, así que vale para todos los modos. Probado con x3.
 
+Clima: como el juego / sol / nublado / lluvia / niebla / niebla densa / tormenta
+   El clima de toda la partida, desde el inicio. Nuevo, aún sin probar en el juego.
+
 Ajustar armas…
    Para cualquier arma, también las de élite: cargador, cadencia, velocidad de recarga y
-   de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sin sobrecalentamiento. Una celda vacía
+   de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sobrecalentamiento, modo de fuego
+   (tiro a tiro, automático, ráfaga). Una celda vacía
    significa "como el juego". La pestaña "Miras" cambia el aumento: por ejemplo, todas las
    miras 10x pasan a 20x. También se puede subir el daño del fuego del lanzallamas
-   y el daño y radio de explosión del lanzagranadas del Infiltrado. Vale en
+   y el daño y radio de explosión del lanzagranadas del Infiltrado.
+   Artillería del Infiltrado: más proyectiles, recarga más rápida, más bengalas, más ataques a la vez.
+   El modo de fuego y la artillería son nuevos y aún no se han probado en el juego. Vale en
    todos los mapas, también para los bots. Después pulsa "Instalar": el instalador crea el mod
    de armas con tu Frosty (unos minutos la primera vez).
 
