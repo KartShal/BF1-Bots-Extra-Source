@@ -647,9 +647,21 @@ internal class DarkWindow : Window {
     readonly TextBlock kicker, heading, subtitle;
     readonly ContentControl body = new ContentControl();
     public readonly StackPanel HeaderRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+    // Screen size for checks (--area=WxH in Menu.cs). Empty = the real screen.
+    public static Size TestArea;
+    readonly Rect area;
+
+    // The place for a window on the screen under the cursor, in WPF units.
+    static Rect ScreenArea() {
+        if (TestArea.Width > 0) return new Rect(TestArea);
+        var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+        double scale = SystemParameters.PrimaryScreenWidth / System.Windows.Forms.Screen.PrimaryScreen.Bounds.Width;
+        return new Rect(screen.X * scale, screen.Y * scale, screen.Width * scale, screen.Height * scale);
+    }
 
     // big: the tall banner of the main window. dialog: Esc closes it.
     public DarkWindow(bool big, bool dialog) {
+        area = ScreenArea();
         WindowStyle = WindowStyle.None;
         ResizeMode = big ? ResizeMode.CanMinimize : ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -699,7 +711,14 @@ internal class DarkWindow : Window {
         DockPanel.SetDock(banner, Dock.Top);
         root.Children.Add(banner);
         root.Children.Add(body);
-        Content = new Border { BorderBrush = Ui.Hex("#2A2C31"), BorderThickness = new Thickness(1), Background = Ui.Back, Child = root };
+        // Shrinks the whole window when the screen is smaller than the window.
+        Content = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = area.Width - 16, MaxHeight = area.Height - 16, Child = new Border { BorderBrush = Ui.Hex("#2A2C31"), BorderThickness = new Thickness(1), Background = Ui.Back, Child = root } };
+
+        // The window may grow after it is opened: keep its bottom on the screen.
+        SizeChanged += (s, e) => {
+            if (IsLoaded && WindowStartupLocation != WindowStartupLocation.Manual && area.Contains(new Point(Left + ActualWidth / 2, Top + 20)) && Top + ActualHeight > area.Bottom)
+                Top = Math.Max(area.Top, area.Bottom - ActualHeight);
+        };
 
         if (dialog) PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
     }

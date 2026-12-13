@@ -16,13 +16,22 @@ using Microsoft.Win32;
 internal static class Program {
     [STAThread]
     static void Main(string[] args) {
+        // --area=WxH: pretend the screen has that size, for checks of small screens.
+        List<string> rest = new List<string>();
+        foreach (string a in args) {
+            if (a.StartsWith("--area=")) {
+                string[] wh = a.Substring(7).Split('x');
+                DarkWindow.TestArea = new Size(int.Parse(wh[0]), int.Parse(wh[1]));
+            } else rest.Add(a);
+        }
+        args = rest.ToArray();
         Ui.Init();
         // The program is built into files\work; the add-on lives one level above.
         string files = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         // Pictures of windows must not change the player's saved choices.
         SettingsWindow.NoSave = args.Length >= 2 && args[0].StartsWith("--screenshot");
         SettingsWindow menu = new SettingsWindow(files);
-        // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab]
+        // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab] [--area=WxH]
         if (args.Length >= 2 && args[0].StartsWith("--screenshot")) {
             Window shot = menu;
             if (args[0] == "--screenshot-servers") shot = new ServersWindow(menu, 0);

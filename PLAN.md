@@ -213,3 +213,21 @@
 - Запуск 3: погода «густой туман», предел 40. В журнале `weather=4`, издалека не стреляют.
 - Запуск 4: раненые 100 %. Смотреть, не застревают ли и не пустеют ли точки; в журнале растёт `started`, `no_route` мало.
 - Откат: вернуть сохранённый `dinput8.dll`.
+
+# Отдельно: меню не помещается на маленький экран
+
+Обращение № 1 в репозитории для скачивания (11 декабря): на небольшом экране кнопки «Установить» и «ИГРАТЬ» уходят за нижний край, уменьшить окно нельзя. Причина: `DarkWindow` берёт размер по содержимому и не сверяется с экраном.
+
+## [x] М1. Окна меню уменьшаются под экран
+- Файлы: `BF1-Bots-Extra/files/Ui.cs`, `BF1-Bots-Extra/files/Menu.cs` (изменить). Компилятор Windows понимает только C# 5: без `$""`, `?.`, `=>` у методов и свойств.
+- Шаги в `Ui.cs`, класс `DarkWindow`:
+  1. Поле `public static Size TestArea;` (комментарий: размер экрана для проверок, пусто = настоящий экран) и `readonly Rect area;`.
+  2. `static Rect ScreenArea()` — место под окно на мониторе, где курсор, в единицах WPF. Если `TestArea.Width > 0` — `new Rect(TestArea)`. Иначе `System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea`, все четыре числа умножить на `SystemParameters.PrimaryScreenWidth / System.Windows.Forms.Screen.PrimaryScreen.Bounds.Width`. Имена писать полностью, `using System.Windows.Forms` не добавлять.
+  3. В начале конструктора `area = ScreenArea();`.
+  4. Рамку, которая сейчас присваивается в `Content`, положить в `Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = area.Width - 16, MaxHeight = area.Height - 16, Child = рамка }`, а `Viewbox` — в `Content`.
+  5. В `SizeChanged` окна: если `IsLoaded`, `WindowStartupLocation != WindowStartupLocation.Manual`, `area.Contains(new Point(Left + ActualWidth / 2, Top + 20))` и `Top + ActualHeight > area.Bottom`, то `Top = Math.Max(area.Top, area.Bottom - ActualHeight);` (окно подросло после открытия — не уводить низ за экран).
+- Шаги в `Menu.cs`, `Program.Main`: в самом начале, до `SettingsWindow.NoSave`, найти аргумент вида `--area=1366x728`, записать его в `DarkWindow.TestArea` и убрать из `args` (остальные аргументы по местам не сдвигать). Дополнить комментарий про `--screenshot` словом `[--area=WxH]`.
+- Не трогать: размеры карточек и окон, стили, `Ui.Snapshot`, другие файлы. Не коммитить. `Menu.exe` без `--screenshot` не запускать.
+- Проверка: сборка строкой `csc` из `START.bat` с выводом во временную папку, выход 0, без новых предупреждений.
+- Готово, когда: снимки всех окон с `--area=1366x728` не больше 1350×712 и показывают окно целиком, а с `--area=3840x2100` совпадают по размеру со снимками до правки.
+- Итог (13 декабря): при 1366×728 все пять окон высотой 712 точек и видны целиком, при 3840×2100 размеры как до правки. Живое окно открывается и закрывается. На настоящем маленьком экране не проверено.
