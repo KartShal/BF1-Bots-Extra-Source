@@ -262,10 +262,7 @@ internal sealed class WeaponsWindow : DarkWindow {
         tabs.Items.Add(new TabItem { Header = Say("Оружие", "Weapons", "Armas"), Content = BuildWeapons() });
         tabs.Items.Add(new TabItem { Header = Say("Прицелы", "Sights", "Miras"), Content = BuildSights() });
 
-        StackPanel root = new StackPanel { Width = 1282, Margin = new Thickness(24, 18, 24, 20) };
-        root.Children.Add(tabs);
-        root.Children.Add(BuildButtons());
-        Body = root;
+        Body = new GrowStack { Width = 1282, Margin = new Thickness(24, 18, 24, 20) }.Add(tabs, true).Add(BuildButtons());
     }
 
     // Selects a tab (0 weapons, 1 sights); used for screenshots.
@@ -279,7 +276,7 @@ internal sealed class WeaponsWindow : DarkWindow {
 
     // ---- weapons tab ----------------------------------------------------------------------------------
 
-    private StackPanel BuildWeapons() {
+    private GrowStack BuildWeapons() {
         List<string> kinds = new List<string> { Say("Все", "All", "Todas") };
         for (int i = 0; i < WeaponCatalog.Kinds.Length; i++) kinds.Add(WeaponCatalog.KindNames[i][language]);
         kindBox = Ui.Combo(kinds, 0);
@@ -289,15 +286,15 @@ internal sealed class WeaponsWindow : DarkWindow {
         TextBlock hint = Ui.Note(Say("Пустая клетка — как в игре. Перезарядка, затвор и скорость пули: ×2 — вдвое быстрее. Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем. Перегрев: ×2 — вдвое больше выстрелов до перегрева, ×0,5 — вдвое меньше, 0 — без перегрева. Взрыв и радиус: только у взрывных снарядов.",
                                      "Empty cell = as in the game. Reload, bolt and bullet speed: ×2 = twice as fast. Recoil and spread: ×0.5 = half, 0 = none. Overheat: ×2 = twice as many shots before it overheats, ×0.5 = half, 0 = no overheat. Blast and radius: explosive rounds only.",
                                      "Celda vacía = como el juego. Recarga, cerrojo y velocidad de bala: ×2 = el doble de rápido. Retroceso y dispersión: ×0,5 = la mitad, 0 = nada. Sobrecalentamiento: ×2 = el doble de disparos antes de sobrecalentarse, ×0,5 = la mitad, 0 = sin sobrecalentar. Explosión y radio: solo proyectiles explosivos."));
-        hint.Width = 760;
         hint.Margin = new Thickness(24, 0, 0, 0);
         hint.VerticalAlignment = VerticalAlignment.Center;
-        StackPanel top = Ui.Row(kindLabel, kindBox, hint);
+        DockPanel top = new DockPanel();
+        foreach (UIElement e in new UIElement[] { kindLabel, kindBox, hint }) top.Children.Add(e);
 
         rows = new StackPanel();
         ScrollViewer scroll = new ScrollViewer {
-            Height = 380, Margin = new Thickness(0, 8, 0, 0),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Margin = new Thickness(0, 8, 0, 0),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = rows
         };
 
@@ -357,12 +354,12 @@ internal sealed class WeaponsWindow : DarkWindow {
 
         kindBox.SelectionChanged += delegate { FillRows(); };
         FillRows();
-        return Ui.Stack(top, BuildHeader(), scroll, statusText, flame, artillery, artilleryHint);
+        return new GrowStack().Add(top).Add(BuildHeader()).Add(scroll, true, 388).Add(statusText).Add(flame).Add(artillery).Add(artilleryHint);
     }
 
     private Grid ColumnGrid() {
         Grid g = new Grid();
-        foreach (double width in ColWidths) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+        foreach (double width in ColWidths) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
         return g;
     }
 
@@ -391,6 +388,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             };
             g.Children.Add(Ui.At(t, c));
         }
+        g.Margin = new Thickness(0, 0, 10, 0);    // above the scroll bar of the rows
         return new Border { Background = HeadStrip, CornerRadius = new CornerRadius(4), Child = g };
     }
 
@@ -645,18 +643,18 @@ internal sealed class WeaponsWindow : DarkWindow {
 
     // ---- sights tab -----------------------------------------------------------------------------------
 
-    private StackPanel BuildSights() {
+    private GrowStack BuildSights() {
         TextBlock hint = Ui.Note(Say("Новая кратность действует на все стволы с таким прицелом. Чувствительность мыши в прицеле пересчитывается сама.",
                                      "The new magnification applies to every gun with that sight. Mouse sensitivity in the sight is adjusted for you.",
                                      "El nuevo aumento vale para todas las armas con esa mira. La sensibilidad del ratón se ajusta sola."));
         zoomRows = new StackPanel();
         FillZooms();
         ScrollViewer scroll = new ScrollViewer {
-            Height = 522, Margin = new Thickness(0, 8, 0, 0),
+            Margin = new Thickness(0, 8, 0, 0),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = zoomRows
         };
-        return Ui.Stack(hint, scroll);
+        return new GrowStack().Add(hint).Add(scroll, true, 592);
     }
 
     private void FillZooms() {

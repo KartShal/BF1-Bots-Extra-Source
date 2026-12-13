@@ -3,14 +3,17 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Threading;
 
 internal static class Ui {
@@ -141,6 +144,11 @@ internal static class Ui {
         window.Top = -30000;
         window.ShowInTaskbar = false;
         window.Show();
+        if (DarkWindow.TestSize.Width > 0) {
+            window.SizeToContent = SizeToContent.Manual;
+            window.Width = DarkWindow.TestSize.Width;
+            window.Height = DarkWindow.TestSize.Height;
+        }
         DoEvents();
         window.UpdateLayout();
         DoEvents();
@@ -642,6 +650,87 @@ internal sealed class Spinner : Border {
     }
 }
 
+// A column of elements. Extra height goes to the elements added with grow = true.
+internal sealed class GrowStack : Panel {
+    readonly Dictionary<UIElement, double> growing = new Dictionary<UIElement, double>();
+    double[] heights = new double[0];
+
+    // basis: the height a growing list starts from (NaN = as tall as its content).
+    public GrowStack Add(UIElement element, bool grow = false, double basis = double.NaN) {
+        if (grow) growing[element] = basis;
+        Children.Add(element);
+        return this;
+    }
+
+    protected override Size MeasureOverride(Size space) {
+        double width = 0, sum = 0;
+        heights = new double[Children.Count];
+        for (int i = 0; i < heights.Length; i++) {
+            double basis;
+            bool list = growing.TryGetValue(Children[i], out basis) && !double.IsNaN(basis);
+            Children[i].Measure(new Size(space.Width, list ? basis : double.PositiveInfinity));
+            heights[i] = list ? basis : Children[i].DesiredSize.Height;
+            width = Math.Max(width, Children[i].DesiredSize.Width);
+            sum += heights[i];
+        }
+        double extra = double.IsInfinity(space.Height) || growing.Count == 0 ? 0 : (space.Height - sum) / growing.Count;
+        if (extra > 0.01)
+            for (int i = 0; i < heights.Length; i++)
+                if (growing.ContainsKey(Children[i])) Children[i].Measure(new Size(space.Width, heights[i] += extra));
+        return new Size(width, extra > 0.01 ? space.Height : sum);
+    }
+
+    protected override Size ArrangeOverride(Size size) {
+        double y = 0;
+        for (int i = 0; i < heights.Length; i++) {
+            Children[i].Arrange(new Rect(0, y, size.Width, heights[i]));
+            y += heights[i];
+        }
+        return size;
+    }
+}
+
+// Fits the content of a window into any window size. The content is zoomed as far as both sides allow;
+// the side with room left gets a longer layout (wider cards, longer lists), so nothing is ever cut off.
+internal sealed class FitBox : Decorator {
+    readonly ScaleTransform zoom = new ScaleTransform(1, 1);
+    double tallest;
+    Size inner;                     // the size of the content before the zoom
+    public double DesignWidth;      // the width the content is drawn for
+    public Size Largest;            // the place on the screen, limits the size before the player changes it
+    public Func<bool> Free;         // true while the window follows its content
+
+    protected override Size MeasureOverride(Size space) {
+        if (Child == null) return new Size();
+        Child.RenderTransform = zoom;
+        Child.Measure(new Size(DesignWidth, double.PositiveInfinity));
+        double height = Child.DesiredSize.Height;
+        bool free = Free();
+        // After the player has set the size, a shorter text must not change the zoom.
+        tallest = free ? height : Math.Max(tallest, height);
+        if (free) {
+            double s = Math.Min(1, Math.Min(Largest.Width / DesignWidth, Largest.Height / height));
+            space = new Size(DesignWidth * s, height * s);
+        }
+        Fit(space);
+        return space;
+    }
+
+    void Fit(Size size) {
+        double s = Math.Max(0.1, Math.Min(size.Width / DesignWidth, size.Height / tallest));
+        zoom.ScaleX = zoom.ScaleY = s;
+        inner = new Size(size.Width / s, size.Height / s);
+        Child.Measure(inner);
+    }
+
+    protected override Size ArrangeOverride(Size size) {
+        if (Child == null) return size;
+        if (Math.Abs(inner.Width * zoom.ScaleX - size.Width) > 0.5 || Math.Abs(inner.Height * zoom.ScaleY - size.Height) > 0.5) Fit(size);
+        Child.Arrange(new Rect(inner));
+        return size;
+    }
+}
+
 // Every window of the menu: no Windows frame, an own dark title strip that can be dragged, and a body.
 internal class DarkWindow : Window {
     readonly TextBlock kicker, heading, subtitle;
@@ -649,7 +738,10 @@ internal class DarkWindow : Window {
     public readonly StackPanel HeaderRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
     // Screen size for checks (--area=WxH in Menu.cs). Empty = the real screen.
     public static Size TestArea;
+    // Window size for checks (--size=WxH), as if the player had set it.
+    public static Size TestSize;
     readonly Rect area;
+    readonly FitBox fit;
 
     // The place for a window on the screen under the cursor, in WPF units.
     static Rect ScreenArea() {
@@ -660,10 +752,11 @@ internal class DarkWindow : Window {
     }
 
     // big: the tall banner of the main window. dialog: Esc closes it.
-    public DarkWindow(bool big, bool dialog) {
+    // resizable: the player can drag the edges, maximise the window and restore it.
+    public DarkWindow(bool big, bool dialog, bool resizable = true) {
         area = ScreenArea();
         WindowStyle = WindowStyle.None;
-        ResizeMode = big ? ResizeMode.CanMinimize : ResizeMode.NoResize;
+        ResizeMode = resizable ? ResizeMode.CanResize : ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
         Background = Ui.Back;
         Foreground = Ui.Text;
@@ -699,24 +792,41 @@ internal class DarkWindow : Window {
             minimise.Click += (s, e) => WindowState = WindowState.Minimized;
             chrome.Children.Add(minimise);
         }
+        if (resizable) {
+            Button maximise = new Button { Content = "☐", Style = (Style)Application.Current.FindResource("Chrome") };
+            maximise.Click += (s, e) => ToggleMaximised();
+            StateChanged += (s, e) => maximise.Content = WindowState == WindowState.Maximized ? "❐" : "☐";
+            chrome.Children.Add(maximise);
+        }
         Button close = new Button { Content = "✕", Style = (Style)Application.Current.FindResource("Chrome") };
         close.Click += (s, e) => Close();
         chrome.Children.Add(close);
         banner.Children.Add(chrome);
         HeaderRight.Margin = new Thickness(0, 0, 18, big ? 14 : 12);
         banner.Children.Add(HeaderRight);
-        banner.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { } };
+        banner.MouseLeftButtonDown += (s, e) => { if (resizable && e.ClickCount == 2) ToggleMaximised(); else if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { } };
 
         DockPanel root = new DockPanel();
         DockPanel.SetDock(banner, Dock.Top);
         root.Children.Add(banner);
         root.Children.Add(body);
-        // Shrinks the whole window when the screen is smaller than the window.
-        Content = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = area.Width - 16, MaxHeight = area.Height - 16, Child = new Border { BorderBrush = Ui.Hex("#2A2C31"), BorderThickness = new Thickness(1), Background = Ui.Back, Child = root } };
+        fit = new FitBox {
+            Largest = new Size(area.Width - 16, area.Height - 16), Free = () => SizeToContent != SizeToContent.Manual,
+            Child = new Border { BorderBrush = Ui.Hex("#2A2C31"), BorderThickness = new Thickness(1), Background = Ui.Back, Child = root }
+        };
+        Content = fit;
+        if (resizable) {
+            WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false });
+            SourceInitialized += (s, e) => {
+                HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(KeepTaskbar);
+                InvalidateMeasure();    // the first size still counts the removed Windows frame
+            };
+        }
+
 
         // The window may grow after it is opened: keep its bottom on the screen.
         SizeChanged += (s, e) => {
-            if (IsLoaded && WindowStartupLocation != WindowStartupLocation.Manual && area.Contains(new Point(Left + ActualWidth / 2, Top + 20)) && Top + ActualHeight > area.Bottom)
+            if (IsLoaded && SizeToContent != SizeToContent.Manual && WindowStartupLocation != WindowStartupLocation.Manual && area.Contains(new Point(Left + ActualWidth / 2, Top + 20)) && Top + ActualHeight > area.Bottom)
                 Top = Math.Max(area.Top, area.Bottom - ActualHeight);
         };
 
@@ -732,7 +842,37 @@ internal class DarkWindow : Window {
         subtitle.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public UIElement Body { set { body.Content = value; } }
+    // The Width of the body is the width it is drawn for; the window may become narrower or wider.
+    public FrameworkElement Body {
+        set {
+            fit.DesignWidth = value.Width + value.Margin.Left + value.Margin.Right + 2;
+            MinWidth = Math.Min(fit.DesignWidth * 0.5, area.Width - 16);
+            MinHeight = 120;
+            value.Width = double.NaN;
+            body.Content = value;
+        }
+    }
+
+    void ToggleMaximised() { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; }
+
+    // ---- a maximised window without a frame would cover the taskbar: give it the free part of the screen ----
+
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct Monitor { public int Size; public Box Whole, Work; public int Flags; }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref Monitor info);
+
+    static IntPtr KeepTaskbar(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled) {
+        if (message != 0x24) return IntPtr.Zero;    // WM_GETMINMAXINFO
+        Monitor m = new Monitor { Size = Marshal.SizeOf(typeof(Monitor)) };
+        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref m)) return IntPtr.Zero;
+        // MINMAXINFO: reserved, max size, max position, ... (pairs of 32-bit numbers)
+        Marshal.WriteInt32(l, 8, m.Work.Right - m.Work.Left);
+        Marshal.WriteInt32(l, 12, m.Work.Bottom - m.Work.Top);
+        Marshal.WriteInt32(l, 16, m.Work.Left - m.Whole.Left);
+        Marshal.WriteInt32(l, 20, m.Work.Top - m.Whole.Top);
+        return IntPtr.Zero;
+    }
 }
 
 internal enum DialogKind { Info, Warning, YesNo, OkCancel }
@@ -748,7 +888,7 @@ internal static class Dialog {
     }
 
     public static bool Show(Window owner, string text, string title, DialogKind kind) {
-        DarkWindow w = new DarkWindow(false, true);
+        DarkWindow w = new DarkWindow(false, true, false);
         w.Heading = title;
         if (owner != null && owner.IsVisible) w.Owner = owner; else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         bool answer = false;

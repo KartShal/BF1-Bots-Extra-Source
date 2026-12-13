@@ -204,18 +204,17 @@ internal sealed class BehaviourWindow : DarkWindow {
             Line(Say("Как часто садятся за орудия, %", "How often they man fixed guns, %", "Frecuencia con que usan cañones fijos, %"), guns),
             Line(Say("Боты возрождаются позже на, с", "Bots respawn later by, s", "Los bots reaparecen más tarde, s"), botRespawn)));
 
-        Grid cards = Ui.Columns(1, 1, 1);
-        for (int i = 0; i < 4; i++) cards.RowDefinitions.Add(new RowDefinition());
-        cards.Margin = new Thickness(12, 12, 12, 0);
-        cards.Children.Add(Ui.At(damageCard, 0, 0));
-        cards.Children.Add(Ui.At(bansCard, 1, 0));
-        cards.Children.Add(Ui.At(fightCard, 2, 0));
-        cards.Children.Add(Ui.At(classesCard, 0, 1));
-        cards.Children.Add(Ui.At(vehiclesCard, 1, 1));
-        cards.Children.Add(Ui.At(gunsCard, 2, 1));
-        cards.Children.Add(Ui.At(sidesCard, 0, 2, 2));
-        cards.Children.Add(Ui.At(namesCard, 2, 2));
-        cards.Children.Add(Ui.At(eliteCard, 0, 3, 3));
+        Grid[] lines = { Ui.Columns(1, 1, 1), Ui.Columns(1, 1, 1), Ui.Columns(1, 1, 1), Ui.Columns(1) };
+        foreach (Grid line in lines) line.Margin = new Thickness(12, line == lines[0] ? 12 : 0, 12, 0);
+        lines[0].Children.Add(Ui.At(damageCard, 0));
+        lines[0].Children.Add(Ui.At(bansCard, 1));
+        lines[0].Children.Add(Ui.At(fightCard, 2));
+        lines[1].Children.Add(Ui.At(classesCard, 0));
+        lines[1].Children.Add(Ui.At(vehiclesCard, 1));
+        lines[1].Children.Add(Ui.At(gunsCard, 2));
+        lines[2].Children.Add(Ui.At(sidesCard, 0, 0, 2));
+        lines[2].Children.Add(Ui.At(namesCard, 2));
+        lines[3].Children.Add(eliteCard);
 
         // Buttons
         Button save = Ui.Primary(Say("Сохранить", "Save", "Guardar"), null);
@@ -235,10 +234,9 @@ internal sealed class BehaviourWindow : DarkWindow {
         actions.HorizontalAlignment = HorizontalAlignment.Right;
         actions.Margin = new Thickness(12, 4, 12, 12);
 
-        StackPanel body = new StackPanel { Width = 1190 };
-        body.Children.Add(cards);
-        body.Children.Add(actions);
-        Body = body;
+        GrowStack body = new GrowStack { Width = 1190 };
+        foreach (Grid line in lines) body.Add(line, true);
+        Body = body.Add(actions);
 
         foreach (FrameworkElement c in new FrameworkElement[] { dealt, taken, between, tanks, planes, horses, weights[0], weights[1], weights[2], weights[3], shotguns, flares, mortar, wires, names, history, side, eliteCount, eliteCooldown, elites[0], elites[1], elites[2], elites[3], elites[4], grenades, shotgunDelay, smoke, flak, guns, botRespawn })
             loaded[c] = State(c);

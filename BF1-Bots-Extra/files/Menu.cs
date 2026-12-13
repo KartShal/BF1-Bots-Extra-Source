@@ -16,12 +16,13 @@ using Microsoft.Win32;
 internal static class Program {
     [STAThread]
     static void Main(string[] args) {
-        // --area=WxH: pretend the screen has that size, for checks of small screens.
+        // --area=WxH: pretend the screen has that size, for checks of small screens; --size=WxH: the window has that size.
         List<string> rest = new List<string>();
         foreach (string a in args) {
-            if (a.StartsWith("--area=")) {
+            if (a.StartsWith("--area=") || a.StartsWith("--size=")) {
                 string[] wh = a.Substring(7).Split('x');
-                DarkWindow.TestArea = new Size(int.Parse(wh[0]), int.Parse(wh[1]));
+                Size size = new Size(int.Parse(wh[0]), int.Parse(wh[1]));
+                if (a.StartsWith("--area=")) DarkWindow.TestArea = size; else DarkWindow.TestSize = size;
             } else rest.Add(a);
         }
         args = rest.ToArray();
@@ -31,7 +32,7 @@ internal static class Program {
         // Pictures of windows must not change the player's saved choices.
         SettingsWindow.NoSave = args.Length >= 2 && args[0].StartsWith("--screenshot");
         SettingsWindow menu = new SettingsWindow(files);
-        // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab] [--area=WxH]
+        // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab] [--area=WxH] [--size=WxH]
         if (args.Length >= 2 && args[0].StartsWith("--screenshot")) {
             Window shot = menu;
             if (args[0] == "--screenshot-servers") shot = new ServersWindow(menu, 0);
@@ -241,14 +242,14 @@ internal sealed class SettingsWindow : DarkWindow {
             FolderRow(T("Игра", "Game", "Juego"), game, "BF1OFFLINE.exe"),
             FolderRow(T("Frosty", "Frosty", "Frosty"), frosty, "FrostyModManager.exe")));
 
-        Grid cards = Ui.Columns(1, 1);
-        for (int i = 0; i < 3; i++) cards.RowDefinitions.Add(new RowDefinition());
-        cards.Margin = new Thickness(12, 12, 12, 0);
-        cards.Children.Add(Ui.At(weapons, 0, 0));
-        cards.Children.Add(Ui.At(vehicles, 1, 0));
-        cards.Children.Add(Ui.At(elite, 0, 1));
-        cards.Children.Add(Ui.At(match, 1, 1));
-        cards.Children.Add(Ui.At(folders, 0, 2, 2));
+        Grid row1 = Ui.Columns(1, 1), row2 = Ui.Columns(1, 1);
+        row1.Margin = new Thickness(12, 12, 12, 0);
+        row1.Children.Add(Ui.At(weapons, 0));
+        row1.Children.Add(Ui.At(vehicles, 1));
+        row2.Margin = new Thickness(12, 0, 12, 0);
+        row2.Children.Add(Ui.At(elite, 0));
+        row2.Children.Add(Ui.At(match, 1));
+        folders.Margin = new Thickness(18, 6, 18, 6);
 
         // Status and actions
         status = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold };
@@ -271,12 +272,7 @@ internal sealed class SettingsWindow : DarkWindow {
         more.Children.Add(Ui.At(Press(T("Включить всё", "Turn all on", "Activar todo"), () => Everything(true)), 1));
         more.Children.Add(Ui.At(Press(T("Как в игре", "Original game", "Como el juego"), () => Everything(false)), 2));
 
-        StackPanel body = new StackPanel { Width = 780 };
-        body.Children.Add(cards);
-        body.Children.Add(statusBox);
-        body.Children.Add(actions);
-        body.Children.Add(more);
-        Body = body;
+        Body = new GrowStack { Width = 780 }.Add(row1, true).Add(row2, true).Add(folders).Add(statusBox).Add(actions).Add(more);
     }
 
     DockPanel FolderRow(string[] name, TextBox box, string need) {

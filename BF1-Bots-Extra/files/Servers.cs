@@ -93,9 +93,9 @@ internal sealed class ServersWindow : DarkWindow {
         start.IsSelected = true;
     }
 
-    UIElement Build() {
+    Grid Build() {
         // Left: maps with their modes.
-        tree = new TreeView { Width = 300, Height = 480 };
+        tree = new TreeView();
         foreach (string[] map in Maps) {
             TreeViewItem node = new TreeViewItem();
             foreach (char letter in map[3]) node.Items.Add(new TreeViewItem { Tag = map[0] + "." + letter });
@@ -178,16 +178,16 @@ internal sealed class ServersWindow : DarkWindow {
         bottom.HorizontalAlignment = HorizontalAlignment.Right;
         bottom.Margin = new Thickness(0, 12, 0, 0);
 
-        StackPanel right = Ui.Stack(title, state, card, forget, play, playNote, bottom);
-        right.Width = 454;
+        GrowStack left = new GrowStack().Add(tree, true, 480);
+        GrowStack right = new GrowStack().Add(title).Add(state).Add(card, true).Add(forget).Add(play).Add(playNote).Add(bottom);
 
-        Grid grid = new Grid { Margin = new Thickness(22, 20, 22, 22) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
+        Grid grid = new Grid { Width = 776, Margin = new Thickness(22, 20, 22, 22) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(tree, 0);
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(454, GridUnitType.Star) });
+        Grid.SetColumn(left, 0);
         Grid.SetColumn(right, 2);
-        grid.Children.Add(tree);
+        grid.Children.Add(left);
         grid.Children.Add(right);
         return grid;
     }
