@@ -175,6 +175,51 @@ internal sealed class Ebx {
         throw new InvalidDataException("no object " + index);
     }
 
+    // Where each number, enum and flag of the file is stored: the same paths as Tool.Floats -> offset in the file.
+    // Read from the file's own field tables, so nothing has to be searched for.
+    public Dictionary<string, int> Places() {
+        var found = new Dictionary<string, int>();
+        List<int> starts = ObjectStarts();
+        int dataAt = BitConverter.ToInt32(header, 4) + strings.Length;
+        for (int n = 0; n < starts.Count - 1; n++) {
+            int c = ClassOfObject(n);
+            int start = starts[n] + ((int)((dynamic)ClassTypes[c]).Alignment == 4 ? -8 : 0);
+            PlacesOf(c, data, dataAt, start, ClassName(c) + "#" + n, found);
+        }
+        return found;
+    }
+
+    void PlacesOf(int cls, byte[] part, int partAt, int start, string path, Dictionary<string, int> found) {
+        dynamic c = ClassTypes[cls];
+        for (int i = 0; i < (int)c.FieldCount; i++) {
+            dynamic x = FieldTypes[(int)c.FieldIndex + i];
+            EbxFieldType type = (EbxFieldType)x.DebugType;
+            Place(type, (int)x.ClassRef, part, partAt, start + (type == EbxFieldType.Inherited ? 0 : (int)x.DataOffset), path, "." + (string)x.Name, found);
+        }
+    }
+
+    void Place(EbxFieldType type, int cls, byte[] part, int partAt, int at, string path, string name, Dictionary<string, int> found) {
+        switch (type) {
+            case EbxFieldType.Inherited: PlacesOf(cls, part, partAt, at, path, found); break;      // the base class, same object
+            case EbxFieldType.Struct: PlacesOf(cls, part, partAt, at, path + name, found); break;
+            case EbxFieldType.Float32: case EbxFieldType.Int32: case EbxFieldType.UInt32: case EbxFieldType.Enum: case EbxFieldType.Boolean:
+                found[path + name] = partAt + at;
+                break;
+            case EbxFieldType.Array:
+                uint[] array = Arrays[(int)BitConverter.ToUInt32(part, at)];
+                if (array[1] == 0) break;
+                dynamic element = FieldTypes[(int)((dynamic)ClassTypes[(int)array[2]]).FieldIndex];
+                EbxFieldType kind = (EbxFieldType)element.DebugType;
+                int size = 4;
+                if (kind == EbxFieldType.Boolean) size = 1;
+                else if (kind == EbxFieldType.Struct) { dynamic s = ClassTypes[(int)element.ClassRef]; size = Up((int)s.Size, (int)s.Alignment); }
+                int arraysAt = BitConverter.ToInt32(header, 4) + strings.Length + data.Length;
+                for (int i = 0; i < array[1]; i++)
+                    Place(kind, (int)element.ClassRef, arrayData, arraysAt, (int)array[0] + i * size, path, name + "[" + i + "]", found);
+                break;
+        }
+    }
+
     public uint ReadU32(int at) { return BitConverter.ToUInt32(data, at); }
     public void WriteBytes(int at, byte[] value) { value.CopyTo(data, at); }
 
@@ -337,6 +382,42 @@ internal static class Tool {
             found[changed[0]] = at;
         }
         return found;
+    }
+
+    // The places of the wanted values from the file's own field tables, without a search.
+    // Null when a place is missing, does not hold the current value, two values share it, or anything fails.
+    static Dictionary<string, int> QuickPlaces(byte[] original, Dictionary<string, object> before, ICollection<string> wanted) {
+        try {
+            Dictionary<string, int> all = new Ebx(original).Places();
+            var found = new Dictionary<string, int>();
+            var used = new HashSet<int>();
+            foreach (string path in wanted) {
+                int at;
+                if (!before.ContainsKey(path) || !all.TryGetValue(path, out at)) return null;
+                byte[] now = Bytes(before[path]);
+                if (at < 0 || at + now.Length > original.Length) return null;
+                if (!original.Skip(at).Take(now.Length).SequenceEqual(now)) return null;
+                if (!used.Add(at)) return null;
+                found[path] = at;
+            }
+            return found;
+        }
+        catch (Exception) { return null; }
+    }
+
+    // Writes the new values into a copy of the original bytes, parses it again and checks both. Returns the new bytes.
+    static byte[] Patched(byte[] original, Dictionary<string, object> before, Dictionary<string, object> target, Dictionary<string, int> places, out EbxAsset result) {
+        Need(places.Count == target.Count, string.Format("found {0} of {1} values", places.Count, target.Count));
+        byte[] patched = (byte[])original.Clone();
+        foreach (var pair in target) Bytes(pair.Value).CopyTo(patched, places[pair.Key]);
+        IList a, b;
+        result = Parse(patched, out a, out b);
+        Dictionary<string, object> after = Floats(result);
+        Need(after.Count == before.Count, "value count changed");
+        object expected;
+        foreach (var pair in before)
+            Need(after[pair.Key].Equals(target.TryGetValue(pair.Key, out expected) ? expected : pair.Value), "wrong value of " + pair.Key);
+        return patched;
     }
 
     static byte[] Bytes(object v) {
@@ -651,21 +732,23 @@ internal static class Tool {
                     }
                 }
                 if (target.Count == 0 && !grown) continue;
-                // Numbers are found by their values, bools (one byte each) by flipping bytes.
-                var numbers = new HashSet<string>(target.Keys.Where(k => !(target[k] is bool)));
-                var flags = new HashSet<string>(target.Keys.Where(k => target[k] is bool));
-                Dictionary<string, int> places = Offsets(original, before, numbers);
-                foreach (var kv in FlagOffsets(original, before, flags)) places[kv.Key] = kv.Value;
-                Need(places.Count == target.Count, string.Format("found {0} of {1} values", places.Count, target.Count));
-
-                byte[] patched = (byte[])original.Clone();
-                foreach (var pair in target) Bytes(pair.Value).CopyTo(patched, places[pair.Key]);
-                EbxAsset result = Parse(patched, out a, out b);
-                Dictionary<string, object> after = Floats(result);
-                Need(after.Count == before.Count, "value count changed");
-                object expected;
-                foreach (var pair in before)
-                    Need(after[pair.Key].Equals(target.TryGetValue(pair.Key, out expected) ? expected : pair.Value), "wrong value of " + pair.Key);
+                // The places come from the file's own field tables; if that fails, the values are searched for.
+                Dictionary<string, int> quick = QuickPlaces(original, before, target.Keys);
+                byte[] patched = null;
+                EbxAsset result = null;
+                if (quick != null) {
+                    try { patched = Patched(original, before, target, quick, out result); }
+                    catch (Exception) { quick = null; }
+                }
+                if (quick == null) {
+                    Console.WriteLine("slow search: {0}", entry.Name.Split('/').Last());
+                    // Numbers are found by their values, bools (one byte each) by flipping bytes.
+                    var numbers = new HashSet<string>(target.Keys.Where(k => !(target[k] is bool)));
+                    var flags = new HashSet<string>(target.Keys.Where(k => target[k] is bool));
+                    Dictionary<string, int> places = Offsets(original, before, numbers);
+                    foreach (var kv in FlagOffsets(original, before, flags)) places[kv.Key] = kv.Value;
+                    patched = Patched(original, before, target, places, out result);
+                }
                 Console.WriteLine("{0}: {1} values", entry.Name.Split('/').Last(), target.Count);
                 files.Add(new Weapon { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid });
             }

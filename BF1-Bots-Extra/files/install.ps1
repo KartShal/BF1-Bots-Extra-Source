@@ -29,6 +29,7 @@ $texts = @{
         weapons = 'Собираю настройки оружия...'; weaponsFailed = 'не удалось собрать настройки оружия (см. строки выше)'
         juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
         partial = 'профиль создан не полностью'
+        reused = 'Не менялось, беру готовое:'
         done = 'ГОТОВО. Можно играть.'; press = 'Нажмите Enter, чтобы закрыть окно'
     }
     en = @{
@@ -56,6 +57,7 @@ $texts = @{
         weapons = 'Building the weapon settings...'; weaponsFailed = 'could not build the weapon settings (see the lines above)'
         juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
         partial = 'the profile was not created completely'
+        reused = 'Not changed, using the ready one:'
         done = 'DONE. You can play.'; press = 'Press Enter to close this window'
     }
     es = @{
@@ -83,6 +85,7 @@ $texts = @{
         weapons = 'Preparando los ajustes de armas...'; weaponsFailed = 'no se pudieron preparar los ajustes de armas (mira las líneas de arriba)'
         juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
         partial = 'el perfil no se creó por completo'
+        reused = 'Sin cambios, se usa el ya preparado:'
         done = 'LISTO. Puedes jugar.'; press = 'Pulsa Enter para cerrar esta ventana'
     }
 }
@@ -129,6 +132,33 @@ function Remove-Profile($path) {
     if (Test-Path -LiteralPath $path) { Stop-Install "$($t.noRemove) $path" }
 }
 
+# SHA256 of a file, empty text if the file is not there.
+function Get-Sum($path) {
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+}
+
+# $keyFile is the TEXT of a key file (not its path). The first line is the sum of the ready mod, or 'none'
+# if nothing differed; the other lines are the inputs. Returns 'none', 'ready' or '' (must build again).
+function Get-Ready($keyFile, $mod, [string[]]$inputs) {
+    $lines = @("$keyFile" -split "`r?`n" | Where-Object { $_ -ne '' })
+    if ($lines.Count -lt 1) { return '' }
+    $rest = @($lines | Select-Object -Skip 1)
+    if (($rest -join "`n") -cne (@($inputs) -join "`n")) { return '' }
+    $first = [string]$lines[0]
+    if ($first -ceq 'none') { return 'none' }
+    $modSum = Get-Sum $mod
+    if ($modSum -and ($first -ceq $modSum)) { return 'ready' }
+    return ''
+}
+
+# Writes the key file (a path) after a successful build: first line is the sum of the mod, or 'none' if there is no mod.
+function Save-Ready($keyFile, $mod, [string[]]$inputs) {
+    $modSum = Get-Sum $mod
+    $first = if ($modSum) { $modSum } else { 'none' }
+    [IO.File]::WriteAllLines($keyFile, [string[]](@($first) + @($inputs)), (New-Object Text.UTF8Encoding($false)))
+}
+
 
 Write-Host $t.title -ForegroundColor Yellow
 Write-Host $t.warning
@@ -154,11 +184,12 @@ elseif ($Cooldown -eq 'y') { $mods += 'BF1-Cooldown.fbmod' }
 $weaponsFile = Join-Path $files 'weapons.txt'
 $weaponsMod = 'BF1-Bots-Extra-Weapons.fbmod'
 $weaponsBase = @($mods | Where-Object { $_ -match 'Ammo|Cooldown' }) | Select-Object -First 1
-Remove-Item -LiteralPath (Join-Path $files "mods\$weaponsMod") -ErrorAction SilentlyContinue
 $customWeapons = (Test-Path -LiteralPath $weaponsFile) -and
     @(Get-Content -LiteralPath $weaponsFile -Encoding UTF8 | Where-Object { $_ -match '^[WZFA]\t' }).Count -gt 0
 # Elite bots: the weapon mod also frees the elite Tank Hunter rifle (see --free-tank-rifle below), so it is built then too.
 $freeTankRifle = $EliteBots -eq 'y'
+# The old weapon mod is removed only when it is not needed; otherwise it is removed again before a build.
+if (-not ($customWeapons -or $freeTankRifle)) { Remove-Item -LiteralPath (Join-Path $files "mods\$weaponsMod") -ErrorAction SilentlyContinue }
 if ($customWeapons -or $freeTankRifle) { $mods += $weaponsMod }
 # Elite kits (and the Infiltrator, 'Runner' in the files) in the class choice at deploy: only the kit files.
 # The swap mod is built on top of the elite classes mod (it holds the same kit files): it comes right after it and lets
@@ -211,6 +242,8 @@ if ($mods.Count -gt 0) {
     }
     $version = (Get-Item -LiteralPath "$Frosty\FrostyModManager.exe").VersionInfo.FileVersion
     if ($version -ne '1.0.6.3') { Stop-Install "$($t.version) $version" }
+    # Inputs shared by the weapon and Juggernaut builds: the game and Frosty files they are built from.
+    $common = @("game $Game", "layout $(Get-Sum "$Game\Patch\layout.toc")", "frosty $(Get-Sum "$Frosty\FrostySdk.dll")")
 
     $crypt = "$Game\CryptBase.dll"
     $frostyCrypt = "$Frosty\ThirdParty\CryptBase.dll"
@@ -231,40 +264,69 @@ if ($mods.Count -gt 0) {
     if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
 
     if ($customWeapons -or $freeTankRifle) {
-        & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
-        if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
-        Write-Host ""
-        Write-Host $t.weapons -ForegroundColor Cyan
-        # The base mod is added only if there is one (an empty string argument would be lost in PowerShell 5.1).
-        $weaponArgs = @($Frosty, $Game, $weaponsFile, (Join-Path $files "mods\$weaponsMod"))
-        if ($weaponsBase) { $weaponArgs += (Join-Path $files "mods\$weaponsBase") }
-        if ($freeTankRifle) { $weaponArgs += '--free-tank-rifle' }
-        Push-Location $work
-        & "$work\Weapons.exe" @weaponArgs
-        $code = $LASTEXITCODE
-        Pop-Location
-        if ($code -ne 0) { Stop-Install $t.weaponsFailed }
+        $weaponsKey = Join-Path $work 'Weapons.key'
+        $weaponsModPath = Join-Path $files "mods\$weaponsMod"
+        # Inputs of the weapon mod: if none of them changed since the last build, the ready mod is kept.
+        $weaponsInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Weapons.cs'))", "settings $(Get-Sum $weaponsFile)")
+        if ($weaponsBase) { $weaponsBaseSum = Get-Sum (Join-Path $files "mods\$weaponsBase"); $weaponsInputs += "base $weaponsBase $weaponsBaseSum" }
+        $weaponsInputs += "rifle $freeTankRifle"
+        $weaponsOld = if (Test-Path -LiteralPath $weaponsKey) { [IO.File]::ReadAllText($weaponsKey) } else { '' }
+        if (Get-Ready $weaponsOld $weaponsModPath $weaponsInputs) {
+            Write-Host ""
+            Write-Host "$($t.reused) $weaponsMod"
+        } else {
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
+            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            Write-Host ""
+            Write-Host $t.weapons -ForegroundColor Cyan
+            Remove-Item -LiteralPath $weaponsKey, $weaponsModPath -ErrorAction SilentlyContinue
+            # The base mod is added only if there is one (an empty string argument would be lost in PowerShell 5.1).
+            $weaponArgs = @($Frosty, $Game, $weaponsFile, $weaponsModPath)
+            if ($weaponsBase) { $weaponArgs += (Join-Path $files "mods\$weaponsBase") }
+            if ($freeTankRifle) { $weaponArgs += '--free-tank-rifle' }
+            Push-Location $work
+            & "$work\Weapons.exe" @weaponArgs | Tee-Object -Variable weaponsSaid
+            $code = $LASTEXITCODE
+            Pop-Location
+            if ($code -ne 0) { Stop-Install $t.weaponsFailed }
+            # A line starting with 'skipped' or 'error' means the build is incomplete: no key, so the next install builds again.
+            if (@($weaponsSaid | Where-Object { "$_" -match '^(skipped|error)' }).Count -eq 0) { Save-Ready $weaponsKey $weaponsModPath $weaponsInputs }
+        }
         # Nothing differed from the game: no weapon mod.
-        if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$weaponsMod"))) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
+        if (-not (Test-Path -LiteralPath $weaponsModPath)) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
     }
 
     if ($Juggernaut -eq 'y') {
-        & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Juggernaut.exe" $refs (Join-Path $files 'Juggernaut.cs')
-        if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
-        Write-Host ""
-        Write-Host $t.juggernaut -ForegroundColor Cyan
-        Remove-Item -LiteralPath (Join-Path $files "mods\$juggernautMod") -ErrorAction SilentlyContinue
+        $juggernautKey = Join-Path $work 'Juggernaut.key'
+        $juggernautModPath = Join-Path $files "mods\$juggernautMod"
+        # Inputs: the common ones, the source and every base mod listed before the Juggernaut, in the same order.
+        $juggernautInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Juggernaut.cs'))")
         # Base mods: the ones listed before the Juggernaut, in the same order.
-        $juggernautArgs = @($Frosty, $Game, (Join-Path $files "mods\$juggernautMod"))
+        $juggernautArgs = @($Frosty, $Game, $juggernautModPath)
         foreach ($m in $mods) {
             if ($m -eq $juggernautMod) { break }
             $juggernautArgs += (Join-Path $files "mods\$m")
+            $juggernautBaseSum = Get-Sum (Join-Path $files "mods\$m")
+            $juggernautInputs += "base $m $juggernautBaseSum"
         }
-        Push-Location $work
-        & "$work\Juggernaut.exe" @juggernautArgs
-        $code = $LASTEXITCODE
-        Pop-Location
-        if ($code -ne 0) { Stop-Install $t.juggernautFailed }
+        $juggernautOld = if (Test-Path -LiteralPath $juggernautKey) { [IO.File]::ReadAllText($juggernautKey) } else { '' }
+        if (Get-Ready $juggernautOld $juggernautModPath $juggernautInputs) {
+            Write-Host ""
+            Write-Host "$($t.reused) $juggernautMod"
+        } else {
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Juggernaut.exe" $refs (Join-Path $files 'Juggernaut.cs')
+            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            Write-Host ""
+            Write-Host $t.juggernaut -ForegroundColor Cyan
+            Remove-Item -LiteralPath $juggernautKey, $juggernautModPath -ErrorAction SilentlyContinue
+            Push-Location $work
+            & "$work\Juggernaut.exe" @juggernautArgs | Tee-Object -Variable juggernautSaid
+            $code = $LASTEXITCODE
+            Pop-Location
+            if ($code -ne 0) { Stop-Install $t.juggernautFailed }
+            # Same rule as the weapon mod: an incomplete build is not saved.
+            if (@($juggernautSaid | Where-Object { "$_" -match '^(skipped|error)' }).Count -eq 0) { Save-Ready $juggernautKey $juggernautModPath $juggernautInputs }
+        }
     }
 
     Write-Host ""
