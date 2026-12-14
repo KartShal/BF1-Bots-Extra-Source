@@ -241,3 +241,33 @@
 - Не связывать ширину заголовка таблицы оружия с шириной строк привязкой: окно уходит в бесконечный пересчёт.
 - Проверка: `Menu.exe --screenshot… <png> --area=WxH --size=WxH` (`--size` = будто размер задал человек).
 - Итог (13 декабря): пять окон в 8 размерах от 700×400 до 2560×1392, без зависаний; стартовые размеры как раньше (окно оружия на 10 точек ниже). Живое главное окно: тянется, разворачивается и возвращается. Мышью и на настоящем маленьком экране не проверено.
+
+# Отдельно: короткий матч и следующий матч без ожидания (14 декабря)
+
+Просьба пользователя: очки ×0.5 и настройка «не ждать следующий матч». Разведка сделана, см. `docs/NOTES.md`.
+
+## [x] К1. Очки ×0.5 в меню
+- Файлы: `BF1-Bots-Extra/files/Menu.cs`, `Servers.cs`, `install.ps1`, `tools/scripts/test-trial.ps1`, `README_RU.txt`, `BF1-Bots-Extra/README_EN.txt`, `BF1-Bots-Extra/README_ES.txt` (изменить). C# только 5-й версии: без `$""`, `?.`, `=>` у методов. Окончания строк и BOM каждого файла сохранить.
+- Шаги:
+  1. `Menu.cs`, класс `Options`: `Scores = { "1", "0.5", "2", "3", "5" }` («как в игре» остаётся первым: на него ставит кнопка «Как в игре»).
+  2. Там же новые `public static string ScoreName(string score)`: `"×" + score + " (TDM " + N + ")"`, где N = 50 для `"0.5"` и `score + "00"` для остальных; и `public static string Scale(string score)`: `score.Contains(".") ? score : score + ".0"`.
+  3. Список очков в главном окне: вместо лямбды `f => "×" + f + …` вызывать `Options.ScoreName`.
+  4. `LaunchArguments`: `" -SyncedBFSettings.TicketCountScale " + Scale(Score)`.
+  5. `Servers.cs`: список `score` строить из `Options.Scores`, первым «как в игре», дальше `"×" + f`.
+  6. `install.ps1`: `$Score -in '0.5', '2', '3', '5'`; число в аргументе: `0.5` как есть, целым дописать `.0`.
+  7. Три README: строка про очки `x0.5 / x2 / x3 / x5`; одной фразой: x0.5 — матч вдвое короче, командный бой до 50. В README_ES строку «100 pasa a 200, 300 o 500» дополнить числом 50.
+- Не трогать: сохранение (`Store`, `Parse`), порядок остальных полей, другие файлы. Не коммитить, меню без `--screenshot` не запускать.
+- Проверка: сборка строкой `csc` из `START.bat` с выводом во временную папку, выход 0.
+
+## [x] К2. Пробный запуск «следующий матч без ожидания»
+- Файлы: `tools/scripts/test-trial.ps1` (изменить), `tools/scripts/test-next.bat` (создать), `tools/scripts/makezip.py` (изменить).
+- Шаги:
+  1. `test-trial.ps1`: новое имя `next` в `ValidateSet`; в `$mods` — `next = @('BF1-Next-Match.fbmod')`; строка в шапке: `-Trial next  the next match starts sooner, score ×0.1 so that a match ends in a minute or two (tools\scripts\test-next.bat)`.
+  2. Там же при запуске игры: для `next` очки всегда `0.1`, то есть `-SyncedBFSettings.TicketCountScale 0.1`, и ещё ` -BFServer.AlternateEORTimeout 1`. Для остальных проб очки из меню, с `0.5` (как в К1, шаг 6).
+  3. `test-next.bat`: ASCII, CRLF, без путей компьютера. Если нет прав администратора, перезапускает себя через `powershell Start-Process -Verb RunAs`; потом запускает `"%~dp0test-trial.ps1" -Trial next` с `-NoProfile -ExecutionPolicy Bypass`.
+  4. `makezip.py`: `BF1-Next-Match.fbmod` добавить в список проб, которых нет в архиве.
+- Не трогать: мод `BF1-Next-Match.fbmod` (уже собран), `install.ps1`. Не коммитить, игру не запускать.
+- Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial next -DryRun` → последняя строка `check ok`.
+
+## [ ] К3. Галочка в меню (только после удачной пробы К2)
+- Если в журнале от `sparta_round_rotation_held` до `sparta_round_rotation_released` стало заметно меньше 41 с: галочка «Следующий матч без ожидания» в карточке «Матч» и в окне серверов, мод в `install.ps1`, 12-е поле в `Store`/`Parse`, три README.

@@ -109,8 +109,8 @@ Bots de élite (opcional, requiere el parche IA)
 Reaparición rápida
    Los soldados y los vehículos vuelven unas tres veces más rápido.
 
-Puntos, cada modo: como el juego / x2 / x3 / x5
-   Cuántos puntos o tiques hacen falta para ganar. Duelo por equipos: 100 pasa a 200, 300 o 500.
+Puntos, cada modo: como el juego / x0.5 / x2 / x3 / x5
+   Cuántos puntos o tiques hacen falta para ganar. Duelo por equipos: 100 pasa a 50, 200, 300 o 500. x0.5 hace la partida dos veces más corta.
    Es un solo ajuste del juego, así que vale para todos los modos. Probado con x3.
 
 Clima: como el juego / sol / nublado / lluvia / niebla / niebla densa / tormenta

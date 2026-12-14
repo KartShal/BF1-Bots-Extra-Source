@@ -60,6 +60,17 @@
 - Не выяснено: видят ли боты бот-мода хуже в тумане (у контроллера есть `SpottingDistanceScaleEntityData`, это метки, а не зрение ботов).
 - Проба: `tools/scripts/test-trial.ps1 -Trial fog` запускает обычный профиль меню `BF1_Extra` (ничего не собирает) с `-BFServer.EnableAlwaysFog true`; ярлык `BF1_test_fog.bat` лежит рядом с другими пробными ярлыками (не в git). Проверено в игре 11 декабря: туман с начала боя, игра не падает.
 
+## Очки и конец матча (разбор 14 декабря, в игре не проверено)
+
+- **Очки меньше обычных: `SyncedBFSettings.TicketCountScale` это дробное число.** Его читает `Gameplay/MiscPrefabs/Custom_Game_Prefab` и отдаёт режимам по каналу. Формулы: командный бой `max(100 × scale, 1)`, остальные `цель × scale` (у «Завоевания» цель 1000, «Превосходство» идёт через него же). То есть 0.5 даёт 50 и 500.
+- Канал читают «Завоевание», «Превосходство», командный бой, «Штурм», `ZoneControl`, `AirAssault`. `Breakthrough`, `Possession` (голуби) и `TugOfWar` (фронты) его не читают: там множитель, видимо, не действует (кодом игры не проверено).
+- **Что идёт после последнего очка** (журнал `runtime_32908`, Синай, «Завоевание»): 0 с `local_round_report` → 33 с экран итогов (`sparta_round_ui_presented`) → 36 с игра готова грузить следующий бой, но бот-мод её держит (`sparta_round_rotation_held`) → 77 с отпускает (`sparta_round_rotation_released`) → 82 с карта загружена → ещё 10 с до начала боя. Замер один; мог ли пользователь нажать кнопку сам, неизвестно.
+- Удержание (41 с) живёт в интерфейсе бот-мода: `bf1bot.dll` и `navigation.bf1pack` зашифрованы, править нельзя. Экран получает от игры `eorTimeout`: 10, это `UIEndOfRoundEntityData.EorTime` в `Gameplay/GameModes/Core`.
+- Свои паузы игры: `RoundOutcome` 10 с, потом `DelayEntityData` 8 с в `Core`, потом 2 с (`FloatEntityData` 2; 60 рядом только для сборки `tunguskaeaplay`). `BFServer.AlternateEORTimeout` (−1) ни один файл данных не читает, только код игры.
+- Не путать: `BFServer.RoundRestartCountdown` и `RoundLockdownCountdown` относятся к разминке перед боем.
+- **Проба:** `tools\scripts\test-next.bat` (`BF1-Next-Match.fbmod`: `EorTime` 10 → 1, пауза 8 → 1; аргумент `-BFServer.AlternateEORTimeout 1`; очки ×0.1, чтобы матч кончился быстро). Смотреть в журнале время от `rotation_held` до `rotation_released`. Правила: `tools/recipes/match/next-match.rules.txt`.
+- `EbxText.exe <run> <игра> <regex> [regex имени файла]`: ищет текст внутри всех файлов данных (122 873 файла за 37 с). Имена событий и полей в данных это хеш djb2 с XOR (`v*33 ^ c`, начало 5381): по списку слов из `BF1OFFLINE.exe` большая часть расшифровывается.
+
 ## Инструменты и защита (10 декабря 2026)
 
 - Чтение `config.txt`, его копий и `backup_before_ai_patch` запрещено в `.claude/settings.json`; команды и поиск с этими именами останавливает `.claude/hooks/guard_secrets.py`. Если проверка сработала на безобидной команде, переписать команду без этих слов, а не обходить проверку.

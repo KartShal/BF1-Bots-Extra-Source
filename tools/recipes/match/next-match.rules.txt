@@ -1,0 +1,3 @@
+# The wait for the next match: the countdown of the results screen (10 s) and the pause before that screen (8 s).
+Gameplay/GameModes/Core	^UIEndOfRoundEntityData#\d+\.EorTime$	set	1	10
+Gameplay/GameModes/Core	^DelayEntityData#\d+\.Delay$	set	1	8

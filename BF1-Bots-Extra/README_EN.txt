@@ -102,8 +102,8 @@ Elite bots (optional, needs the AI patch)
 Fast respawn
    Soldiers and vehicles come back about three times faster.
 
-Score, all modes: as in the game / x2 / x3 / x5
-   How many points or tickets are needed to win. Team Deathmatch: 100 becomes 200, 300 or 500.
+Score, all modes: as in the game / x0.5 / x2 / x3 / x5
+   How many points or tickets are needed to win. Team Deathmatch: 100 becomes 200, 300 or 500, and x0.5 gives 50 (a match half as long).
    It is one setting of the game, so it applies to every mode. Tested with x3.
 
 Weather: as in the game / sun / overcast / rain / fog / thick fog / storm

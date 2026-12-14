@@ -131,7 +131,7 @@ internal sealed class ServersWindow : DarkWindow {
 
         TextBlock scoreLabel = Ui.Label(Say("Очки для победы:", "Score to win:", "Puntos para ganar:"));
         scoreLabel.Width = 200;
-        score = Ui.Combo(new[] { Say("как в игре", "as in the game", "como el juego"), "×2", "×3", "×5" }, 0);
+        score = Ui.Combo(new[] { Say("как в игре", "as in the game", "como el juego") }.Concat(Options.Scores.Skip(1).Select(f => "×" + f)), 0);
         score.SelectionChanged += (s, e) => Edited();
         DockPanel scoreRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         DockPanel.SetDock(scoreLabel, Dock.Left);

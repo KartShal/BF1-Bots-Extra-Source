@@ -199,7 +199,7 @@ internal sealed class SettingsWindow : DarkWindow {
             int chosen = score.Items.Count > 0 ? score.SelectedIndex : scoreStart;
             bool before = loading;
             loading = true;
-            Ui.Fill(score, new[] { Say(T("как в игре", "as in the game", "como el juego")) }.Concat(Options.Scores.Skip(1).Select(f => "×" + f + " (TDM " + f + "00)")), chosen);
+            Ui.Fill(score, new[] { Say(T("как в игре", "as in the game", "como el juego")) }.Concat(Options.Scores.Skip(1).Select(f => Options.ScoreName(f))), chosen);
             loading = before;
         });
         score.SelectionChanged += (s, e) => Changed();
@@ -582,7 +582,11 @@ internal sealed class SettingsWindow : DarkWindow {
 
 // The settings of one match: what the ticks of the main window hold, or what a saved server holds.
 internal sealed class Options {
-    public static readonly string[] Scores = { "1", "2", "3", "5" };
+    public static readonly string[] Scores = { "1", "0.5", "2", "3", "5" };
+    // Name of a score in the list: x0.5 halves the points, so Team Deathmatch goes to 50 instead of 100.
+    public static string ScoreName(string score) { return "×" + score + " (TDM " + (score == "0.5" ? "50" : score + "00") + ")"; }
+    // The number given to the game: "2" becomes "2.0", "0.5" stays as it is.
+    public static string Scale(string score) { return score.Contains(".") ? score : score + ".0"; }
     // SyncedBFSettings.WeatherSequencerState: -1 as in the game (random weather late in the round), 0 sun, 1 overcast, 2 rain, 3 fog, 4 thick fog, 5 storm.
     public static readonly string[] Weathers = { "-1", "0", "1", "2", "3", "4", "5" };
     // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
@@ -630,7 +634,7 @@ internal sealed class Options {
         if (Respawn) arguments += " -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33";
         // Always: most of the freezes we saw were at the round restart that follows the warm-up.
         arguments += " -Game.DisablePreRound true -GameSettings.DisablePreRound true";
-        if (Score != "1") arguments += " -SyncedBFSettings.TicketCountScale " + Score + ".0";
+        if (Score != "1") arguments += " -SyncedBFSettings.TicketCountScale " + Scale(Score);
         if (Weather != "-1") arguments += " -SyncedBFSettings.WeatherSequencerState " + Weather;
         return arguments;
     }
