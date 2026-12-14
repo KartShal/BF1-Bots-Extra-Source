@@ -4,16 +4,15 @@
 #   -Trial variants   campaign weapon variants in the class kits   (no .bat yet: run this script as administrator)
 #   -Trial custom     copy of the C96 with its own name, 20 rounds, 600 rpm (no .bat yet: run this script as administrator)
 #   -Trial fog        weather type 4 (storm or thick fog) all round: launch argument -BFServer.EnableAlwaysFog true, the menu's profile BF1_Extra as it is, nothing built (BF1_test_fog.bat)
-#   -Trial next  the next match starts sooner, score ×0.5 whatever the menu says (tools\scripts\test-next.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 # The menu's watchdog starts with the game, as with the menu's Play.
-param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'next')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
+param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); fog = @(); next = @('BF1-Next-Match.fbmod') }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); fog = @() }[$Trial]
 $pack = "BF1_Extra_$Trial"
 # The fog trial builds nothing: it starts the menu's own profile with one more launch argument.
 $fog = $Trial -eq 'fog'
@@ -40,7 +39,7 @@ if (-not $fog) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
             '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
             '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
-            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
+            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
             '-Pack', $pack, '-Extra', ($mods -join ','))
         if ($DryRun) { $arguments += '-DryRun' }
         & powershell.exe @arguments
@@ -57,7 +56,7 @@ $run = ''
 if ($hasProfile) { $run = "-dataPath `"ModData/$pack`"" }
 if ((Flag 'respawn') -eq 'y') { $run += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
 $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
-if ($Trial -eq 'next') { $run += ' -SyncedBFSettings.TicketCountScale 0.5' } elseif ($score -match '^\d{1,2}(\.\d{1,2})?$' -and $score -ne '1') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
+if ($score -match '^\d{1,2}(\.\d{1,2})?$' -and $score -ne '1') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
 if ($weather -in '0', '1', '2', '3', '4', '5') { $run += " -SyncedBFSettings.WeatherSequencerState $weather" }
 if ($fog) { $run += ' -BFServer.EnableAlwaysFog true' }
 Start-Process -FilePath "$game\BF1OFFLINE.exe" -WorkingDirectory $game -ArgumentList $run

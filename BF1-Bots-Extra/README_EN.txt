@@ -102,6 +102,11 @@ Elite bots (optional, needs the AI patch)
 Fast respawn
    Soldiers and vehicles come back about three times faster.
 
+Short victory scene
+   The results screen comes up 8 seconds after the last point instead of 33, so the next match
+   starts 25 seconds sooner. The bot mod keeps the results screen itself for about 45 seconds,
+   that stays. Needs Install.
+
 Score, all modes: as in the game / x0.5 / x2 / x3 / x5 / own number
    How many points or tickets are needed to win. Team Deathmatch: 100 becomes 200, 300 or 500, and x0.5 gives 50 (a match half as long).
    Own number: 5-1000 Team Deathmatch points; the other modes change by the same factor.

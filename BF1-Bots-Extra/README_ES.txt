@@ -109,6 +109,11 @@ Bots de élite (opcional, requiere el parche IA)
 Reaparición rápida
    Los soldados y los vehículos vuelven unas tres veces más rápido.
 
+Escena de victoria corta
+   La pantalla de resultados aparece 8 segundos después del último punto en vez de 33: la siguiente
+   partida empieza 25 segundos antes. El mod de bots mantiene esa pantalla unos 45 segundos, eso no
+   cambia. Hay que instalar.
+
 Puntos, cada modo: como el juego / x0.5 / x2 / x3 / x5 / número propio
    Cuántos puntos o tiques hacen falta para ganar. Duelo por equipos: 100 pasa a 50, 200, 300 o 500. x0.5 hace la partida dos veces más corta.
    Número propio: 5-1000 puntos de Duelo por equipos; los demás modos cambian en la misma proporción.

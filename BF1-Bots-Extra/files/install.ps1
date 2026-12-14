@@ -1,4 +1,4 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
 if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
 # Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
@@ -175,6 +175,9 @@ if ($EliteBots -eq 'y') {
 # Own weapon: a copy of the C96 ("C96 Особый", 20 rounds, 600 rpm) in the Medic's sidearms of every side. It adds two files and
 # changes the Medic kits, the two network registries and the weapon menu data, which no other mod of the menu changes.
 if ($Custom -eq 'y') { $mods += 'BF1-Custom-C96.fbmod' }
+
+# 8 seconds instead of 33 between the last point and the results screen.
+if ($Quick -eq 'y') { $mods += 'BF1-Next-Match.fbmod' }
 # Mods under trial (comma separated), from files\mods (the menu does not use this; tools\scripts\test-trial.ps1 does).
 foreach ($trial in @($Extra -split ',' | Where-Object { $_ })) {
     if ($mods -contains $trial) { continue }

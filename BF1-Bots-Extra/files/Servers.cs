@@ -59,7 +59,7 @@ internal sealed class ServersWindow : DarkWindow {
     TreeView tree;
     TextBlock title, state;
     Border card;
-    CheckBox ammo, cooldown, eliteDeploy, eliteArmor, eliteBots, kits, respawn, custom;
+    CheckBox ammo, cooldown, eliteDeploy, eliteArmor, eliteBots, kits, respawn, custom, quick;
     ComboBox sinai, weather;
     ScorePicker score;
     Button forget, play;
@@ -117,7 +117,8 @@ internal sealed class ServersWindow : DarkWindow {
         eliteBots = Ui.Toggle(Say("Элитные боты (нужен ИИ-патч)", "Elite bots (needs the AI patch)", "Bots de élite (requiere el parche IA)"), false);
         kits = Ui.Toggle(Say("Больше элитных наборов", "More elite kits", "Más equipos de élite"), false);
         respawn = Ui.Toggle(Say("Быстрое возрождение (втрое)", "Fast respawn (three times)", "Reaparición rápida (el triple)"), false);
-        foreach (CheckBox box in new[] { ammo, cooldown, custom, eliteDeploy, eliteArmor, eliteBots, kits, respawn }) {
+        quick = Ui.Toggle(Say("Короткая сцена победы", "Short victory scene", "Escena de victoria corta"), false);
+        foreach (CheckBox box in new[] { ammo, cooldown, custom, eliteDeploy, eliteArmor, eliteBots, kits, respawn, quick }) {
             box.Checked += (s, e) => Edited();
             box.Unchecked += (s, e) => Edited();
         }
@@ -146,7 +147,7 @@ internal sealed class ServersWindow : DarkWindow {
         weatherRow.Children.Add(weather);
 
         card = Ui.Card(Say("Настройки режима", "Mode settings", "Ajustes del modo"),
-            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, eliteArmor, eliteBots, kits, respawn, score, weatherRow));
+            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, eliteArmor, eliteBots, kits, respawn, quick, score, weatherRow));
 
         forget = Ui.Button(Say("Убрать свои настройки (как в главном окне)", "Remove own settings (same as main window)", "Quitar ajustes propios (como la ventana principal)"), () => {
             own.Remove(Key);
@@ -207,7 +208,7 @@ internal sealed class ServersWindow : DarkWindow {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)],
             Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = score.Value, Weather = Options.Weathers[Math.Max(0, weather.SelectedIndex)],
-            Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom)
+            Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Quick = Ui.On(quick)
         };
     }
 
@@ -235,6 +236,7 @@ internal sealed class ServersWindow : DarkWindow {
         eliteArmor.IsChecked = options.Armor;
         eliteBots.IsChecked = options.EliteBots;
         custom.IsChecked = options.Custom;
+        quick.IsChecked = options.Quick;
         eliteBots.IsEnabled = main.EliteBotsReady || options.EliteBots;
         sinai.SelectedIndex = Math.Max(0, Array.IndexOf(Options.SinaiLevels, options.Sinai));
         score.Value = options.Score;
