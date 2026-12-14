@@ -436,7 +436,7 @@
 - Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 -Run "$env:USERPROFILE\Downloads\BF1-tools\run"` → `compiled 53, failed:` с пустым списком; затем из папки `run` запустить инструмент.
 - Готово, когда: 12 строк `ok (12 changes)` и `kits: 12`.
 
-## [ ] Д2. Инструмент: списки, имя класса, запись мода
+## [x] Д2. Инструмент: списки, имя класса, запись мода
 - Файл: `tools/src/ExportJuggernaut.cs` (изменить).
 - Функции:
   - `static Built Append(EbxAssetEntry entry, string field, List<Built> added, List<FrostyMod> bases, List<string> names)`: байты через `Current(entry, bases, names)`; в конец списка `field` корня добавить внешние ссылки на `added` (`File`, `Root`). Поиск сохранённого массива и проверка как в `Registries` и `CheckAppended` образца, но добавиться может несколько записей. Прежние записи и остальные значения не меняются.

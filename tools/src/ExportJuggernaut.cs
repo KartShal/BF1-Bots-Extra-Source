@@ -1,7 +1,7 @@
 ﻿// Trial of a new class, the Juggernaut: a copy of each side's Sentry kit (12 sides), with a medical crate, an ammo crate and a flare gun
 // in its three free slots. New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
 //   ExportJuggernaut.exe <frostyEditorDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
-// This step only builds the kits in memory (Load, Kits); the mod is not written yet.
+// Writes the mod: the 12 new kits, the registries and teams that list a Sentry, and the text. The base mods are read, not changed.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -537,7 +537,7 @@ internal static class Tool {
         }
         Need(changed.Count == expected.Count, name + ": " + changed.Count + " changes, expected " + expected.Count);
         Console.WriteLine("  {0}: ok ({1} changes)", side + "Juggernaut", changed.Count);
-        return new Built { Patched = patched, Asset = after, File = newFile, Name = name, Root = newRoot };
+        return new Built { Entry = entry, Patched = patched, Asset = after, File = newFile, Name = name, Root = newRoot };
     }
 
     // The 12 Juggernaut kits, in the order of Sides. Nothing is written to the game.
@@ -548,11 +548,249 @@ internal static class Tool {
         return kits;
     }
 
+    static int IndexOf(byte[] data, byte[] needle, int limit) {
+        for (int p = 0; p + needle.Length <= limit; p++) {
+            int i = 0;
+            while (i < needle.Length && data[p + i] == needle[i]) i++;
+            if (i == needle.Length) return p;
+        }
+        return -1;
+    }
+
+    // Frosty's writer re-serialized every file. Put the patched original bytes in their place.
+    static void Replace(string path, List<Built> weapons) {
+        byte[] mod = File.ReadAllBytes(path);
+        int table = (int)BitConverter.ToInt64(mod, 12), count = BitConverter.ToInt32(mod, 20);
+        int start = table + 16 * count;
+        byte[] header = new byte[table];
+        Array.Copy(mod, header, table);
+        // the Ebx resources of this mod that Frosty wrote itself (not the ones with a handler, such as the text)
+        FrostyMod held = new FrostyMod(path);
+        var ebx = held.Resources.Where(r => r.Type == ModResourceType.Ebx && !r.HasHandler).Select(r => r.Sha1).ToList();
+        var replaced = new Dictionary<Built, int>();
+        var blobs = new List<byte[]>();
+        for (int i = 0; i < count; i++) {
+            int offset = (int)BitConverter.ToInt64(mod, table + 16 * i), size = (int)BitConverter.ToInt64(mod, table + 16 * i + 8);
+            byte[] old = new byte[size];
+            Array.Copy(mod, start + offset, old, 0, size);
+            if (!ebx.Contains(Utils.GenerateSha1(old))) { blobs.Add(old); continue; }
+            byte[] plain;
+            using (CasReader cas = new CasReader(new MemoryStream(old))) plain = cas.Read();
+            Guid file = Read(plain).FileGuid;
+            Built weapon = weapons.Single(w => w.File == file);
+
+            byte[] blob = Utils.CompressFile(weapon.Patched);
+            int at = IndexOf(header, Utils.GenerateSha1(old).ToByteArray(), header.Length);
+            Need(at >= 0 && BitConverter.ToInt64(header, at + 20) == plain.Length, "resource record not found for " + weapon.Entry.Name);
+            Utils.GenerateSha1(blob).ToByteArray().CopyTo(header, at);
+            BitConverter.GetBytes((long)weapon.Patched.Length).CopyTo(header, at + 20);
+            replaced[weapon] = replaced.ContainsKey(weapon) ? replaced[weapon] + 1 : 1;
+            blobs.Add(blob);
+        }
+        foreach (Built w in weapons) Need(replaced.ContainsKey(w) && replaced[w] == 1, "replaced " + (replaced.ContainsKey(w) ? replaced[w] : 0) + " times: " + w.Entry.Name);
+        using (BinaryWriter w = new BinaryWriter(File.Create(path))) {
+            w.Write(header);
+            long offset = 0;
+            foreach (byte[] blob in blobs) { w.Write(offset); w.Write((long)blob.Length); offset += blob.Length; }
+            foreach (byte[] blob in blobs) w.Write(blob);
+        }
+    }
+
+    // The Sentry file of each side; its GUID is the one that the lists hold.
+    static Dictionary<string, Guid> SentryOf(AssetManager am) {
+        var found = new Dictionary<string, Guid>();
+        foreach (string side in Sides) {
+            EbxAssetEntry e = am.GetEbxEntry("Gameplay/Kits/" + side + "Sentry");
+            Need(e != null, side + "Sentry not found");
+            found[side] = e.Guid;
+        }
+        return found;
+    }
+
+    // Adds the kits to the end of the list `field` of the root object (a list of external references stored as one array).
+    // Nothing else of the file may change.
+    static Built Append(EbxAssetEntry entry, string field, List<Built> added, List<FrostyMod> bases, List<string> names) {
+        byte[] original = Current(entry, bases, names);
+        EbxAsset before = Read(original);
+        Ebx file = new Ebx(original);
+        List<object> objects = before.Objects.ToList();
+        int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, before.RootObject));
+        Need(rootIndex >= 0, entry.Name + ": root object not found");
+
+        IList listed = (IList)Get(before.RootObject, field);
+        var current = new List<uint>();
+        foreach (object o in listed) {
+            PointerRef p = (PointerRef)o;
+            Need(p.Type == PointerRefType.External, entry.Name + ": a list entry is not an external reference");
+            current.Add(Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid)));
+        }
+        Need(current.Count > 0, entry.Name + ": the list " + field + " is empty");
+        var found = new List<int>();
+        for (int i = 0; i < file.Arrays.Count; i++) {
+            if (file.Arrays[i][1] != current.Count) continue;
+            try { var e = file.Elements(i, 4); if (Enumerable.Range(0, e.Count).All(k => BitConverter.ToUInt32(e[k], 0) == current[k])) found.Add(i); } catch (Exception) { }
+        }
+        Need(found.Count == 1, entry.Name + ": expected one stored " + field + " list, found " + found.Count);
+
+        var order = new List<uint>(current);
+        foreach (Built a in added) order.Add(Ebx.External(file.Import(a.File, a.Root)));
+        file.Replace(found[0], order.Select(v => BitConverter.GetBytes(v)).ToList());
+        byte[] patched = file.Save();
+
+        EbxAsset result = Read(patched);
+        List<object> after = result.Objects.ToList();
+        Need(after.Count == objects.Count, entry.Name + ": object count changed");
+        Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, entry.Name + ": root object moved");
+        CheckAppended(entry.Name, "o" + rootIndex + "." + field + "[", added, Values(before), Values(result));
+        Console.WriteLine("  {0}: +{1} ({2})", entry.Filename, String.Join(", ", added.Select(a => a.Name).ToArray()), field);
+        return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid };
+    }
+
+    // The list with the prefix grew by the added references at its end; the old entries and everything else stayed.
+    static void CheckAppended(string what, string prefix, List<Built> added, Dictionary<string, string> was, Dictionary<string, string> now) {
+        var changed = was.Keys.Where(k => !now.ContainsKey(k) || now[k] != was[k]).Concat(now.Keys.Where(k => !was.ContainsKey(k))).ToList();
+        string outside = changed.FirstOrDefault(k => !k.StartsWith(prefix, StringComparison.Ordinal));
+        Need(outside == null, what + ": a value outside the changed list changed: " + outside);
+        var old = was.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+        foreach (string k in old) Need(now.ContainsKey(k) && now[k] == was[k], what + ": an old entry changed: " + k);
+        Need(now.Keys.Count(k => k.StartsWith(prefix, StringComparison.Ordinal)) == old.Count + added.Count, what + ": the list did not grow by " + added.Count);
+        for (int i = 0; i < added.Count; i++) {
+            string last = prefix + (old.Count + i) + "]";
+            string want = "ext " + added[i].File + " " + added[i].Root;
+            Need(now.ContainsKey(last) && now[last] == want, what + ": the new entry " + last + " is " + (now.ContainsKey(last) ? now[last] : "(none)") + ", not " + want);
+        }
+    }
+
+    // Every network registry that lists a Sentry gets the Juggernaut of that side after each such entry (sides in the order of Sides).
+    // The number of entries must equal the number of bundles of the Sentry file.
+    static List<Built> Registries(AssetManager am, List<FrostyMod> bases, List<string> names, List<Built> kits) {
+        Dictionary<string, Guid> sentry = SentryOf(am);
+        var occurrences = Sides.ToDictionary(s => s, s => 0);
+        var targets = new List<Tuple<EbxAssetEntry, List<string>>>();
+        foreach (EbxAssetEntry e in am.EnumerateEbx().Where(x => x.Type == "NetworkRegistryAsset")) {
+            object root = am.GetEbx(e).RootObject;
+            if (root.GetType().GetProperty("Objects") == null) continue;
+            var listed = ((IList)Get(root, "Objects")).Cast<PointerRef>()
+                .Where(p => p.Type == PointerRefType.External).Select(p => p.External.FileGuid).ToList();
+            var here = new List<string>();
+            foreach (string side in Sides) {
+                int n = listed.Count(g => g == sentry[side]);
+                for (int i = 0; i < n; i++) here.Add(side);
+                occurrences[side] += n;
+            }
+            if (here.Count > 0) targets.Add(Tuple.Create(e, here));
+        }
+        foreach (string side in Sides) {
+            int bundles = am.GetEbxEntry("Gameplay/Kits/" + side + "Sentry").Bundles.Count();
+            Console.WriteLine("  {0}Sentry: {1} registry entries, {2} bundles", side, occurrences[side], bundles);
+            Need(occurrences[side] == bundles, side + "Sentry: " + occurrences[side] + " registry entries, " + bundles + " bundles");
+        }
+
+        var files = new List<Built>();
+        foreach (var t in targets) {
+            var added = t.Item2.Select(side => kits.Single(k => k.Name == "Gameplay/Kits/" + side + "Juggernaut")).ToList();
+            files.Add(Append(t.Item1, "Objects", added, bases, names));
+        }
+        return files;
+    }
+
+    // The Juggernaut of a side is added to the end of the soldier list of each team whose list holds the Sentry of that side.
+    static List<Built> Teams(AssetManager am, List<FrostyMod> bases, List<string> names, List<Built> kits) {
+        Dictionary<string, Guid> sentry = SentryOf(am);
+        var sides = Sides.ToDictionary(s => s, s => 0);
+        var files = new List<Built>();
+        foreach (EbxAssetEntry e in am.EnumerateEbx().Where(x => x.Name.StartsWith("Gameplay/Teams/BFTeamData_", StringComparison.Ordinal))) {
+            object root = am.GetEbx(e).RootObject;
+            if (root.GetType().GetProperty("SoldierCustomization") == null) continue;
+            var listed = ((IList)Get(root, "SoldierCustomization")).Cast<PointerRef>()
+                .Where(p => p.Type == PointerRefType.External).Select(p => p.External.FileGuid).ToList();
+            List<string> here = Sides.Where(s => listed.Contains(sentry[s])).ToList();
+            if (here.Count == 0) continue;
+            Need(here.Count == 1, e.Name + ": " + here.Count + " Sentry kits, expected one");
+            string side = here[0];
+            Built kit = kits.Single(k => k.Name == "Gameplay/Kits/" + side + "Juggernaut");
+            Built b = Append(e, "SoldierCustomization", new List<Built> { kit }, bases, names);
+            int after = ((IList)Get(b.Asset.RootObject, "SoldierCustomization")).Count;
+            Console.WriteLine("  {0}: {1} -> {2}", side, after - 1, after);
+            sides[side]++;
+            files.Add(b);
+        }
+        foreach (string side in Sides) Need(sides[side] > 0, side + ": no team holds the Juggernaut");
+        return files;
+    }
+
+    // The name of the new class in Russian: the localization plugin registers its text handler (the same way as in Apply.cs), then the string is added.
+    static void Text(string frosty, string game) {
+        try { Config.AddGame(ProfilesLibrary.ProfileName, game); } catch (Exception) { }
+        foreach (object scope in Enum.GetValues(typeof(ConfigScope)))
+            try { Config.Add("Language", "Russian", (ConfigScope)scope, ProfilesLibrary.ProfileName); } catch (Exception) { }
+        Assembly plugin = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == "FsLocalizationPlugin");
+        string textPath = Path.Combine(Path.Combine(frosty, "Plugins"), "FsLocalizationPlugin.dll");
+        if (plugin == null && File.Exists(textPath)) plugin = Assembly.LoadFrom(textPath);
+        Need(plugin != null, "FsLocalizationPlugin not found");
+        MethodInfo define = typeof(PluginManager).GetMethod("LoadDefinitionsFromAssembly", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        foreach (object kind in Enum.GetValues(define.GetParameters()[0].ParameterType)) define.Invoke(App.PluginManager, new object[] { kind, plugin });
+        Need(App.PluginManager.GetCustomHandler("FsUITextDatabase") != null, "text handler is not registered");
+        dynamic db = Activator.CreateInstance(plugin.GetType("FsLocalizationPlugin.FsLocalizationStringDatabase"));
+        db.Initialize();
+        string sentry = (string)db.GetString("ID_M_SENTRY");
+        Need(!String.IsNullOrEmpty(sentry), "ID_M_SENTRY has no text");
+        Console.WriteLine("ID_M_SENTRY: {0}", sentry);
+        uint id = db.AddString(NameId, NameText);
+        Need((string)db.GetString(id) == NameText, "the new name does not read back");
+        Need((string)db.GetString("ID_P_WNAME_C96") == "C96", "the Russian language did not load");
+        Console.WriteLine("text: {0:x8} = {1}", id, NameText);
+    }
+
+    const string NameId = "ID_M_JUGGERNAUT", NameText = "ДЖАГГЕРНАУТ";
+
     internal static void Run(string[] args) {
         Load(args[1]);
         Console.WriteLine("loaded");
-        List<Built> kits = Kits(App.AssetManager);
+        Text(args[0], args[1]);
+        AssetManager am = App.AssetManager;
+        List<Built> kits = Kits(am);
         Console.WriteLine("kits: {0}", kits.Count);
+        var names = args.Skip(3).Select(Path.GetFileName).ToList();
+        var bases = args.Skip(3).Select(f => new FrostyMod(Path.GetFullPath(f))).ToList();
+        List<Built> registries = Registries(am, bases, names, kits);
+        Console.WriteLine("registries: {0}", registries.Count);
+        List<Built> teams = Teams(am, bases, names, kits);
+        Console.WriteLine("teams: {0}", teams.Count);
+
+        // the 12 new files are added to the game's list of assets, with the bundles of their Sentry; the changed lists are modified
+        var sourceBundles = new List<int>();
+        for (int i = 0; i < kits.Count; i++) {
+            sourceBundles.Add(kits[i].Entry.Bundles.Count());
+            kits[i].Entry = am.AddEbx(kits[i].Name, kits[i].Asset, kits[i].Entry.Bundles.ToArray());
+        }
+        var changed = registries.Concat(teams).ToList();
+        foreach (Built b in changed) am.ModifyEbx(b.Entry.Name, b.Asset);
+        var files = new List<Built>(kits);
+        files.AddRange(changed);
+
+        string path = Path.GetFullPath(args[2]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "0.1",
+            Description = "Trial: a new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun." };
+        new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
+        Replace(path, files);
+
+        FrostyMod mod = new FrostyMod(path);
+        var stored = mod.Resources.Where(r => r.Type != ModResourceType.Embedded).ToList();
+        Need(stored.Count == files.Count + 1, "mod holds unexpected resources: " + stored.Count);
+        Need(stored.Count(r => r.HasHandler && r.Name.Contains("fs_ru_loc")) == 1, "the text resource is not in the mod");
+        foreach (Built b in files) {
+            var held = stored.Single(r => String.Equals(r.Name, b.Entry.Name, StringComparison.OrdinalIgnoreCase));
+            byte[] blob = mod.GetResourceData(held);
+            using (CasReader cas = new CasReader(new MemoryStream(blob))) Need(cas.Read().SequenceEqual(b.Patched), "stored bytes differ for " + b.Entry.Name);
+            Need(held.Sha1 == Utils.GenerateSha1(blob) && held.Size == b.Patched.Length, "resource record is wrong for " + b.Entry.Name);
+        }
+        for (int i = 0; i < kits.Count; i++) {
+            var held = stored.Single(r => String.Equals(r.Name, kits[i].Entry.Name, StringComparison.OrdinalIgnoreCase));
+            Need(held.IsAdded && held.AddedBundles.Count() == sourceBundles[i], "a new file has the wrong bundles: " + kits[i].Entry.Name);
+        }
+        Console.WriteLine("verified {0}: {1} files, text, {2} bytes", Path.GetFileName(path), files.Count, new FileInfo(path).Length);
     }
 
     // Where a field of a class starts in the data of an object: its DataOffset minus 8 (the class has alignment 4).
