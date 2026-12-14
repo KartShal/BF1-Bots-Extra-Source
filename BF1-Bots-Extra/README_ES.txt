@@ -127,8 +127,8 @@ Ajustar armas…
    Para cualquier arma, también las de élite: cargador, cadencia, velocidad de recarga y
    de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sobrecalentamiento, modo de fuego
    (tiro a tiro, automático, ráfaga).
-   Un par como "automático ⇄ tiro a tiro" da dos modos al arma, aunque en el juego tenga uno solo;
-   se cambian con la misma tecla que en la BAR (normalmente V). Una celda vacía
+   Cada arma tiene dos listas, "Modo de fuego 1" y "Modo de fuego 2", aunque en el juego tenga un solo modo;
+   "ninguno" en la segunda significa un solo modo. Los modos se cambian con la misma tecla que en la BAR (normalmente V). Una celda vacía
    significa "como el juego". La pestaña "Miras" cambia el aumento: por ejemplo, todas las
    miras 10x pasan a 20x. También se puede subir el daño del fuego del lanzallamas
    y el daño y radio de explosión del lanzagranadas del Infiltrado.

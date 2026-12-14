@@ -119,8 +119,8 @@ Weather: as in the game / sun / overcast / rain / fog / thick fog / storm
 Weapon settings…
    For any gun, elite ones included: magazine, rate of fire, reload and bolt speed, bullet
    speed, recoil, spread, pellets of shotguns, overheating, fire mode (single, automatic, burst).
-   A pair such as "automatic ⇄ single" gives the gun two modes, even if it has only one in the game;
-   the BAR's fire mode key (usually V) switches them. An empty cell means "as in the game". The "Sights" tab
+   Every gun has two lists, "Fire mode 1" and "Fire mode 2", even if it has only one mode in the game;
+   "none" in the second list means one mode. The BAR's fire mode key (usually V) switches them. An empty cell means "as in the game". The "Sights" tab
    changes magnification, e.g. every 10x sight becomes 20x. The flamethrower's fire damage can
    be raised too, and so can the blast damage and radius of the Infiltrator's grenade launcher.
    Infiltrator artillery: more shells, faster refill, more flares, more strikes at once. Fire mode and

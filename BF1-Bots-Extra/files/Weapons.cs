@@ -4,7 +4,7 @@
 //   --free-tank-rifle (anywhere after weapons.txt): the elite Tank Hunter rifle needs no support (bipod) to shoot or zoom.
 //   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //                        (blast and radius change the gun's explosive projectile, found through its firing data)
-//                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode; a gun with one mode gets it added)
+//                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode; a gun with one mode gets it added; fire2 without fire keeps the gun's own first mode)
 //                        Z <zoom asset> <new magnification>
 //                        F <flamethrower fire damage factor>
 //                        A <flare rounds> <flare reload> <flare rockets> <active flares>   (1 or empty = as in the game)
@@ -346,13 +346,19 @@ internal static class Tool {
         return BitConverter.GetBytes((float)v);
     }
 
-    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double Only = double.NaN; }
+    // OwnFirst: the gun keeps its own first fire mode; functions whose first mode equals Number are left alone.
+    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double Only = double.NaN; public bool OwnFirst; }
 
     static readonly double Half55 = Math.Tan(27.5 * Math.PI / 180);
     static double Num(string text) { return double.Parse(text, CultureInfo.InvariantCulture); }
 
     static void Add(List<Rule> rules, string asset, string path, string how, double number) {
         rules.Add(new Rule { Asset = asset, Path = new Regex(path), How = how, Number = number });
+    }
+
+    static bool FirstModeIs(Dictionary<string, object> values, string function, double mode) {
+        object own;
+        return values.TryGetValue(function + ".FireLogic.FireLogicType", out own) && Convert.ToDouble(own) == mode;
     }
 
     static Dictionary<string, object> Values(AssetManager am, string asset) {
@@ -430,6 +436,12 @@ internal static class Tool {
                     string asset = p[1];
                     string[] sways = p[2].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
                     double fireMode = double.NaN, secondMode = double.NaN;
+                    // fire2 without a valid fire keeps the gun's own first mode (OwnFirst).
+                    bool hasFire = false;
+                    foreach (string pair in p.Skip(3)) {
+                        double fv;
+                        if (pair.StartsWith("fire=") && double.TryParse(pair.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture, out fv) && (fv == 0 || fv == 2 || fv == 3)) hasFire = true;
+                    }
                     foreach (string pair in p.Skip(3)) {
                         int at = pair.IndexOf('=');
                         if (at <= 0) continue;
@@ -464,6 +476,7 @@ internal static class Tool {
                                 if (key == "fire") fireMode = v; else secondMode = v;
                                 if (v != 0 && v != 2 && v != 3) break;
                                 Add(rules, asset, Fire + (key == "fire" ? @"FireLogic\.FireLogicType$" : @"FireLogic\.FireLogicTypeArray\[\d+\]$"), "set", v);
+                                if (key == "fire2") rules[rules.Count - 1].OwnFirst = !hasFire;
                                 if (v == 3) Add(rules, asset, Fire + @"Shot\.NumberOfBulletsPerBurst$", "atleast", 3);
                                 break;
                             case "pellets": Add(rules, asset, @"\.Shot\.NumberOfBulletsPerShell$", "pellets", v); break;
@@ -484,9 +497,9 @@ internal static class Tool {
                                 break;
                         }
                     }
-                    // Two different modes given: a gun with one mode gets the second one too (grown in Run).
-                    bool modes = (fireMode == 0 || fireMode == 2 || fireMode == 3) && (secondMode == 0 || secondMode == 2 || secondMode == 3);
-                    if (modes && fireMode != secondMode) rules.Add(new Rule { Asset = asset, Path = new Regex(""), How = "grow", Number = secondMode });
+                    // A valid second mode, different from a valid first one: a gun with one mode gets it too (grown in Run).
+                    bool modes = (secondMode == 0 || secondMode == 2 || secondMode == 3) && (!hasFire || fireMode != secondMode);
+                    if (modes) rules.Add(new Rule { Asset = asset, Path = new Regex(""), How = "grow", Number = secondMode, OwnFirst = !hasFire });
                 }
                 else if (p[0] == "Z") {
                     var values = Values(am, p[1]);
@@ -554,7 +567,8 @@ internal static class Tool {
 
     // Gives the second firing mode to every firing function whose list is empty (a gun with one mode, e.g. Automatico).
     // The list becomes a new array at the end of the array data; the field points to it. Other bytes do not move.
-    static byte[] GrowFireModes(byte[] original, int second) {
+    // ownFirst: a function whose first mode is already `second` gets no list.
+    static byte[] GrowFireModes(byte[] original, int second, bool ownFirst) {
         Ebx f = new Ebx(original);
         Need(f.Save().SequenceEqual(original), "save is not identical");
         IList a, b;
@@ -570,6 +584,7 @@ internal static class Tool {
             int at = starts[n] + (alignment == 4 ? -8 : 0) + (int)logic.DataOffset + (int)arr.DataOffset;
             int list = (int)f.ReadU32(at);
             if (f.Arrays[list][1] != 0) continue;
+            if (ownFirst && FirstModeIs(before, "FiringFunctionData#" + n, second)) continue;
             f.Arrays.Add(new uint[] { 0, 0, (uint)(int)arr.ClassRef });
             f.Replace(f.Arrays.Count - 1, new List<byte[]> { BitConverter.GetBytes(second) });
             f.WriteBytes(at, BitConverter.GetBytes(f.Arrays.Count - 1));
@@ -615,7 +630,7 @@ internal static class Tool {
                 bool grown = false;
                 Rule grow = byAsset.FirstOrDefault(r => r.How == "grow");
                 if (grow != null) {
-                    byte[] more = GrowFireModes(original, (int)grow.Number);
+                    byte[] more = GrowFireModes(original, (int)grow.Number, grow.OwnFirst);
                     grown = !object.ReferenceEquals(more, original);
                     original = more;
                 }
@@ -625,6 +640,8 @@ internal static class Tool {
                 foreach (Rule rule in byAsset) {
                     if (rule.How == "grow") continue;
                     var matched = before.Where(x => rule.Path.IsMatch(x.Key)).Select(x => new KeyValuePair<string, double>(x.Key, Convert.ToDouble(x.Value))).ToList();
+                    // OwnFirst: a list whose gun already has this mode as its first one is left alone.
+                    if (rule.OwnFirst) matched.RemoveAll(x => x.Key.Contains(".FireLogic.FireLogicTypeArray[") && FirstModeIs(before, x.Key.Substring(0, x.Key.IndexOf(".FireLogic.FireLogicTypeArray[")), rule.Number));
                     foreach (var pair in Wanted(rule, matched)) {
                         object old = before[pair.Key];
                         double want = pair.Value;

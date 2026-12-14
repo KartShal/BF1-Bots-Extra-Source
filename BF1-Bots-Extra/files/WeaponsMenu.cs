@@ -228,9 +228,9 @@ internal sealed class WeaponSettings {
 // same as before: a valid number is stored at once, a wrong one turns its cell red and is not stored.
 internal sealed class WeaponsWindow : DarkWindow {
     // Table columns: the key of each column (ColKeys) is also the column name.
-    const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColSpread = 6, ColSpeed = 7, ColPellets = 8, ColHeat = 9, ColBlast = 10, ColRadius = 11, ColFire = 12;
-    static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "spread", "speed", "pellets", "heat", "blast", "radius", "fire" };
-    static readonly double[] ColWidths = { 200, 72, 84, 84, 72, 80, 80, 88, 72, 84, 96, 96, 150 };
+    const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColSpread = 6, ColSpeed = 7, ColPellets = 8, ColHeat = 9, ColBlast = 10, ColRadius = 11, ColFire = 12, ColFire2 = 13;
+    static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "spread", "speed", "pellets", "heat", "blast", "radius", "fire", "fire2" };
+    static readonly double[] ColWidths = { 190, 64, 76, 80, 64, 72, 72, 80, 64, 76, 84, 84, 126, 126 };
     static readonly Thickness CellMargin = new Thickness(3, 2, 3, 2);
     static readonly Brush BandA = Ui.Hex("#18191C"), BandB = Ui.Hex("#1C1E22"), HeadStrip = Ui.Hex("#24272C");
 
@@ -242,6 +242,7 @@ internal sealed class WeaponsWindow : DarkWindow {
     private readonly Dictionary<string, string> invalidText = new Dictionary<string, string>();
     private bool flameBad;
     private bool loading;
+    private bool fireSyncing;
 
     private TabControl tabs;
     private ComboBox kindBox;
@@ -377,7 +378,8 @@ internal sealed class WeaponsWindow : DarkWindow {
             Say("Перегрев ×", "Overheat ×", "Sobrecalentamiento ×"),
             Say("Урон взрыва ×", "Blast damage ×", "Daño explosión ×"),
             Say("Радиус взрыва ×", "Blast radius ×", "Radio explosión ×"),
-            Say("Режим огня", "Fire mode", "Modo de fuego"),
+            Say("1-й режим огня", "Fire mode 1", "Modo de fuego 1"),
+            Say("2-й режим огня", "Fire mode 2", "Modo de fuego 2"),
         };
         Grid g = ColumnGrid();
         for (int c = 0; c < headers.Length; c++) {
@@ -429,7 +431,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             string key = ColKeys[c];
             g.Children.Add(Ui.At(CellBox(w, key, w.Blast.Length > 0), c));
         }
-        g.Children.Add(Ui.At(FireBox(w), ColFire));
+        AddFireBoxes(g, w);
         return new Border { Background = band, Child = g };
     }
 
@@ -455,7 +457,7 @@ internal sealed class WeaponsWindow : DarkWindow {
     private string ModeName(int code) {
         switch (code) {
             case 0: return Say("одиночный", "single", "tiro a tiro");
-            case 1: return Say("одиночный, затвор", "single, bolt", "tiro a tiro, cerrojo");
+            case 1: return Say("затвор", "bolt", "cerrojo");
             case 2: return Say("автомат", "automatic", "automático");
             case 3: return Say("очередь", "burst", "ráfaga");
             default: return "?";
@@ -469,46 +471,102 @@ internal sealed class WeaponsWindow : DarkWindow {
         return v;
     }
 
-    // The fire mode box of a gun. Its choices set the fire and fire2 keys (-1 = no key, the game's own mode). Pairs are offered to every gun, the installer adds the missing second mode.
-    private ComboBox FireBox(WeaponInfo w) {
-        if (w.Fire.Length == 0) return new ComboBox { IsEnabled = false, Background = Ui.Disabled };
+    // The text of a fire mode list entry: a mode name, or "none" for -1.
+    private string FireLabel(int code) {
+        return code < 0 ? Say("нет", "none", "ninguno") : ModeName(code);
+    }
+
+    // The keys to store for the two picked entries: a from the first list, b from the second (-1 = none).
+    // Result: fire and fire2, -1 = no key (the game's own mode). Stored keys are read back by FireShown.
+    internal static Tuple<int, int> FireToStore(int main, int second, int a, int b) {
+        // The first entry of both lists on a gun with the same mode twice in the game: no keys at all.
+        if (main == second && a == main && b == second) return Tuple.Create(-1, -1);
+        // The same mode in both lists counts as "none" in the second one.
+        if (b == a) b = -1;
+        // "none" in the second list of a gun with two modes in the game: both keys take the first mode.
+        if (b == -1 && second >= 0) return Tuple.Create(a, a);
+        int fire = a == main ? -1 : a;
+        int fire2 = b == second ? -1 : b;
+        return Tuple.Create(fire, fire2);
+    }
+
+    // The entries shown for the stored keys f and f2 (-1 = no key): the first list and the second (-1 = none).
+    // Without any stored key the game's own pair is shown, even when both modes are the same.
+    internal static Tuple<int, int> FireShown(int main, int second, int f, int f2) {
+        int first = f < 0 ? main : f;
+        int shown = f2 < 0 ? second : f2;
+        // With a stored key, a second mode equal to the first one is shown as "none".
+        if ((f >= 0 || f2 >= 0) && shown == first) shown = -1;
+        return Tuple.Create(first, shown);
+    }
+
+    // The two fire mode lists of a gun, in columns ColFire and ColFire2. Their picks set the fire and fire2 keys
+    // (see FireToStore). Pairs are offered to every gun, the installer adds the missing second mode.
+    private void AddFireBoxes(Grid g, WeaponInfo w) {
+        if (w.Fire.Length == 0) {
+            g.Children.Add(Ui.At(new ComboBox { IsEnabled = false, Background = Ui.Disabled }, ColFire));
+            g.Children.Add(Ui.At(new ComboBox { IsEnabled = false, Background = Ui.Disabled }, ColFire2));
+            return;
+        }
         string[] parts = w.Fire.Split('|');
         int main = int.Parse(parts[0], CultureInfo.InvariantCulture);
         bool dual = parts.Length > 1 && parts[1].Length > 0;
         int second = dual ? int.Parse(parts[1], CultureInfo.InvariantCulture) : -1;
         string gameModes = ModeName(main) + (dual ? " ⇄ " + ModeName(second) : "");
+        string gameNote = Say("В игре: ", "In the game: ", "En el juego: ") + gameModes + ". " + Say(
+            "Второй режим включается кнопкой режима огня из настроек управления игры (обычно V). Затвор и звук остаются прежними. Боты и новый второй режим в игре не проверены.",
+            "The second mode is switched with the fire mode key from the game's controls settings (usually V). Bolt animation and sound stay as before. Bots and the new second mode are not tested in the game.",
+            "El segundo modo se cambia con la tecla de modo de fuego de los controles del juego (normalmente V). La animación del cerrojo y el sonido siguen siendo los mismos. Los bots y el nuevo segundo modo no se han probado en el juego.");
 
-        var choices = new List<Tuple<string, int, int>>();
-        choices.Add(Tuple.Create(Say("как в игре", "as in the game", "como el juego") + ": " + gameModes, -1, -1));
-        choices.Add(Tuple.Create(ModeName(0), 0, dual ? 0 : -1));
-        choices.Add(Tuple.Create(ModeName(2), 2, dual ? 2 : -1));
-        choices.Add(Tuple.Create(ModeName(3), 3, dual ? 3 : -1));
-        choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(2), 0, 2));
-        choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(3), 0, 3));
-        choices.Add(Tuple.Create(ModeName(2) + " ⇄ " + ModeName(0), 2, 0));
-        choices.Add(Tuple.Create(ModeName(3) + " ⇄ " + ModeName(0), 3, 0));
-
-        int storedFire = CodeOf(Stored(w.Asset, "fire"));
-        int storedFire2 = CodeOf(Stored(w.Asset, "fire2"));
-        int sel = 0;
-        for (int i = 0; i < choices.Count; i++) {
-            if (choices[i].Item2 == storedFire && choices[i].Item3 == storedFire2) { sel = i; break; }
+        // First list: the game's mode, then the other single modes. Second list: the game's second mode (-1 = none),
+        // then the other single modes, and "none" last when the game has a second mode.
+        List<int> firstCodes = new List<int> { main };
+        List<int> secondCodes = new List<int> { second };
+        foreach (int code in new[] { 0, 2, 3 }) {
+            if (code != main) firstCodes.Add(code);
+            if (code != second) secondCodes.Add(code);
         }
+        if (second >= 0) secondCodes.Add(-1);
+        List<string> firstLabels = firstCodes.Select(c => FireLabel(c)).ToList();
+        List<string> secondLabels = secondCodes.Select(c => FireLabel(c)).ToList();
 
-        List<string> labels = choices.Select(c => c.Item1).ToList();
-        ComboBox box = Ui.Combo(labels, sel);
-        box.Margin = CellMargin;
-        box.ToolTip = Say("Затвор и звук остаются от прежнего режима. Боты: не проверено. Пара ⇄ переключается кнопкой режима огня из настроек управления игры. У стволов, где в игре один режим, это новое и в игре не проверено.",
-            "Bolt animation and sound stay from the old mode. Bots: not tested. A ⇄ pair is switched with the fire mode key from the game's controls settings. For guns with one mode in the game this is new and not tested in the game.",
-            "La animación del cerrojo y el sonido siguen siendo los del modo anterior. Bots: sin probar. El par ⇄ se cambia con la tecla de modo de fuego de los controles del juego. En armas con un solo modo es nuevo y sin probar en el juego.");
-        box.GotKeyboardFocus += delegate { ShowStatus(w); };
-        box.SelectionChanged += delegate {
-            if (loading || box.SelectedIndex < 0) return;
-            Tuple<string, int, int> c = choices[box.SelectedIndex];
-            SetStored(w.Asset, "fire", c.Item2 < 0 ? null : c.Item2.ToString(CultureInfo.InvariantCulture));
-            SetStored(w.Asset, "fire2", c.Item3 < 0 ? null : c.Item3.ToString(CultureInfo.InvariantCulture));
+        Tuple<int, int> shown = FireShown(main, second, CodeOf(Stored(w.Asset, "fire")), CodeOf(Stored(w.Asset, "fire2")));
+        ComboBox firstBox = Ui.Combo(firstLabels, Math.Max(0, firstCodes.IndexOf(shown.Item1)));
+        ComboBox secondBox = Ui.Combo(secondLabels, Math.Max(0, secondCodes.IndexOf(shown.Item2)));
+        firstBox.Margin = CellMargin;
+        secondBox.Margin = CellMargin;
+        firstBox.ToolTip = gameNote;
+        secondBox.ToolTip = gameNote;
+        PaintMode(firstBox, shown.Item1 == main);
+        PaintMode(secondBox, shown.Item2 == second);
+
+        // A pick in either list: store the keys, and show the second list as "none" when the pick made it equal to the first.
+        Action pick = delegate {
+            if (loading || fireSyncing || firstBox.SelectedIndex < 0 || secondBox.SelectedIndex < 0) return;
+            Tuple<int, int> keys = FireToStore(main, second, firstCodes[firstBox.SelectedIndex], secondCodes[secondBox.SelectedIndex]);
+            SetStored(w.Asset, "fire", keys.Item1 < 0 ? null : keys.Item1.ToString(CultureInfo.InvariantCulture));
+            SetStored(w.Asset, "fire2", keys.Item2 < 0 ? null : keys.Item2.ToString(CultureInfo.InvariantCulture));
+            Tuple<int, int> now = FireShown(main, second, keys.Item1, keys.Item2);
+            fireSyncing = true;
+            try {
+                secondBox.SelectedIndex = Math.Max(0, secondCodes.IndexOf(now.Item2));
+            } finally {
+                fireSyncing = false;
+            }
+            PaintMode(firstBox, now.Item1 == main);
+            PaintMode(secondBox, now.Item2 == second);
         };
-        return box;
+        firstBox.SelectionChanged += delegate { pick(); };
+        secondBox.SelectionChanged += delegate { pick(); };
+        firstBox.GotKeyboardFocus += delegate { ShowStatus(w); };
+        secondBox.GotKeyboardFocus += delegate { ShowStatus(w); };
+        g.Children.Add(Ui.At(firstBox, ColFire));
+        g.Children.Add(Ui.At(secondBox, ColFire2));
+    }
+
+    // A fire mode list shows its text in the accent colour when its entry is not the game's mode.
+    private static void PaintMode(ComboBox box, bool game) {
+        box.Foreground = game ? Ui.Text : Ui.Accent;
     }
 
     // Paints a cell: red when its text is wrong, orange when it holds a value.
