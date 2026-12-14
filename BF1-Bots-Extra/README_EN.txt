@@ -111,8 +111,10 @@ Elite bots (optional, needs the AI patch)
    The Tank Hunter rifle fires without a bipod, for the player too: before, Tank Hunter bots could
    not shoot it properly.
 
-Fast respawn
-   Soldiers and vehicles come back about three times faster.
+Respawn
+   x3, x5 or x10: how much faster soldiers come back, you and the bots alike. Conquest usually takes
+   15 seconds, x3 makes it about 5. Vehicles come back three times faster with any of them.
+   x5 and x10 are not tested in the game yet.
 
 Short victory scene
    The results screen comes up 8 seconds after the last point instead of 33, so the next match

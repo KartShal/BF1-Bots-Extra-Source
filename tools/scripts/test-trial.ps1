@@ -27,6 +27,8 @@ function Flag($name) { if ($ini[$name] -eq 'y') { 'y' } else { 'n' } }
 $game = $ini['game']
 $score = $ini['score']
 $weather = $ini['weather']
+$respawn = $ini['respawn']
+if ($respawn -notin 'n', 'y', '5', '10') { $respawn = 'n' }
 
 # v0.4 starts bf1_no_drm.exe; the old BF1OFFLINE.exe can stay in the folder next to it, so bf1_no_drm.exe counts first.
 $newBot = Test-Path -LiteralPath "$game\bf1_no_drm.exe"
@@ -46,7 +48,7 @@ if (-not $fog) {
     if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
             '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
-            '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
+            '-Kits', (Flag 'kits'), '-Respawn', $respawn, '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
             '-Armor', (Flag 'armor'), '-EliteBots', $(if ($newBot) { 'n' } else { Flag 'ebots' }), '-Custom', (Flag 'c96'), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
             '-Pack', $pack)
         # An empty -Extra would be lost in PowerShell 5.1, so it is passed only when there is a mod.
@@ -64,7 +66,14 @@ if (-not $hasProfile -and -not $fog) { throw 'Пробный профиль не
 
 $run = ''
 if ($hasProfile) { $run = "-dataPath `"ModData/$pack`"" }
-if ((Flag 'respawn') -eq 'y') { $run += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
+# The speed table of install.ps1 and Menu.cs (vehicles stay x3).
+$respawnArgs = switch ($respawn) {
+    'y' { ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
+    '5' { ' -Server.SoldierRespawnTimeScale 0.2 -SyncedGame.ManDownTimeModifier 0.1 -Server.VehicleRespawnTimeScale 0.33' }
+    '10' { ' -Server.SoldierRespawnTimeScale 0.1 -SyncedGame.ManDownTimeModifier 0.05 -Server.VehicleRespawnTimeScale 0.33' }
+    default { '' }
+}
+$run += $respawnArgs
 $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($score -match '^\d{1,2}(\.\d{1,2})?$' -and $score -ne '1') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
 if ($weather -in '0', '1', '2', '3', '4', '5') { $run += " -SyncedBFSettings.WeatherSequencerState $weather" }

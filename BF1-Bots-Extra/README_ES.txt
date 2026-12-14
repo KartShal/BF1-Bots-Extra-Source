@@ -117,8 +117,10 @@ Bots de élite (opcional, requiere el parche IA)
    y su IA sigue disparando. El rifle del Cazatanques dispara sin bípode, también para el jugador:
    antes los bots Cazatanques no podían dispararlo bien.
 
-Reaparición rápida
-   Los soldados y los vehículos vuelven unas tres veces más rápido.
+Reaparición
+   x3, x5 o x10: cuánto más rápido vuelven los soldados, tú y los bots por igual. En Conquista son
+   normalmente 15 segundos, con x3 unos 5. Los vehículos vuelven el triple de rápido con cualquiera.
+   x5 y x10 aún no se han probado en el juego.
 
 Escena de victoria corta
    La pantalla de resultados aparece 8 segundos después del último punto en vez de 33: la siguiente

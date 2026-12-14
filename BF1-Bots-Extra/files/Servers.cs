@@ -59,8 +59,8 @@ internal sealed class ServersWindow : DarkWindow {
     TreeView tree;
     TextBlock title, state;
     Border card;
-    CheckBox ammo, cooldown, eliteDeploy, juggernaut, eliteArmor, eliteBots, kits, respawn, custom, quick;
-    ComboBox sinai, weather;
+    CheckBox ammo, cooldown, eliteDeploy, juggernaut, eliteArmor, eliteBots, kits, custom, quick;
+    ComboBox sinai, weather, respawn;
     ScorePicker score;
     Button forget, play;
     bool showing;
@@ -117,9 +117,8 @@ internal sealed class ServersWindow : DarkWindow {
         eliteArmor = Ui.Toggle(Say("Броня элитных классов ×2", "Elite class armor ×2", "Armadura de las clases de élite ×2"), false);
         eliteBots = Ui.Toggle(Say("Элитные боты (нужен ИИ-патч)", "Elite bots (needs the AI patch)", "Bots de élite (requiere el parche IA)"), false);
         kits = Ui.Toggle(Say("Больше элитных наборов", "More elite kits", "Más equipos de élite"), false);
-        respawn = Ui.Toggle(Say("Быстрое возрождение (втрое)", "Fast respawn (three times)", "Reaparición rápida (el triple)"), false);
         quick = Ui.Toggle(Say("Короткая сцена победы", "Short victory scene", "Escena de victoria corta"), false);
-        foreach (CheckBox box in new[] { ammo, cooldown, custom, eliteDeploy, juggernaut, eliteArmor, eliteBots, kits, respawn, quick }) {
+        foreach (CheckBox box in new[] { ammo, cooldown, custom, eliteDeploy, juggernaut, eliteArmor, eliteBots, kits, quick }) {
             box.Checked += (s, e) => Edited();
             box.Unchecked += (s, e) => Edited();
         }
@@ -148,9 +147,17 @@ internal sealed class ServersWindow : DarkWindow {
         DockPanel.SetDock(weatherLabel, Dock.Left);
         weatherRow.Children.Add(weatherLabel);
         weatherRow.Children.Add(weather);
+        TextBlock respawnLabel = Ui.Label(Say("Возрождение:", "Respawn:", "Reaparición:"));
+        respawnLabel.Width = 200;
+        respawn = Ui.Combo(new[] { Say("как в игре", "as in the game", "como el juego"), "×3", "×5", "×10" }, 0);
+        respawn.SelectionChanged += (s, e) => Edited();
+        DockPanel respawnRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel.SetDock(respawnLabel, Dock.Left);
+        respawnRow.Children.Add(respawnLabel);
+        respawnRow.Children.Add(respawn);
 
         card = Ui.Card(Say("Настройки режима", "Mode settings", "Ajustes del modo"),
-            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, juggernaut, eliteArmor, eliteBots, kits, respawn, quick, score, weatherRow));
+            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, juggernaut, eliteArmor, eliteBots, kits, quick, respawnRow, score, weatherRow));
 
         forget = Ui.Button(Say("Убрать свои настройки (как в главном окне)", "Remove own settings (same as main window)", "Quitar ajustes propios (como la ventana principal)"), () => {
             own.Remove(Key);
@@ -210,7 +217,7 @@ internal sealed class ServersWindow : DarkWindow {
     Options Current() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)],
-            Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = score.Value, Weather = Options.Weathers[Math.Max(0, weather.SelectedIndex)],
+            Kits = Ui.On(kits), Respawn = Options.Respawns[Math.Max(0, respawn.SelectedIndex)], Score = score.Value, Weather = Options.Weathers[Math.Max(0, weather.SelectedIndex)],
             Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Quick = Ui.On(quick)
         };
     }
@@ -234,7 +241,7 @@ internal sealed class ServersWindow : DarkWindow {
         ammo.IsChecked = options.Ammo;
         cooldown.IsChecked = options.Cooldown;
         kits.IsChecked = options.Kits;
-        respawn.IsChecked = options.Respawn;
+        respawn.SelectedIndex = Math.Max(0, Array.IndexOf(Options.Respawns, options.Respawn));
         eliteDeploy.IsChecked = options.Elite;
         juggernaut.IsChecked = options.Juggernaut;
         eliteArmor.IsChecked = options.Armor;

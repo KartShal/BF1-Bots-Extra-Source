@@ -60,9 +60,9 @@ internal sealed class SettingsWindow : DarkWindow {
     int language;
     bool loading = true;
 
-    ComboBox languages, sinai, weather;
+    ComboBox languages, sinai, weather, respawn;
     ScorePicker score;
-    CheckBox ammo, cooldown, kits, respawn, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, quick;
+    CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, quick;
     TextBox game, frosty;
     Border statusBox;
     TextBlock status, weaponsNote;
@@ -197,7 +197,26 @@ internal sealed class SettingsWindow : DarkWindow {
             Ui.Margin(Caption(Ui.Note(""), T("Рейдер, огнемётчик, часовой, танкобой, инфильтратор", "Raider, Flame Trooper, Sentry, Tank Hunter, Infiltrator", "Asaltante, Lanzallamas, Centinela, Cazatanques, Infiltrado")), 48, 0, 0, 0)));
 
         // Match
-        respawn = Check("respawn", true, T("Быстрое возрождение (втрое)", "Fast respawn (three times)", "Reaparición rápida (el triple)"));
+        // The speed of soldier respawn, passed at start. "y" is the old x3 checkbox; it works for the bots too.
+        respawn = Ui.Combo(new string[0], 0);
+        int respawnStart = Math.Max(0, Array.IndexOf(Options.Respawns, Read("respawn", "y")));
+        translate.Add(() => {
+            int chosen = respawn.Items.Count > 0 ? respawn.SelectedIndex : respawnStart;
+            bool before = loading;
+            loading = true;
+            Ui.Fill(respawn, new[] {
+                Say(T("как в игре", "as in the game", "como el juego")), "×3", "×5", "×10" }, chosen);
+            loading = before;
+        });
+        respawn.SelectionChanged += (s, e) => Changed();
+        TextBlock revive = Caption(Ui.Label(""), T("Возрождение", "Respawn", "Reaparición"));
+        revive.Width = 130;
+        DockPanel respawnRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        respawnRow.Children.Add(revive);
+        respawnRow.Children.Add(respawn);
+        Tip(respawnRow, T("Во сколько раз быстрее возрождаются солдаты: вы и боты одинаково. В «Завоевании» обычно 15 секунд, при ×3 около 5. Техника при любом ускорении возвращается втрое быстрее. Применяется при нажатии «ИГРАТЬ».",
+            "How many times faster soldiers respawn: you and the bots alike. In Conquest it is usually 15 seconds, at ×3 about 5. Vehicles come back three times faster at any speed. Takes effect when you press PLAY.",
+            "Cuántas veces más rápido reaparecen los soldados: tú y los bots igual. En Conquista suele ser 15 segundos, con ×3 unos 5. Los vehículos vuelven tres veces más rápido a cualquier velocidad. Se aplica al pulsar JUGAR."));
         quick = Check("quick", false, T("Короткая сцена победы", "Short victory scene", "Escena de victoria corta"));
         Tip(quick, T("После последнего очка экран итогов появляется через 8 секунд, а не через 33: следующий матч начинается на 25 секунд раньше. Сам экран итогов бот-мод держит около 45 секунд, это не меняется. Для всех карт и режимов, нужна установка.",
             "After the last point the results screen comes up in 8 seconds instead of 33, so the next match starts 25 seconds sooner. The bot mod keeps the results screen itself for about 45 seconds, that stays. Every map and mode; needs Install.",
@@ -231,7 +250,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
             "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
             "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(respawn, quick, score, weatherRow));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, respawnRow, score, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -290,10 +309,12 @@ internal sealed class SettingsWindow : DarkWindow {
 
     void Everything(bool on) {
         loading = true;
-        ammo.IsChecked = kits.IsChecked = respawn.IsChecked = on;
+        ammo.IsChecked = kits.IsChecked = on;
+        // Turn all on makes the speed at least x3; As in the game puts it back to the game's own.
+        if (on && respawn.SelectedIndex == 0) respawn.SelectedIndex = 1;
         sinai.SelectedIndex = on ? 2 : 0;
         // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
-        if (!on) { cooldown.IsChecked = custom.IsChecked = quick.IsChecked = eliteDeploy.IsChecked = juggernaut.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; }
+        if (!on) { cooldown.IsChecked = custom.IsChecked = quick.IsChecked = eliteDeploy.IsChecked = juggernaut.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; respawn.SelectedIndex = 0; }
         loading = false;
         Changed();
     }
@@ -301,11 +322,12 @@ internal sealed class SettingsWindow : DarkWindow {
     string Sinai { get { return Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)]; } }
     string Score { get { return score.Value; } }
     string Weather { get { return Options.Weathers[Math.Max(0, weather.SelectedIndex)]; } }
+    string Respawn { get { return Options.Respawns[Math.Max(0, respawn.SelectedIndex)]; } }
     static string YN(CheckBox box) { return Ui.On(box) ? "y" : "n"; }
 
     internal Options CurrentOptions() {
         return new Options {
-            Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score, Weather = Weather,
+            Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Respawn, Score = Score, Weather = Weather,
             Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files)
         };
     }
@@ -353,7 +375,7 @@ internal sealed class SettingsWindow : DarkWindow {
         if (NoSave) return;
         saved["language"] = language.ToString();
         saved["ammo"] = YN(ammo); saved["sinai"] = Sinai; saved["cooldown"] = YN(cooldown);
-        saved["kits"] = YN(kits); saved["respawn"] = YN(respawn); saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
+        saved["kits"] = YN(kits); saved["respawn"] = Respawn; saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
         saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom); saved["quick"] = YN(quick); saved["jugg"] = YN(juggernaut);
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
@@ -732,10 +754,12 @@ internal sealed class Options {
     public static string Scale(string score) { return score.Contains(".") ? score : score + ".0"; }
     // SyncedBFSettings.WeatherSequencerState: -1 as in the game (random weather late in the round), 0 sun, 1 overcast, 2 rain, 3 fog, 4 thick fog, 5 storm.
     public static readonly string[] Weathers = { "-1", "0", "1", "2", "3", "4", "5" };
+    // Speed of soldier respawn: as in the game, x3 (the old checkbox "y", on the bots too), x5, x10. Vehicles stay x3 (see RespawnArguments).
+    public static readonly string[] Respawns = { "n", "y", "5", "10" };
     // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
     public static readonly string[] SinaiLevels = { "0", "565", "898" };
-    public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots, Custom, Quick, Juggernaut;
-    public string Sinai = "0", Score = "1", Weather = "-1";
+    public bool Ammo, Cooldown, Kits, Elite, Armor, EliteBots, Custom, Quick, Juggernaut;
+    public string Sinai = "0", Score = "1", Weather = "-1", Respawn = "n";
     // Made on each PC by the AI patch's own tool (from the game files), so it is not in the zip.
     public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
     // Fingerprint of files\weapons.txt, "" when the weapons are as in the game. Not stored with a server.
@@ -752,7 +776,7 @@ internal sealed class Options {
     public string InstallFlags {
         get {
             return " -Ammo " + YN(Ammo) + " -Sinai " + Sinai
-                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Juggernaut " + YN(Juggernaut) + " -Quick " + YN(Quick) + " -Score " + Score + " -Weather " + Weather;
+                + " -Kits " + YN(Kits) + " -Respawn " + Respawn + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Juggernaut " + YN(Juggernaut) + " -Quick " + YN(Quick) + " -Score " + Score + " -Weather " + Weather;
         }
     }
 
@@ -772,9 +796,19 @@ internal sealed class Options {
         catch (UnauthorizedAccessException) { }
     }
 
+    // Launch arguments of the speed: soldiers and their man-down time; vehicles stay x3 at any speed. "n" gives nothing.
+    public static string RespawnArguments(string level) {
+        switch (level) {
+            case "y": return " -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33";
+            case "5": return " -Server.SoldierRespawnTimeScale 0.2 -SyncedGame.ManDownTimeModifier 0.1 -Server.VehicleRespawnTimeScale 0.33";
+            case "10": return " -Server.SoldierRespawnTimeScale 0.1 -SyncedGame.ManDownTimeModifier 0.05 -Server.VehicleRespawnTimeScale 0.33";
+            default: return "";
+        }
+    }
+
     public string LaunchArguments(string pack) {
         string arguments = NeedsMods ? "-dataPath \"ModData/" + pack + "\"" : "";
-        if (Respawn) arguments += " -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33";
+        arguments += RespawnArguments(Respawn);
         // Always: most of the freezes we saw were at the round restart that follows the warm-up.
         arguments += " -Game.DisablePreRound true -GameSettings.DisablePreRound true";
         if (Score != "1") arguments += " -SyncedBFSettings.TicketCountScale " + Scale(Score);
@@ -782,7 +816,7 @@ internal sealed class Options {
         return arguments;
     }
 
-    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather, YN(Quick), YN(Juggernaut) }); }
+    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), Respawn, Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather, YN(Quick), YN(Juggernaut) }); }
 
     // Reads the current 13 fields (with the Juggernaut class), the 12 (with the short victory scene), the older 11 (with the weather), 10 (with the custom C96), 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
     // the two kinds of 9 differ in the 6th field, a score now and y/n (cavalry) then.
@@ -791,15 +825,16 @@ internal sealed class Options {
         bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
         if (p.Length >= 6 && p.Length <= 13 && !oldNine)
             return new Options {
-                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Known(p[5]),
+                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = RespawnLevel(p[4]), Score = Known(p[5]),
                 Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1", Quick = p.Length >= 12 && p[11] == "y", Juggernaut = p.Length >= 13 && p[12] == "y"
             };
         if (oldNine)
             return new Options {
-                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = "0", Kits = p[6] == "y", Respawn = p[7] == "y", Score = Known(p[8])
+                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = "0", Kits = p[6] == "y", Respawn = RespawnLevel(p[7]), Score = Known(p[8])
             };
         return null;
     }
     static string Level(string value) { return SinaiLevels.Contains(value) ? value : "0"; }
+    static string RespawnLevel(string value) { return Respawns.Contains(value) ? value : "n"; }
 }
 

@@ -1,5 +1,6 @@
 ﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
+if ($Respawn -notin 'n', 'y', '5', '10') { $Respawn = 'n' }
 if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
 # Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
 # ModData\BF1_Extra and, if missing, adds CryptBase.dll from your Frosty. It never starts the game.
@@ -172,7 +173,13 @@ Write-Host "$($t.game): $Game"
 if (Get-Process -Name bf1, BF1OFFLINE, bf1_no_drm -ErrorAction SilentlyContinue) { Stop-Install $t.closeGame }
 
 Write-Host ""
-$fast = $Respawn -eq 'y'
+# The speed table of Menu.cs and test-trial.ps1: y is x3, vehicles stay x3.
+$respawnArgs = switch ($Respawn) {
+  'y' { ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
+  '5' { ' -Server.SoldierRespawnTimeScale 0.2 -SyncedGame.ManDownTimeModifier 0.1 -Server.VehicleRespawnTimeScale 0.33' }
+  '10' { ' -Server.SoldierRespawnTimeScale 0.1 -SyncedGame.ManDownTimeModifier 0.05 -Server.VehicleRespawnTimeScale 0.33' }
+  default { '' }
+}
 $mods = @()
 if ($Kits -eq 'y') { $mods += 'BF1-Points-K.fbmod'; $mods += 'BF1-Kits-No-Limit.fbmod' }
 # Ammo and cooldown change the same weapon files, so each combination is one mod.
@@ -350,7 +357,7 @@ if ($mods.Count -gt 0) {
 
 $arguments = ''
 if ($mods.Count -gt 0) { $arguments += " -dataPath `"ModData/$pack`"" }
-if ($fast) { $arguments += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
+$arguments += $respawnArgs
 # Always: most of the freezes we saw were at the round restart that follows the warm-up.
 $arguments += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($Score -match '^\d{1,2}(\.\d{1,2})?$' -and $Score -ne '1') { $arguments += " -SyncedBFSettings.TicketCountScale $(if ($Score -match '\.') { $Score } else { "$Score.0" })" }
