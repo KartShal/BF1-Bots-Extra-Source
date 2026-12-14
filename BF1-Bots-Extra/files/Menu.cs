@@ -62,7 +62,7 @@ internal sealed class SettingsWindow : DarkWindow {
 
     ComboBox languages, sinai, weather;
     ScorePicker score;
-    CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots, custom, quick;
+    CheckBox ammo, cooldown, kits, respawn, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, quick;
     TextBox game, frosty;
     Border statusBox;
     TextBlock status, weaponsNote;
@@ -181,6 +181,10 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(eliteDeploy, T("Рейдер, огнемётчик, часовой, танкобой и инфильтратор появляются в выборе класса, как обычные классы. Наборы на карте остаются. Второе оружие можно взять из оружия других элитных классов.",
             "Trench Raider, Flame Trooper, Sentry, Tank Hunter and Infiltrator appear in the class choice like the usual classes. Kits on the map stay. The second weapon can be taken from the weapons of the other elite classes.",
             "Asaltante, Lanzallamas, Centinela, Cazatanques e Infiltrado aparecen al elegir clase como las clases normales. Los equipos del mapa siguen. El segundo arma puede ser un arma de las otras clases de élite."));
+        juggernaut = Check("jugg", false, T("Класс «Джаггернаут»", "Juggernaut class", "Clase Juggernaut"));
+        Tip(juggernaut, T("Новый класс в выборе класса, рядом с остальными: вид и пулемёт Часового, медицинский ящик, ящик патронов и сигнальная ракета для артобстрела. Урона получает в 20 раз меньше, чем Часовой, пока при нём оба ящика. Обычный Часовой не меняется. Название видно только в русской игре.",
+            "A new class in the class choice, next to the others: the look and machine gun of the Sentry, a medical crate, an ammo crate and a flare gun that calls artillery. Takes 20 times less damage than the Sentry while it carries both crates. The usual Sentry does not change. Its name shows only in the Russian game.",
+            "Una clase nueva al elegir clase, junto a las demás: el aspecto y la ametralladora del Centinela, caja médica, caja de munición y pistola de bengalas que pide artillería. Recibe 20 veces menos daño que el Centinela mientras lleva las dos cajas. El Centinela normal no cambia. Su nombre solo se ve con el juego en ruso."));
         eliteArmor = Check("armor", false, T("Броня элитных классов ×2", "Elite class armor ×2", "Armadura de las clases de élite ×2"));
         Tip(eliteArmor, T("Элитные классы получают вдвое меньше урона, чем в игре (пули, ближний бой, взрывы). Здоровье у всех остаётся 100: меняется только броня элиток. Действует и на ботов-элиток, если они есть, и на наборы на карте.",
             "Elite classes take half of the damage they take in the game (bullets, melee, explosions). Health stays 100 for every class: only the armor of the elite classes changes. Works for the kits on the map too.",
@@ -189,7 +193,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(eliteBots, T("Часть ботов в каждой команде выходит элитными классами: часовым, огнемётчиком, танкобоем, рейдером или инфильтратором. Нужен ИИ-патч bf1_bot-Optimize v0.5.21 и его файл BF1-Bot-Elite-Deploy.fbmod в папке files\\mods (делается его программой «Подготовить элитные ресурсы»). Сколько их, каких классов и через сколько секунд приходит замена, задаётся в окне «Поведение ботов». Ружьё танкобоя стреляет без сошек, у игрока тоже.",
             "Some bots in each team come as elite classes: Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator. Needs the AI patch bf1_bot-Optimize v0.5.21 and its file BF1-Bot-Elite-Deploy.fbmod in the files\\mods folder (made by its 'Prepare Elite Resources' tool). How many, which classes and the cooldown before a new one are set in the Bot behaviour window. The Tank Hunter rifle fires without a bipod, for the player too.",
             "Parte de los bots de cada equipo sale con clases de élite: Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado. Requiere el parche IA bf1_bot-Optimize v0.5.21 y su archivo BF1-Bot-Elite-Deploy.fbmod en la carpeta files\\mods (lo crea su herramienta 'Prepare Elite Resources'). Cuántos, qué clases y la espera hasta el siguiente se ajustan en la ventana Conducta de los bots. El rifle del Cazatanques dispara sin bípode, también para el jugador."));
-        Border elite = Card(T("Элитные классы", "Elite classes", "Clases de élite"), Ui.Stack(kits, eliteDeploy, eliteArmor, eliteBots,
+        Border elite = Card(T("Элитные классы", "Elite classes", "Clases de élite"), Ui.Stack(kits, eliteDeploy, juggernaut, eliteArmor, eliteBots,
             Ui.Margin(Caption(Ui.Note(""), T("Рейдер, огнемётчик, часовой, танкобой, инфильтратор", "Raider, Flame Trooper, Sentry, Tank Hunter, Infiltrator", "Asaltante, Lanzallamas, Centinela, Cazatanques, Infiltrado")), 48, 0, 0, 0)));
 
         // Match
@@ -289,7 +293,7 @@ internal sealed class SettingsWindow : DarkWindow {
         ammo.IsChecked = kits.IsChecked = respawn.IsChecked = on;
         sinai.SelectedIndex = on ? 2 : 0;
         // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
-        if (!on) { cooldown.IsChecked = custom.IsChecked = quick.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; }
+        if (!on) { cooldown.IsChecked = custom.IsChecked = quick.IsChecked = eliteDeploy.IsChecked = juggernaut.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; }
         loading = false;
         Changed();
     }
@@ -302,7 +306,7 @@ internal sealed class SettingsWindow : DarkWindow {
     internal Options CurrentOptions() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score, Weather = Weather,
-            Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files)
+            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files)
         };
     }
 
@@ -346,7 +350,7 @@ internal sealed class SettingsWindow : DarkWindow {
         saved["language"] = language.ToString();
         saved["ammo"] = YN(ammo); saved["sinai"] = Sinai; saved["cooldown"] = YN(cooldown);
         saved["kits"] = YN(kits); saved["respawn"] = YN(respawn); saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
-        saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom); saved["quick"] = YN(quick);
+        saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom); saved["quick"] = YN(quick); saved["jugg"] = YN(juggernaut);
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
         saved["weather"] = Weather;
@@ -690,7 +694,7 @@ internal sealed class Options {
     public static readonly string[] Weathers = { "-1", "0", "1", "2", "3", "4", "5" };
     // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
     public static readonly string[] SinaiLevels = { "0", "565", "898" };
-    public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots, Custom, Quick;
+    public bool Ammo, Cooldown, Kits, Respawn, Elite, Armor, EliteBots, Custom, Quick, Juggernaut;
     public string Sinai = "0", Score = "1", Weather = "-1";
     // Made on each PC by the AI patch's own tool (from the game files), so it is not in the zip.
     public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
@@ -700,15 +704,15 @@ internal sealed class Options {
     static string YN(bool on) { return on ? "y" : "n"; }
 
     // What has to be built into the game folder. Respawn, score and weather are not part of it: they are passed at start.
-    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
-    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",", ""); } }
+    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",jugg", "j").Replace(",", ""); } }
 
     public string InstallFlags {
         get {
             return " -Ammo " + YN(Ammo) + " -Sinai " + Sinai
-                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Quick " + YN(Quick) + " -Score " + Score + " -Weather " + Weather;
+                + " -Kits " + YN(Kits) + " -Respawn " + YN(Respawn) + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Juggernaut " + YN(Juggernaut) + " -Quick " + YN(Quick) + " -Score " + Score + " -Weather " + Weather;
         }
     }
 
@@ -738,17 +742,17 @@ internal sealed class Options {
         return arguments;
     }
 
-    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather, YN(Quick) }); }
+    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), YN(Respawn), Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather, YN(Quick), YN(Juggernaut) }); }
 
-    // Reads the current 12 fields (with the short victory scene), the older 11 (with the weather), 10 (with the custom C96), 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
+    // Reads the current 13 fields (with the Juggernaut class), the 12 (with the short victory scene), the older 11 (with the weather), 10 (with the custom C96), 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
     // the two kinds of 9 differ in the 6th field, a score now and y/n (cavalry) then.
     public static Options Parse(string text) {
         string[] p = text.Split(',');
         bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
-        if (p.Length >= 6 && p.Length <= 12 && !oldNine)
+        if (p.Length >= 6 && p.Length <= 13 && !oldNine)
             return new Options {
                 Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Known(p[5]),
-                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1", Quick = p.Length >= 12 && p[11] == "y"
+                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1", Quick = p.Length >= 12 && p[11] == "y", Juggernaut = p.Length >= 13 && p[12] == "y"
             };
         if (oldNine)
             return new Options {

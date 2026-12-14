@@ -7,8 +7,8 @@ out = os.path.join(work, 'BF1-Bots-Extra.zip')
 # Only the published files; everything the menu creates on this PC stays out.
 names = ['README_EN.txt', 'README_ES.txt', 'START.bat', 'UNINSTALL.bat',
          'files/Apply.cs', 'files/install.ps1', 'files/Ui.cs', 'files/Menu.cs', 'files/Servers.cs',
-         'files/Behaviour.cs', 'files/WeaponsMenu.cs', 'files/Weapons.cs', 'files/uninstall.ps1', 'files/watchdog.ps1']
-names += sorted('files/mods/' + f for f in os.listdir(os.path.join(src, 'files', 'mods')) if f.endswith('.fbmod') and f not in ('BF1-Bots-Extra-Weapons.fbmod', 'BF1-Bot-Elite-Deploy.fbmod',  # built on each PC: from weapons.txt / by the AI patch's own tool
+         'files/Behaviour.cs', 'files/WeaponsMenu.cs', 'files/Weapons.cs', 'files/Juggernaut.cs', 'files/uninstall.ps1', 'files/watchdog.ps1']
+names += sorted('files/mods/' + f for f in os.listdir(os.path.join(src, 'files', 'mods')) if f.endswith('.fbmod') and f not in ('BF1-Bots-Extra-Weapons.fbmod', 'BF1-Bot-Elite-Deploy.fbmod', 'BF1-Juggernaut.fbmod',  # built on each PC: from weapons.txt / by the AI patch's own tool / from Juggernaut.cs by install.ps1
                                                                            'BF1-SuperTank.fbmod', 'BF1-Behemoth-Start.fbmod', 'BF1-Campaign-Variants.fbmod'))  # trials the menu does not offer (SuperTank crashes the game)
 
 new = out + '.new'

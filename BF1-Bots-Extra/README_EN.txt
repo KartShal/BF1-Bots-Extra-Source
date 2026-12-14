@@ -81,6 +81,12 @@ Elite classes at deploy (optional, off at first)
    MG 08/15, Tankgewehr, flamethrower, Infiltrator's grenade launcher, sawn-off shotgun or
    revolver. The main weapon stays the same. Tested with bots and a round restart.
 
+Juggernaut class (optional, off at first)
+   A new class in the class choice, next to the others: the look and machine gun of the Sentry,
+   a medical crate, an ammo crate and a flare gun that calls artillery. It takes 20 times less
+   damage than the Sentry while it carries both crates. The usual Sentry does not change.
+   Its name shows only in the Russian game. Tested in game.
+
 Elite class armor x2 (optional, off at first)
    Elite classes take half of the damage they take in the game (bullets, melee, explosions).
    Health stays 100 for every class; only the armor of the elite classes changes, so the normal

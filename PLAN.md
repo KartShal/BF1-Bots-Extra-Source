@@ -500,9 +500,46 @@
   2. из `%USERPROFILE%\Downloads\BF1-tools\run`: `.\ExportJuggernaut.exe . "<игра>" ..\out-juggernaut\check\BF1-Juggernaut.fbmod <репозиторий>\BF1-Bots-Extra\files\mods\BF1-Bot-Elite-Deploy.fbmod`.
 - Готово, когда: 12 строк `ok (13 changes)`, строка `protection: …`, `verified BF1-Juggernaut.fbmod: 60 files, text, …`.
 
-Итог 14 декабря: мод v0.3 собран, пробная установка `check ok`; в `MpSoldier` против `BF1-Bot-Elite-Deploy` отличаются ровно 2 байта. **Не проверено в игре.**
+Итог 14 декабря: мод v0.3 собран, пробная установка `check ok`; в `MpSoldier` против `BF1-Bot-Elite-Deploy` отличаются ровно 2 байта. Пользователь подтвердил в игре: «всё работает».
 
 Чего это не обещает (проверить в игре): огонь, газ, штык, таран техникой и падение могут идти мимо множителя. Если игрок сам уберёт один из ящиков в арсенале, останется только броня Часового.
 
-## [ ] Д6. Меню (после Д4 и Д5)
-Галочка «Джаггернаут»; установщик собирает мод из исходника поверх выбранных модов, как `Weapons.cs`.
+## [x] Д6а. Установщик сам собирает Джаггернаута
+Проверено вручную: исходник собирается ссылками установщика и работает с папкой Frosty Mod Manager (6 секунд). Сохранять у каждого файла его BOM и переводы строк.
+
+- Файлы: `tools/src/ExportJuggernaut.cs` → `BF1-Bots-Extra/files/Juggernaut.cs` (`git mv`, второй копии не оставлять), `BF1-Bots-Extra/files/install.ps1`, `tools/scripts/test-trial.ps1`, `tools/scripts/makezip.py` (изменить).
+- Шаги:
+  1. `Juggernaut.cs`: `namespace ExportJuggernaut` → `namespace BotsExtraJuggernaut`; в шапке `Trial of a new class, the Juggernaut:` → `Builds the Juggernaut mod of the BF1 Bots Extra menu on the player's PC: a new class,`, в строке Usage `ExportJuggernaut.exe <frostyEditorDir>` → `Juggernaut.exe <frostyDir>`; в `ModSettings` `Version` → `1.0`, из `Description` убрать начало `Trial: a new class` → `A new class`. Логику не трогать.
+  2. `install.ps1`, параметры: после `$Custom` добавить `[string]$Juggernaut = 'n'`.
+  3. `install.ps1`, тексты рядом с `weapons`/`weaponsFailed` на трёх языках: `juggernaut` = `Собираю класс «Джаггернаут»...` / `Building the Juggernaut class...` / `Preparando la clase Juggernaut...`; `juggernautFailed` = `не удалось собрать класс «Джаггернаут» (см. строки выше)` / `could not build the Juggernaut class (see the lines above)` / `no se pudo preparar la clase Juggernaut (mira las líneas de arriba)`.
+  4. `install.ps1`, список модов: сразу **после** цикла `foreach ($trial in …)` и **до** строки Sinai: `$juggernautMod = 'BF1-Juggernaut.fbmod'`; если `$Juggernaut -eq 'y'` и в `$mods` его нет, добавить в конец. Комментарий по-английски: мод собирается ниже поверх модов, стоящих до него (у него общие файлы с elite bots и C96), поэтому идёт после них.
+  5. `install.ps1`, сборка: после блока `if ($customWeapons -or $freeTankRifle) {…}` и до `Write-Host $t.working` блок `if ($Juggernaut -eq 'y')` по образцу `Weapons.exe`: `csc` в `$work\Juggernaut.exe` из `Juggernaut.cs` (ошибка → `noBuild`); строка `$t.juggernaut`; удалить старый `mods\BF1-Juggernaut.fbmod` (`-ErrorAction SilentlyContinue`); аргументы `$Frosty, $Game, <files>\mods\$juggernautMod` и затем полные пути всех модов из `$mods`, стоящих **до** `$juggernautMod`, в том же порядке; `Push-Location $work`, запуск, код, `Pop-Location`; код не 0 → `juggernautFailed`.
+  6. `test-trial.ps1`: у `juggernaut` в таблице `$mods` пустой список `@()`; в аргументы после `-Custom` добавить `'-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' })`; `'-Extra', (…)` передавать, только если `$mods` не пуст (PowerShell 5.1 теряет пустую строку в аргументах). В `$stale` для пробы `juggernaut` сравнивать время `files\Juggernaut.cs` вместо времени мода.
+  7. `makezip.py`: `files/Juggernaut.cs` в `names` после `files/Weapons.cs`; `BF1-Juggernaut.fbmod` в список «built on each PC».
+- Не трогать: логику `Juggernaut.cs`, меню, `files/mods` руками, папку игры, `docs/`, git-коммиты.
+- Проверка:
+  1. `test-trial.ps1 -Trial juggernaut -DryRun` и `-Trial custom -DryRun` → `verified BF1-Juggernaut.fbmod: 60 files, text, …` (в первом) и `check ok` в обоих;
+  2. `tools\build.ps1 -Run …` → `compiled 52, failed:` пусто;
+  3. `Invoke-ScriptAnalyzer` на `install.ps1` и `test-trial.ps1`: новых предупреждений нет.
+- Готово, когда: всё выше сошлось, `git status` показывает переименование и три изменённых файла.
+- Итог: пробные установки (один Джаггернаут; с элитными ботами, C96 и Синаем; без Джаггернаута) → `check ok`; `compiled 52, failed:` пусто; анализатор: два новых `PSAvoidUsingWriteHost`, как в блоке оружия, оставлены.
+
+## [x] Д6б. Галочка «Джаггернаут» в меню
+Всё по образцу галочки `custom` (`c96`): где есть она, там появляется `juggernaut`.
+
+- Файлы: `BF1-Bots-Extra/files/Menu.cs` (UTF-8 без BOM, CRLF), `BF1-Bots-Extra/files/Servers.cs` (LF), `README_EN.txt` (BOM, LF), `README_ES.txt` (BOM, CRLF). Переводы строк и BOM не менять.
+- Шаги, `Menu.cs`:
+  1. Поле `juggernaut` в списке `CheckBox`.
+  2. После `eliteDeploy` и его подсказки: `juggernaut = Check("jugg", false, T("Класс «Джаггернаут»", "Juggernaut class", "Clase Juggernaut"));` и `Tip`:
+     - ru: `Новый класс в выборе класса, рядом с остальными: вид и пулемёт Часового, медицинский ящик, ящик патронов и сигнальная ракета для артобстрела. Урона получает в 20 раз меньше, чем Часовой, пока при нём оба ящика. Обычный Часовой не меняется. Название видно только в русской игре.`
+     - en: `A new class in the class choice, next to the others: the look and machine gun of the Sentry, a medical crate, an ammo crate and a flare gun that calls artillery. Takes 20 times less damage than the Sentry while it carries both crates. The usual Sentry does not change. Its name shows only in the Russian game.`
+     - es: `Una clase nueva al elegir clase, junto a las demás: el aspecto y la ametralladora del Centinela, caja médica, caja de munición y pistola de bengalas que pide artillería. Recibe 20 veces menos daño que el Centinela mientras lleva las dos cajas. El Centinela normal no cambia. Su nombre solo se ve con el juego en ruso.`
+  3. В карточке `elite`: `Ui.Stack(kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, …)`.
+  4. `Everything`: в сброс при `!on`. `CurrentOptions`: `Juggernaut = Ui.On(juggernaut)`. `Save`: `saved["jugg"] = YN(juggernaut)`.
+  5. `Options`: поле `Juggernaut`; `Wanted`: `(Juggernaut ? ",jugg" : "")` сразу после `,c96`; `Code`: `.Replace(",jugg", "j")`; `InstallFlags`: `" -Juggernaut " + YN(Juggernaut)` после `-Custom`.
+  6. `Store`: `YN(Juggernaut)` тринадцатым, в самый конец. `Parse`: предел длины 12 → 13, `Juggernaut = p.Length >= 13 && p[12] == "y"`; поправить комментарий над `Parse`.
+- Шаги, `Servers.cs`: поле, `Ui.Toggle` с теми же тремя названиями, список подписок, `Ui.Stack` (после `eliteDeploy`), `Current`, `Display`.
+- README: раздел «Juggernaut class (optional, off at first)» / «Clase Juggernaut (opcional, desactivado al principio)» сразу после раздела об элитных классах в выборе; 5–6 строк тем же смыслом, что подсказка, ширина строк как у соседей; последняя фраза: класс и защита проверены в игре / `Tested in game.` / `Probado en el juego.`
+- Не трогать: `install.ps1`, `Juggernaut.cs`, `menu.ini`, папку игры, меню не запускать, git-коммиты.
+- Проверка: сборка меню строкой `csc` из `START.bat`, но `/out:` во временную папку → код 0 без новых предупреждений; `git diff --stat` показывает только эти 4 файла и десятки, а не сотни строк.
+- Итог: меню собирается (`csc` 0), `Parse`/`Store`/`Wanted`/`InstallFlags` проверены на 12 и 13 полях. **Галочка не проверена в игре.**

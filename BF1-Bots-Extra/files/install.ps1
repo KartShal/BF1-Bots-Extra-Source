@@ -1,4 +1,4 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
 if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
 # Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
@@ -27,6 +27,7 @@ $texts = @{
         working = 'Устанавливаю, это может занять несколько минут. Не закрывайте окно.'
         failed = 'Frosty не смог создать профиль (см. строки выше)'
         weapons = 'Собираю настройки оружия...'; weaponsFailed = 'не удалось собрать настройки оружия (см. строки выше)'
+        juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
         partial = 'профиль создан не полностью'
         done = 'ГОТОВО. Можно играть.'; press = 'Нажмите Enter, чтобы закрыть окно'
     }
@@ -53,6 +54,7 @@ $texts = @{
         working = 'Installing, this can take a few minutes. Do not close this window.'
         failed = 'Frosty could not create the profile (see the lines above)'
         weapons = 'Building the weapon settings...'; weaponsFailed = 'could not build the weapon settings (see the lines above)'
+        juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
         partial = 'the profile was not created completely'
         done = 'DONE. You can play.'; press = 'Press Enter to close this window'
     }
@@ -79,6 +81,7 @@ $texts = @{
         working = 'Instalando, puede tardar unos minutos. No cierres esta ventana.'
         failed = 'Frosty no pudo crear el perfil (mira las líneas de arriba)'
         weapons = 'Preparando los ajustes de armas...'; weaponsFailed = 'no se pudieron preparar los ajustes de armas (mira las líneas de arriba)'
+        juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
         partial = 'el perfil no se creó por completo'
         done = 'LISTO. Puedes jugar.'; press = 'Pulsa Enter para cerrar esta ventana'
     }
@@ -184,6 +187,9 @@ foreach ($trial in @($Extra -split ',' | Where-Object { $_ })) {
     if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$trial"))) { Stop-Install "$($t.missing) mods\$trial" }
     $mods += $trial
 }
+# The Juggernaut is built below on top of the mods before it (it shares files with the elite bots and C96), so it comes after them.
+$juggernautMod = 'BF1-Juggernaut.fbmod'
+if ($Juggernaut -eq 'y' -and $mods -notcontains $juggernautMod) { $mods += $juggernautMod }
 # Sinai level files hold the final level, so this mod must stay last.
 if ($Sinai -ne '0') { $mods += "BF1-Sinai-$Sinai" + $(if ($Kits -eq 'y') { '-K' } else { '' }) + '.fbmod' }
 $profileDir = "$Game\ModData\$pack"
@@ -240,6 +246,25 @@ if ($mods.Count -gt 0) {
         if ($code -ne 0) { Stop-Install $t.weaponsFailed }
         # Nothing differed from the game: no weapon mod.
         if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$weaponsMod"))) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
+    }
+
+    if ($Juggernaut -eq 'y') {
+        & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Juggernaut.exe" $refs (Join-Path $files 'Juggernaut.cs')
+        if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+        Write-Host ""
+        Write-Host $t.juggernaut -ForegroundColor Cyan
+        Remove-Item -LiteralPath (Join-Path $files "mods\$juggernautMod") -ErrorAction SilentlyContinue
+        # Base mods: the ones listed before the Juggernaut, in the same order.
+        $juggernautArgs = @($Frosty, $Game, (Join-Path $files "mods\$juggernautMod"))
+        foreach ($m in $mods) {
+            if ($m -eq $juggernautMod) { break }
+            $juggernautArgs += (Join-Path $files "mods\$m")
+        }
+        Push-Location $work
+        & "$work\Juggernaut.exe" @juggernautArgs
+        $code = $LASTEXITCODE
+        Pop-Location
+        if ($code -ne 0) { Stop-Install $t.juggernautFailed }
     }
 
     Write-Host ""

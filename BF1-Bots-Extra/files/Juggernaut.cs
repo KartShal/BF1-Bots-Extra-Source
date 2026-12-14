@@ -1,7 +1,7 @@
-﻿// Trial of a new class, the Juggernaut: a copy of each side's Sentry kit (12 sides), with a medical crate, an ammo crate and a flare gun
+﻿// Builds the Juggernaut mod of the BF1 Bots Extra menu on the player's PC: a new class, a copy of each side's Sentry kit (12 sides), with a medical crate, an ammo crate and a flare gun
 // in its three free slots. It takes 20 times less damage than the Sentry while it holds both crates (MPSoldier_GameplayPrefab, MpSoldier).
 // New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
-//   ExportJuggernaut.exe <frostyEditorDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
+//   Juggernaut.exe <frostyDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
 // Writes the mod: the 12 new kits, the registries and teams that list a Sentry, and the text. The base mods are read, not changed.
 using System;
 using System.Collections;
@@ -20,7 +20,7 @@ using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 
-namespace ExportJuggernaut {
+namespace BotsExtraJuggernaut {
 internal static class Program {
     static string frosty;
 
@@ -1120,8 +1120,8 @@ internal static class Tool {
 
         string path = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "0.3",
-            Description = "Trial: a new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun, and takes 20 times less damage than the Sentry." };
+        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "1.0",
+            Description = "A new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun, and takes 20 times less damage than the Sentry." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);
 

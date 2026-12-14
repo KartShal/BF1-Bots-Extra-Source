@@ -87,6 +87,12 @@ Clases de élite al desplegar (opcional, desactivado al principio)
    escopeta recortada o revólver. El arma principal no cambia. Probado con bots y un reinicio
    de ronda.
 
+Clase Juggernaut (opcional, desactivado al principio)
+   Una clase nueva al elegir clase, junto a las demás: el aspecto y la ametralladora del Centinela,
+   caja médica, caja de munición y pistola de bengalas que pide artillería. Recibe 20 veces menos
+   daño que el Centinela mientras lleva las dos cajas. El Centinela normal no cambia. Su nombre
+   solo se ve con el juego en ruso. Probado en el juego.
+
 Armadura de las clases de élite x2 (opcional, desactivado al principio)
    Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo,
    explosiones). La vida sigue en 100 para todas las clases; solo cambia la armadura de las

@@ -13,7 +13,7 @@ trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Наж
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @('BF1-Juggernaut.fbmod'); fog = @() }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @(); fog = @() }[$Trial]
 $pack = "BF1_Extra_$Trial"
 # The fog trial builds nothing: it starts the menu's own profile with one more launch argument.
 $fog = $Trial -eq 'fog'
@@ -31,17 +31,21 @@ $weather = $ini['weather']
 if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { throw 'Сначала закройте игру.' }
 
 if (-not $fog) {
-    # Built again when a trial mod is newer than the profile.
+    # Built again when a trial mod is newer than the profile (the Juggernaut is built by the installer from its source, so its source counts).
     $built = "$game\ModData\$pack\patch\mods.json"
+    $sources = @($mods | ForEach-Object { Join-Path $files "mods\$_" })
+    if ($Trial -eq 'juggernaut') { $sources = @(Join-Path $files 'Juggernaut.cs') }
     $stale = -not (Test-Path -LiteralPath $built) -or
-        @($mods | Where-Object { (Get-Item -LiteralPath (Join-Path $files "mods\$_")).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime }).Count -gt 0
+        @($sources | Where-Object { (Get-Item -LiteralPath $_).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime }).Count -gt 0
 
     if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
             '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
             '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
-            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
-            '-Pack', $pack, '-Extra', ($mods -join ','))
+            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
+            '-Pack', $pack)
+        # An empty -Extra would be lost in PowerShell 5.1, so it is passed only when there is a mod.
+        if (@($mods).Count -gt 0) { $arguments += '-Extra', ($mods -join ',') }
         if ($DryRun) { $arguments += '-DryRun' }
         & powershell.exe @arguments
         if ($LASTEXITCODE -ne 0) { throw 'Установка пробного профиля не удалась (см. строки выше).' }
