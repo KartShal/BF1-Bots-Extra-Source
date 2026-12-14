@@ -120,11 +120,13 @@ Weapon settings…
    For any gun, elite ones included: magazine, rate of fire, reload and bolt speed, bullet
    speed, recoil, spread, pellets of shotguns, overheating, fire mode (single, automatic, burst).
    Every gun has two lists, "Fire mode 1" and "Fire mode 2", even if it has only one mode in the game;
-   "none" in the second list means one mode. The BAR's fire mode key (usually V) switches them. An empty cell means "as in the game". The "Sights" tab
+   "none" in the second list means one mode. The BAR's fire mode key (usually V) switches them. On
+   bolt-action rifles and the Tankgewehr the V key also changes the sight distance, so the menu marks
+   those guns with ⚠. An empty cell means "as in the game". The "Sights" tab
    changes magnification, e.g. every 10x sight becomes 20x. The flamethrower's fire damage can
    be raised too, and so can the blast damage and radius of the Infiltrator's grenade launcher.
-   Infiltrator artillery: more shells, faster refill, more flares, more strikes at once. Fire mode and
-   artillery are new and not tested in the game yet. Applies on every map, bots too. Press "Install" afterwards: the installer
+   Infiltrator artillery: more shells, faster refill, more flares, more strikes at once. Artillery is new and not
+   tested in the game yet. Applies on every map, bots too. Press "Install" afterwards: the installer
    builds the weapon mod with your Frosty (a few minutes the first time).
 
 Bot behaviour…

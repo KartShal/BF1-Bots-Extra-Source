@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 
 internal sealed class WeaponInfo {
@@ -19,9 +20,11 @@ internal sealed class WeaponInfo {
     public readonly string Blast;
     // Fire modes in the game, "main|second" ("" = no data): 0 single, 1 single with bolt, 2 automatic, 3 burst, 4 hold and release.
     public readonly string Fire;
-    public WeaponInfo(string kind, string name, string asset, string sway, string magazine, string rate, int pellets, bool heat, string speed, bool bolt = false, string blast = "", string fire = "") {
+    // The fire mode key (V) already changes the sight distance of this gun in the game (WeaponZeroingModifier).
+    public readonly bool Zeroing;
+    public WeaponInfo(string kind, string name, string asset, string sway, string magazine, string rate, int pellets, bool heat, string speed, bool bolt = false, string blast = "", string fire = "", bool zeroing = false) {
         Kind = kind; Name = name; Asset = asset; Sway = sway; Magazine = magazine; Rate = rate; Pellets = pellets; Heat = heat; Speed = speed;
-        Bolt = bolt || kind == "bolt"; Blast = blast; Fire = fire;
+        Bolt = bolt || kind == "bolt"; Blast = blast; Fire = fire; Zeroing = zeroing;
     }
 }
 
@@ -49,7 +52,7 @@ internal static class WeaponCatalog {
     public static readonly WeaponInfo[] Weapons = {
         new WeaponInfo("elite", "MG 08/15 (часовой)", "Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815", "Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway_Arditi;Gameplay/Weapons/FieldKits/ArmoredLMG/MaximMG0815_GunSway", "200", "430", 1, true, "870", fire: "2|"),
         new WeaponInfo("elite", "Villar Perosa (часовой)", "Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa", "Gameplay/Weapons/FieldKits/VillarPerosa/VillarPerosa_Gunsway", "25", "900", 2, false, "380", fire: "2|"),
-        new WeaponInfo("elite", "Tankgewehr M1918", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr_GunSway", "1", "320", 1, false, "780", fire: "0|"),
+        new WeaponInfo("elite", "Tankgewehr M1918", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr", "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr_GunSway", "1", "320", 1, false, "780", fire: "0|", zeroing: true),
         new WeaponInfo("elite", "Wex (огнемёт)", "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower", "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower_GunSway", "", "900", 1, true, "60", fire: "2|"),
         new WeaponInfo("elite", "Гранатомёт инфильтратора", "XPack3/Gameplay/Weapons/MartiniGrenadeLauncher/MartiniGrenadeLauncher", "Xpack3/Gameplay/Weapons/MartiniGrenadeLauncher/MartiniGrenadeLauncher_Gunsway", "1", "150", 1, false, "50", true, "112|5"),
         new WeaponInfo("lmg", "Lewis Gun", "Gameplay/Weapons/LMG/LewisMG/LewisMG", "Gameplay/Weapons/LMG/LewisMG/LewisMG_GunSway", "47", "550", 1, true, "800", fire: "2|"),
@@ -86,21 +89,21 @@ internal static class WeaponCatalog {
         new WeaponInfo("semi", "General Liu Rifle", "Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle", "Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway;Xpack2/Gameplay/Weapons/GeneralLiuRifle/GeneralLiuRifle_GunSway_SPB", "6", "299", 1, false, "800", fire: "0|"),
         new WeaponInfo("semi", "Farquhar-Hill", "XPack3/Gameplay/Weapons/FarquharHill/FarquharHill", "XPack3/Gameplay/Weapons/FarquharHill/FarquharHill_Gunsway", "26", "224.5", 1, false, "800", fire: "0|"),
         new WeaponInfo("semi", "Howell Automatic", "XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916", "XPack4/Gameplay/Weapons/BSAHowellM1916/BSAHowellM1916_Gunsway", "21", "257", 1, false, "740", fire: "0|"),
-        new WeaponInfo("bolt", "Gewehr 98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98_GunSway", "5", "900", 1, false, "880", fire: "1|"),
-        new WeaponInfo("bolt", "SMLE MKIII", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE_GunSway", "10", "900", 1, false, "740", fire: "1|"),
-        new WeaponInfo("bolt", "Martini-Henry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry_GunSway", "1", "900", 1, false, "440", fire: "1|"),
-        new WeaponInfo("bolt", "M1903 (Springfield)", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway;Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway_Pedersen", "5", "900", 1, false, "820", fire: "1|"),
-        new WeaponInfo("bolt", "Gewehr M.95 (Steyr-Mannlicher)", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895_GunSway", "5", "900", 1, false, "620", fire: "1|"),
-        new WeaponInfo("bolt", "Russian 1895 (Winchester M1895)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("bolt", "Gewehr 98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98", "Gameplay/Weapons/SingleAction/Gewehr98/Gewehr98_GunSway", "5", "900", 1, false, "880", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "SMLE MKIII", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE", "Gameplay/Weapons/SingleAction/LeeEnfieldSMLE/LeeEnfieldSMLE_GunSway", "10", "900", 1, false, "740", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Martini-Henry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry", "Gameplay/Weapons/SingleAction/MartiniHenry/MartiniHenry_GunSway", "1", "900", 1, false, "440", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "M1903 (Springfield)", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903", "Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway;Gameplay/Weapons/SingleAction/SpringfieldM1903/SpringfieldM1903_GunSway_Pedersen", "5", "900", 1, false, "820", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Gewehr M.95 (Steyr-Mannlicher)", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895", "Gameplay/Weapons/SingleAction/SteyrManM1895/SteyrManM1895_GunSway", "5", "900", 1, false, "620", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Russian 1895 (Winchester M1895)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "900", 1, false, "820", fire: "1|", zeroing: true),
         new WeaponInfo("bolt", "Russian 1895 (кавалерия)", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_Horse", "Gameplay/Weapons/SingleAction/WinchesterM1895/WinchesterM1895_GunSway", "5", "1800", 1, false, "610", fire: "1|"),
-        new WeaponInfo("bolt", "Lebel Model 1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886_GunSway", "1", "900", 1, false, "720", fire: "1|"),
-        new WeaponInfo("bolt", "Mosin-Nagant M91", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891_GunSway", "5", "900", 1, false, "820", fire: "1|"),
-        new WeaponInfo("bolt", "Vetterli-Vitali M1870/87", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870_GunSway", "10", "900", 1, false, "800", fire: "1|"),
-        new WeaponInfo("bolt", "Carcano M91 Carbine", "XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891", "Xpack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbine_GunSway", "5", "900", 1, false, "700", fire: "1|"),
-        new WeaponInfo("bolt", "Type 38 Arisaka", "XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka", "Xpack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka_GunSway", "5", "900", 1, false, "770", fire: "1|"),
-        new WeaponInfo("bolt", "M1917 Enfield", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917_GunSway", "1", "900", 1, false, "820", fire: "1|"),
-        new WeaponInfo("bolt", "Ross MKIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII_GunSway", "1", "900", 1, false, "740", fire: "1|"),
-        new WeaponInfo("bolt", "Mosin-Nagant M38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38_GunSway", "5", "900", 1, false, "820", fire: "1|"),
+        new WeaponInfo("bolt", "Lebel Model 1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886", "Xpack1/Gameplay/Weapons/Lebel1886/Lebel1886_GunSway", "1", "900", 1, false, "720", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Mosin-Nagant M91", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891", "Xpack2/Gameplay/Weapons/MosinNagant1891/MosinNagant1891_GunSway", "5", "900", 1, false, "820", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Vetterli-Vitali M1870/87", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870", "Xpack2/Gameplay/Weapons/VetterliVitaliM1870/VetterliVitaliM1870_GunSway", "10", "900", 1, false, "800", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Carcano M91 Carbine", "XPack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbineM1891", "Xpack3/Gameplay/Weapons/CarcanoCarbineM1891/CarcanoCarbine_GunSway", "5", "900", 1, false, "700", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Type 38 Arisaka", "XPack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka", "Xpack3/Gameplay/Weapons/Type38Arisaka/Type38Arisaka_GunSway", "5", "900", 1, false, "770", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "M1917 Enfield", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917", "XPack4/Gameplay/Weapons/Enfield1917/Enfield1917_GunSway", "1", "900", 1, false, "820", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Ross MKIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII", "XPack4/Gameplay/Weapons/RossMkIII/RossMkIII_GunSway", "1", "900", 1, false, "740", fire: "1|", zeroing: true),
+        new WeaponInfo("bolt", "Mosin-Nagant M38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38", "Y201/Gameplay/Weapons/MosinNagantM38/MosinNagantM38_GunSway", "5", "900", 1, false, "820", fire: "1|", zeroing: true),
         new WeaponInfo("shotgun", "M97 Trench Gun (Winchester 1897)", "Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897", "Gameplay/Weapons/Shotguns/Winchester1897/Winchester1897_GunSway", "5", "138", 15, false, "333", fire: "2|"),
         new WeaponInfo("shotgun", "Model 10-A (Remington M10)", "Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10", "Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway;Gameplay/Weapons/Shotguns/RemingtonM10/RemingtonM10_GunSway_Slug", "6", "900", 20, false, "333", fire: "1|"),
         new WeaponInfo("shotgun", "12g Automatic (Browning A5)", "Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5", "Gameplay/Weapons/Shotguns/BrowningA5/BrowningA5_GunSway", "5", "257", 12, false, "333", fire: "0|"),
@@ -230,7 +233,7 @@ internal sealed class WeaponsWindow : DarkWindow {
     // Table columns: the key of each column (ColKeys) is also the column name.
     const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColSpread = 6, ColSpeed = 7, ColPellets = 8, ColHeat = 9, ColBlast = 10, ColRadius = 11, ColFire = 12, ColFire2 = 13;
     static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "spread", "speed", "pellets", "heat", "blast", "radius", "fire", "fire2" };
-    static readonly double[] ColWidths = { 190, 64, 76, 80, 64, 72, 72, 80, 64, 76, 84, 84, 126, 126 };
+    static readonly double[] ColWidths = { 190, 64, 76, 80, 64, 72, 72, 80, 64, 76, 84, 84, 118, 134 };
     static readonly Thickness CellMargin = new Thickness(3, 2, 3, 2);
     static readonly Brush BandA = Ui.Hex("#18191C"), BandB = Ui.Hex("#1C1E22"), HeadStrip = Ui.Hex("#24272C");
 
@@ -514,9 +517,9 @@ internal sealed class WeaponsWindow : DarkWindow {
         int second = dual ? int.Parse(parts[1], CultureInfo.InvariantCulture) : -1;
         string gameModes = ModeName(main) + (dual ? " ⇄ " + ModeName(second) : "");
         string gameNote = Say("В игре: ", "In the game: ", "En el juego: ") + gameModes + ". " + Say(
-            "Второй режим включается кнопкой режима огня из настроек управления игры (обычно V). Затвор и звук остаются прежними. Боты и новый второй режим в игре не проверены.",
-            "The second mode is switched with the fire mode key from the game's controls settings (usually V). Bolt animation and sound stay as before. Bots and the new second mode are not tested in the game.",
-            "El segundo modo se cambia con la tecla de modo de fuego de los controles del juego (normalmente V). La animación del cerrojo y el sonido siguen siendo los mismos. Los bots y el nuevo segundo modo no se han probado en el juego.");
+            "Второй режим включается кнопкой режима огня из настроек управления игры (обычно V). Затвор и звук остаются прежними. Боты в игре не проверены.",
+            "The second mode is switched with the fire mode key from the game's controls settings (usually V). Bolt animation and sound stay as before. Bots are not tested in the game.",
+            "El segundo modo se cambia con la tecla de modo de fuego de los controles del juego (normalmente V). La animación del cerrojo y el sonido siguen siendo los mismos. Los bots no se han probado en el juego.");
 
         // First list: the game's mode, then the other single modes. Second list: the game's second mode (-1 = none),
         // then the other single modes, and "none" last when the game has a second mode.
@@ -528,15 +531,17 @@ internal sealed class WeaponsWindow : DarkWindow {
         }
         if (second >= 0) secondCodes.Add(-1);
         List<string> firstLabels = firstCodes.Select(c => FireLabel(c)).ToList();
-        List<string> secondLabels = secondCodes.Select(c => FireLabel(c)).ToList();
+        // On a gun whose V key also changes the sight distance, each mode in the second list gets a warning sign (not "none").
+        List<string> secondLabels = secondCodes.Select(c => w.Zeroing && c >= 0 ? "⚠ " + FireLabel(c) : FireLabel(c)).ToList();
 
         Tuple<int, int> shown = FireShown(main, second, CodeOf(Stored(w.Asset, "fire")), CodeOf(Stored(w.Asset, "fire2")));
         ComboBox firstBox = Ui.Combo(firstLabels, Math.Max(0, firstCodes.IndexOf(shown.Item1)));
         ComboBox secondBox = Ui.Combo(secondLabels, Math.Max(0, secondCodes.IndexOf(shown.Item2)));
         firstBox.Margin = CellMargin;
         secondBox.Margin = CellMargin;
-        firstBox.ToolTip = gameNote;
-        secondBox.ToolTip = gameNote;
+        string tip = w.Zeroing ? gameNote + "\n" + ZeroingNote() : gameNote;
+        firstBox.ToolTip = tip;
+        secondBox.ToolTip = tip;
         PaintMode(firstBox, shown.Item1 == main);
         PaintMode(secondBox, shown.Item2 == second);
 
@@ -555,6 +560,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             }
             PaintMode(firstBox, now.Item1 == main);
             PaintMode(secondBox, now.Item2 == second);
+            ShowStatus(w);
         };
         firstBox.SelectionChanged += delegate { pick(); };
         secondBox.SelectionChanged += delegate { pick(); };
@@ -615,6 +621,13 @@ internal sealed class WeaponsWindow : DarkWindow {
         }
     }
 
+    // Warning for a gun whose V key also changes the sight distance (WeaponInfo.Zeroing).
+    private string ZeroingNote() {
+        return Say("⚠ Кнопка V у этого ствола уже меняет дальность прицела (75, 150, 300 м). Второй режим огня будет на той же кнопке.",
+                   "⚠ The V key already changes this gun's sight distance (75, 150, 300 m). The second fire mode will share that key.",
+                   "⚠ La tecla V ya cambia la distancia de la mira de esta arma (75, 150, 300 m). El segundo modo de fuego usará la misma tecla.");
+    }
+
     // The line under the table: the chosen gun (null = none).
     private void ShowStatus(WeaponInfo w) {
         if (w == null) {
@@ -630,7 +643,15 @@ internal sealed class WeaponsWindow : DarkWindow {
             string[] b = w.Blast.Split('|');
             text += ", " + Say("взрыв ", "blast ", "explosión ") + b[0] + Say(" урона в радиусе ", " damage within ", " de daño en un radio de ") + b[1] + Say(" м", " m", " m");
         }
-        statusText.Text = text;
+        if (!w.Zeroing) {
+            statusText.Text = text;
+            return;
+        }
+        // The warning goes on its own line in the accent colour.
+        statusText.Inlines.Clear();
+        statusText.Inlines.Add(new Run(text));
+        statusText.Inlines.Add(new LineBreak());
+        statusText.Inlines.Add(new Run(ZeroingNote()) { Foreground = Ui.Accent });
     }
 
     private string Stored(string asset, string key) {

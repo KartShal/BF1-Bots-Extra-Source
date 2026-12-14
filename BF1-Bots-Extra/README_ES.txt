@@ -128,12 +128,14 @@ Ajustar armas…
    de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sobrecalentamiento, modo de fuego
    (tiro a tiro, automático, ráfaga).
    Cada arma tiene dos listas, "Modo de fuego 1" y "Modo de fuego 2", aunque en el juego tenga un solo modo;
-   "ninguno" en la segunda significa un solo modo. Los modos se cambian con la misma tecla que en la BAR (normalmente V). Una celda vacía
+   "ninguno" en la segunda significa un solo modo. Los modos se cambian con la misma tecla que en la
+   BAR (normalmente V). En los fusiles de cerrojo y el Tankgewehr, la tecla V también cambia la
+   distancia de la mira, por eso el menú marca esas armas con ⚠. Una celda vacía
    significa "como el juego". La pestaña "Miras" cambia el aumento: por ejemplo, todas las
    miras 10x pasan a 20x. También se puede subir el daño del fuego del lanzallamas
    y el daño y radio de explosión del lanzagranadas del Infiltrado.
    Artillería del Infiltrado: más proyectiles, recarga más rápida, más bengalas, más ataques a la vez.
-   El modo de fuego y la artillería son nuevos y aún no se han probado en el juego. Vale en
+   La artillería es nueva y aún no se ha probado en el juego. Vale en
    todos los mapas, también para los bots. Después pulsa "Instalar": el instalador crea el mod
    de armas con tu Frosty (unos minutos la primera vez).
 
