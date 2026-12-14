@@ -1,0 +1,573 @@
+﻿// Trial of a new class, the Juggernaut: a copy of each side's Sentry kit (12 sides), with a medical crate, an ammo crate and a flare gun
+// in its three free slots. New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
+//   ExportJuggernaut.exe <frostyEditorDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
+// This step only builds the kits in memory (Load, Kits); the mod is not written yet.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Globalization;
+using System.Threading;
+using Frosty.Core;
+using Frosty.Core.Mod;
+using FrostySdk;
+using FrostySdk.Ebx;
+using FrostySdk.Interfaces;
+using FrostySdk.IO;
+using FrostySdk.Managers;
+
+namespace ExportJuggernaut {
+internal static class Program {
+    static string frosty;
+
+    [STAThread]
+    static int Main(string[] args) {
+        frosty = args[0];
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+        Console.OutputEncoding = new UTF8Encoding(false);
+        try { Tool.Run(args); return 0; }
+        catch (Exception e) { Console.WriteLine(e); return 1; }
+    }
+
+    static Assembly Resolve(object sender, ResolveEventArgs e) {
+        string name = new AssemblyName(e.Name).Name;
+        if (name == "EbxClasses") return Assembly.LoadFrom(Path.Combine(frosty, "Profiles", "BF1SDK.dll"));
+        foreach (string dir in new[] { frosty, Path.Combine(frosty, "ThirdParty"), Path.Combine(frosty, "Plugins") }) {
+            string path = Path.Combine(dir, name + ".dll");
+            if (File.Exists(path)) return Assembly.LoadFrom(path);
+        }
+        return null;
+    }
+}
+
+internal sealed class Logger : ILogger {
+    public void Log(string text, params object[] args) { }
+    public void LogWarning(string text, params object[] args) { }
+    public void LogError(string text, params object[] args) { Console.WriteLine("error: " + text); }
+}
+
+internal sealed class Same : IEqualityComparer<object> {
+    public new bool Equals(object a, object b) { return Object.ReferenceEquals(a, b); }
+    public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); }
+}
+
+
+// Adds things to an EBX file without re-writing it with Frosty (which drops fields of this game build):
+// new external references, new elements of an existing array, and a copy of an exported object.
+internal sealed class Ebx {
+    byte[] header;                                          // the first 64 bytes
+    public List<byte[]> Imports = new List<byte[]>();       // 32 bytes: file guid, object guid
+    byte[] names, fields, classes, strings, data, arrayData;
+    List<ushort[]> groups = new List<ushort[]>();           // class, number of objects
+    public List<uint[]> Arrays = new List<uint[]>();        // offset, count, class
+    int exportedGroups;
+    public IList ClassTypes;
+
+    static byte[] Part(byte[] source, int at, int length) { byte[] part = new byte[length]; Array.Copy(source, at, part, 0, length); return part; }
+    static int Up(int value, int step) { return (value + step - 1) / step * step; }
+    static byte[] Join(params byte[][] parts) { var all = new MemoryStream(); foreach (byte[] p in parts) all.Write(p, 0, p.Length); return all.ToArray(); }
+
+    public int ClassSize(int index) { return (int)((dynamic)ClassTypes[index]).Size; }
+    public string ClassName(int index) { return (string)((dynamic)ClassTypes[index]).Name; }
+
+    public Ebx(byte[] file) {
+        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(file), App.FileSystem)) {
+            reader.ReadAsset<EbxAsset>();
+            ClassTypes = (IList)typeof(EbxReader).GetField("classTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+        }
+        header = Part(file, 0, 64);
+        int stringsAt = BitConverter.ToInt32(file, 4), rest = BitConverter.ToInt32(file, 8), imports = BitConverter.ToInt32(file, 12);
+        int groupCount = BitConverter.ToUInt16(file, 16);
+        exportedGroups = BitConverter.ToUInt16(file, 18);
+        int classCount = BitConverter.ToUInt16(file, 22), fieldCount = BitConverter.ToUInt16(file, 24), namesLength = BitConverter.ToUInt16(file, 26);
+        int stringsLength = BitConverter.ToInt32(file, 28), arrayCount = BitConverter.ToInt32(file, 32), dataLength = BitConverter.ToInt32(file, 36);
+        int at = 64;
+        for (int i = 0; i < imports; i++, at += 32) Imports.Add(Part(file, at, 32));
+        names = Part(file, at, namesLength); at += namesLength;
+        fields = Part(file, at, fieldCount * 16); at += fieldCount * 16;
+        classes = Part(file, at, classCount * 16); at += classCount * 16;
+        for (int i = 0; i < groupCount; i++, at += 4) groups.Add(new[] { BitConverter.ToUInt16(file, at), BitConverter.ToUInt16(file, at + 2) });
+        at = Up(at, 16);
+        for (int i = 0; i < arrayCount; i++, at += 12) Arrays.Add(new[] { BitConverter.ToUInt32(file, at), BitConverter.ToUInt32(file, at + 4), BitConverter.ToUInt32(file, at + 8) });
+        at = Up(at, 16);
+        if (at != stringsAt) throw new InvalidDataException("tables do not end where the strings begin");
+        strings = Part(file, stringsAt, stringsLength);
+        data = Part(file, stringsAt + stringsLength, dataLength);
+        int arraysAt = stringsAt + stringsLength + dataLength;
+        arrayData = Part(file, arraysAt, file.Length - arraysAt);
+        if (rest != file.Length - stringsAt) throw new InvalidDataException("unexpected length field");
+    }
+
+    public byte[] Save() {
+        var tables = new MemoryStream();
+        foreach (byte[] import in Imports) tables.Write(import, 0, 32);
+        tables.Write(names, 0, names.Length);
+        tables.Write(fields, 0, fields.Length);
+        tables.Write(classes, 0, classes.Length);
+        foreach (ushort[] g in groups) { tables.Write(BitConverter.GetBytes(g[0]), 0, 2); tables.Write(BitConverter.GetBytes(g[1]), 0, 2); }
+        tables.Write(new byte[Up(64 + (int)tables.Length, 16) - 64 - (int)tables.Length], 0, Up(64 + (int)tables.Length, 16) - 64 - (int)tables.Length);
+        foreach (uint[] a in Arrays) foreach (uint v in a) tables.Write(BitConverter.GetBytes(v), 0, 4);
+        tables.Write(new byte[Up(64 + (int)tables.Length, 16) - 64 - (int)tables.Length], 0, Up(64 + (int)tables.Length, 16) - 64 - (int)tables.Length);
+        byte[] head = (byte[])header.Clone();
+        int stringsAt = 64 + (int)tables.Length;
+        BitConverter.GetBytes(stringsAt).CopyTo(head, 4);
+        BitConverter.GetBytes(strings.Length + data.Length + arrayData.Length).CopyTo(head, 8);
+        BitConverter.GetBytes(Imports.Count).CopyTo(head, 12);
+        BitConverter.GetBytes((ushort)groups.Count).CopyTo(head, 16);
+        BitConverter.GetBytes((ushort)exportedGroups).CopyTo(head, 18);
+        BitConverter.GetBytes(data.Length).CopyTo(head, 36);
+        BitConverter.GetBytes(strings.Length).CopyTo(head, 28);
+        BitConverter.GetBytes(Arrays.Count).CopyTo(head, 32);
+        return Join(head, tables.ToArray(), strings, data, arrayData);
+    }
+
+    public int Import(Guid file, Guid item) {
+        byte[] wanted = Join(file.ToByteArray(), item.ToByteArray());
+        int at = Imports.FindIndex(i => i.SequenceEqual(wanted));
+        if (at >= 0) return at;
+        Imports.Add(wanted);
+        return Imports.Count - 1;
+    }
+
+    public static uint External(int import) { return 0x80000000u | (uint)import; }
+
+    // The elements of an array as they are stored. Each array is preceded by its count.
+    public List<byte[]> Elements(int array, int size) {
+        uint[] a = Arrays[array];
+        if (a[1] > 0 && BitConverter.ToUInt32(arrayData, (int)a[0] - 4) != a[1]) throw new InvalidDataException("array count is not where expected");
+        return Enumerable.Range(0, (int)a[1]).Select(i => Part(arrayData, (int)a[0] + i * size, size)).ToList();
+    }
+
+    // The array moves to the end of the array data with its new elements; nothing else has to shift.
+    public void Replace(int array, List<byte[]> elements) {
+        int start = Up(arrayData.Length + 4, 16);
+        int length = elements.Sum(e => e.Length);
+        byte[] grown = new byte[Up(start + length, 16)];
+        arrayData.CopyTo(grown, 0);
+        BitConverter.GetBytes(elements.Count).CopyTo(grown, start - 4);
+        int at = start;
+        foreach (byte[] e in elements) { e.CopyTo(grown, at); at += e.Length; }
+        arrayData = grown;
+        Arrays[array][0] = (uint)start;
+        Arrays[array][1] = (uint)elements.Count;
+    }
+
+    // Stored bytes of the exported object with this id: id, then the object.
+    // Also gives where the last object ends: the next one is read from there, not from the end of the section.
+    byte[] ObjectBytes(Guid id, out int classIndex, out int end) {
+        int dataStart = BitConverter.ToInt32(header, 4) + strings.Length;   // positions are aligned within the file
+        int at = 0, group = 0;
+        byte[] found = null;
+        classIndex = -1;
+        foreach (ushort[] g in groups) {
+            dynamic type = ClassTypes[g[0]];
+            int alignment = (int)type.Alignment, size = (int)type.Size;
+            for (int i = 0; i < g[1]; i++) {
+                at = Up(dataStart + at, alignment) - dataStart;
+                int begin = at;
+                if (group < exportedGroups) at += 16;
+                if (alignment != 4) at += 8;
+                at += size - 8;
+                if (group < exportedGroups && new Guid(Part(data, begin, 16)) == id) { classIndex = g[0]; found = Part(data, begin, at - begin); }
+            }
+            group++;
+        }
+        end = at;
+        if (found == null) throw new InvalidDataException("object not found");
+        return found;
+    }
+
+    // A copy of an exported object, as the last exported one. Only for files whose objects are all exported,
+    // so that no internal reference has to be renumbered.
+    public void CopyObject(Guid source, Guid id, Func<byte[], byte[]> change) {
+        if (exportedGroups != groups.Count) throw new InvalidDataException("the file has unexported objects");
+        int classIndex, end;
+        byte[] item = change(ObjectBytes(source, out classIndex, out end));
+        id.ToByteArray().CopyTo(item, 0);
+        int dataStart = BitConverter.ToInt32(header, 4) + strings.Length;
+        int begin = Up(dataStart + end, (int)((dynamic)ClassTypes[classIndex]).Alignment) - dataStart;
+        // the section grows by whole steps of 16 so that the arrays behind it stay aligned
+        byte[] grown = new byte[data.Length + Up(Math.Max(0, begin + item.Length - data.Length), 16)];
+        data.CopyTo(grown, 0);
+        item.CopyTo(grown, begin);
+        data = grown;
+        groups.Add(new ushort[] { (ushort)classIndex, 1 });
+        exportedGroups++;
+    }
+
+    public Guid FileGuid { get { return new Guid(Part(header, 40, 16)); } set { value.ToByteArray().CopyTo(header, 40); } }
+
+    static List<int> All(byte[] where, byte[] needle) {
+        var found = new List<int>();
+        for (int p = 0; p + needle.Length <= where.Length; p++) {
+            int i = 0;
+            while (i < needle.Length && where[p + i] == needle[i]) i++;
+            if (i == needle.Length) found.Add(p);
+        }
+        return found;
+    }
+
+    // The only place of a byte sequence in the object data gets new bytes of the same length.
+    public void ReplaceInData(byte[] old, byte[] now) {
+        if (old.Length != now.Length) throw new InvalidDataException("lengths differ");
+        List<int> at = All(data, old);
+        if (at.Count != 1) throw new InvalidDataException("expected one place in the data, found " + at.Count);
+        now.CopyTo(data, at[0]);
+    }
+
+    // A whole string of the string table (not the end of a longer one) gets a new text of the same length.
+    public void ReplaceString(string old, string now) {
+        if (old.Length != now.Length) throw new InvalidDataException("lengths differ");
+        List<int> at = All(strings, Encoding.ASCII.GetBytes(old + "\0")).Where(p => p == 0 || strings[p - 1] == 0).ToList();
+        if (at.Count != 1) throw new InvalidDataException("expected one string " + old + ", found " + at.Count);
+        Encoding.ASCII.GetBytes(now).CopyTo(strings, at[0]);
+    }
+
+    // Every reference to an object of one file now goes to another object of another file.
+    public int ReplaceImports(Guid oldFile, Guid newFile, Guid newItem) {
+        int count = 0;
+        for (int i = 0; i < Imports.Count; i++)
+            if (new Guid(Part(Imports[i], 0, 16)) == oldFile) { Imports[i] = Join(newFile.ToByteArray(), newItem.ToByteArray()); count++; }
+        return count;
+    }
+
+    // Where the stored fields of each object begin in the data section, in file order (after the id of an exported one).
+    // A field with DataOffset X of an object whose class has alignment 4 lies at start + X - 8.
+    public List<int> ObjectStarts() {
+        int dataStart = BitConverter.ToInt32(header, 4) + strings.Length;
+        var starts = new List<int>();
+        int at = 0, group = 0;
+        foreach (ushort[] g in groups) {
+            dynamic type = ClassTypes[g[0]];
+            int alignment = (int)type.Alignment, size = (int)type.Size;
+            for (int i = 0; i < g[1]; i++) {
+                at = Up(dataStart + at, alignment) - dataStart;
+                if (group < exportedGroups) at += 16;
+                starts.Add(at);
+                if (alignment != 4) at += 8;
+                at += size - 8;
+            }
+            group++;
+        }
+        starts.Add(at);   // the last entry: where the last object ends
+        return starts;
+    }
+
+    public int ClassOfObject(int index) {
+        int seen = 0;
+        foreach (ushort[] g in groups) { if (index < seen + g[1]) return g[0]; seen += g[1]; }
+        throw new InvalidDataException("no object " + index);
+    }
+
+    // A copy of an object of the last group (not exported, alignment 4) after the last object; returns the new object's number.
+    public int CopyLastGroupObject(int index) {
+        ushort[] last = groups[groups.Count - 1];
+        int total = groups.Sum(g => (int)g[1]);
+        if (exportedGroups == groups.Count || index < total - last[1] || index >= total) throw new InvalidDataException("not an object of the last, unexported group");
+        int size = ClassSize(last[0]);
+        if ((int)((dynamic)ClassTypes[last[0]]).Alignment != 4) throw new InvalidDataException("alignment is not 4");
+        List<int> starts = ObjectStarts();
+        int length = size - 8, begin = starts[total];   // alignment 4: the next object follows at once
+        byte[] item = Part(data, starts[index], length);
+        byte[] grown = new byte[data.Length + Up(Math.Max(0, begin + length - data.Length), 16)];
+        data.CopyTo(grown, 0);
+        item.CopyTo(grown, begin);
+        data = grown;
+        last[1]++;
+        return total;
+    }
+
+    public uint ReadU32(int at) { return BitConverter.ToUInt32(data, at); }
+    public void WriteBytes(int at, byte[] value) { value.CopyTo(data, at); }
+
+    // A new string at the end of the string table, which stays a whole number of 16-byte steps; returns its offset.
+    public int AddString(string text) {
+        int at = strings.Length;
+        byte[] bytes = Encoding.ASCII.GetBytes(text + "\0");
+        byte[] grown = new byte[Up(at + bytes.Length, 16)];
+        strings.CopyTo(grown, 0);
+        bytes.CopyTo(grown, at);
+        strings = grown;
+        return at;
+    }
+
+    // A new array of the same kind as an existing one; returns its number.
+    public int AddArray(int like, List<byte[]> elements) {
+        Arrays.Add(new uint[] { 0, 0, Arrays[like][2] });
+        Replace(Arrays.Count - 1, elements);
+        return Arrays.Count - 1;
+    }
+
+    public string StringAt(int offset) {
+        int end = offset;
+        while (strings[end] != 0) end++;
+        return Encoding.ASCII.GetString(strings, offset, end - offset);
+    }
+}
+
+internal sealed class Built {
+    public EbxAssetEntry Entry;
+    public byte[] Patched;
+    public EbxAsset Asset;
+    public Guid File;
+    public string Name;
+    public Guid Root;
+}
+
+internal static class Tool {
+    static void Need(bool ok, string message) { if (!ok) throw new InvalidDataException(message); }
+    static void Load(string game) {
+        Logger logger = new Logger();
+        App.Logger = logger;
+        App.PluginManager = new PluginManager(logger, PluginManagerType.Editor);
+        ProfilesLibrary.Initialize(App.PluginManager.Profiles);
+        Need(ProfilesLibrary.Initialize("bf1"), "BF1 profile did not load");
+        File.WriteAllText("scan-config.json", "{}");
+        Config.Load("scan-config.json");
+        App.FileSystem = new FileSystem(game);
+        foreach (var source in ProfilesLibrary.Sources) App.FileSystem.AddSource(source.Path, source.SubDirs);
+        App.FileSystem.Initialize();
+        App.ResourceManager = new ResourceManager(App.FileSystem);
+        App.ResourceManager.SetLogger(logger);
+        App.ResourceManager.Initialize();
+        App.AssetManager = new AssetManager(App.FileSystem, App.ResourceManager);
+        TypeLibrary.Initialize();
+        App.AssetManager.SetLogger(logger);
+        App.AssetManager.Initialize(true);
+    }
+    static object Get(object o, string name) { return o.GetType().GetProperty(name).GetValue(o, null); }
+    static Guid Id(object o) { return (Guid)Get(Get(o, "__InstanceGuid"), "ExportedGuid"); }
+    // Bytes of an asset as the mods before this one leave it: the last of them that holds it, else the game's.
+    static byte[] Current(EbxAssetEntry entry, List<FrostyMod> bases, List<string> names) {
+        for (int i = bases.Count - 1; i >= 0; i--) {
+            var held = bases[i].Resources.SingleOrDefault(r => r.Type != ModResourceType.Embedded && String.Equals(r.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
+            if (held == null) continue;
+            Console.WriteLine("  {0}: starting from {1}", entry.Filename, names[i]);
+            using (CasReader cas = new CasReader(new MemoryStream(bases[i].GetResourceData(held)))) return cas.Read();
+        }
+        using (Stream s = App.AssetManager.GetEbxStream(entry))
+        using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); return copy.ToArray(); }
+    }
+
+    static EbxAsset Read(byte[] data) {
+        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystem)) return reader.ReadAsset<EbxAsset>();
+    }
+    // Every stored value of a file as "path=value", to prove that nothing but the additions changed.
+    static Dictionary<string, string> Values(EbxAsset asset) {
+        var all = asset.Objects.ToList();
+        var found = new Dictionary<string, string>();
+        for (int i = 0; i < all.Count; i++) Walk(all[i], "o" + i, found, all, 0);
+        return found;
+    }
+
+    static void Walk(object v, string path, Dictionary<string, string> found, List<object> all, int depth) {
+        if (v == null) { found[path] = "null"; return; }
+        if (v is PointerRef) {
+            PointerRef p = (PointerRef)v;
+            found[path] = p.Type == PointerRefType.External ? "ext " + p.External.FileGuid + " " + p.External.ClassGuid
+                : p.Type == PointerRefType.Internal ? "int " + all.FindIndex(x => Object.ReferenceEquals(x, p.Internal)) : "null";
+            return;
+        }
+        Type t = v.GetType();
+        if (t.IsPrimitive || t.IsEnum || v is string || v is Guid || t.Name == "CString" || t.Name == "ResourceRef" || depth > 10) { found[path] = Convert.ToString(v, CultureInfo.InvariantCulture); return; }
+        IList list = v as IList;
+        if (list != null) { for (int i = 0; i < list.Count; i++) Walk(list[i], path + "[" + i + "]", found, all, depth + 1); return; }
+        foreach (PropertyInfo p in t.GetProperties())
+            if (!p.Name.StartsWith("__") && p.GetIndexParameters().Length == 0) Walk(p.GetValue(v, null), path + "." + p.Name, found, all, depth + 1);
+    }
+    static EbxAsset Parse(byte[] data, out IList classes, out IList fields) {
+        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystem)) {
+            EbxAsset asset = reader.ReadAsset<EbxAsset>();
+            classes = (IList)typeof(EbxReader).GetField("classTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+            fields = (IList)typeof(EbxReader).GetField("fieldTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+            return asset;
+        }
+    }
+
+    static readonly string[] Sides = { "AHU", "BOL", "FRA", "GER", "ITA", "OTM", "OTT", "RUS", "UK", "UKG", "UKM", "USA" };
+
+    // The three free slots of a Sentry kit: the gadget 1 part, the gadget 2 part and the second weapon part.
+    // Each of them holds one item in the game; the new item is added after it.
+    static readonly string[][] Free = {
+        new[] { "Gameplay/Weapons/Common/NoGadget1", "Gameplay/Gadgets/Medic/Medicbag/U_MedicBag" },
+        new[] { "Gameplay/Weapons/Common/NoGadget2", "Gameplay/Gadgets/Support/AmmoCrate/U_AmmoCrate" },
+        new[] { "Gameplay/Weapons/Common/NoSecondaryWeapon", "Gameplay/Gadgets/Scout/FlareGun/U_FlareGun_Elite" },
+    };
+
+    // A GUID that is the same in every build: the first 16 bytes of MD5 of the text.
+    static Guid NewGuid(string text) {
+        using (var md5 = System.Security.Cryptography.MD5.Create())
+            return new Guid(md5.ComputeHash(Encoding.UTF8.GetBytes("BF1-Bots-Extra|" + text)));
+    }
+
+    // Where a field of an object lies in the data section. FieldAt gives DataOffset - 8: for alignment 4 the field lies at
+    // starts[index] + FieldAt; otherwise 8 bytes further (DataOffset counts from the start of the object's own header).
+    static int FieldPlace(Ebx file, List<int> starts, int index, IList classes, IList fields, object o, string name) {
+        object type = classes.Cast<object>().FirstOrDefault(c => (string)((dynamic)c).Name == o.GetType().Name);
+        Need(type != null, "no type description for " + o.GetType().Name);
+        int x = FieldAt(classes, fields, type, name);
+        return (int)((dynamic)type).Alignment == 4 ? starts[index] + x : starts[index] + x + 8;
+    }
+
+    // The stored string (its offset in the string table) must be the text Frosty reads.
+    static void CheckString(Ebx file, int at, object o, string name) {
+        string stored = file.StringAt((int)file.ReadU32(at));
+        string frosty = Convert.ToString(Get(o, name));
+        Need(stored == frosty, name + " at its place is " + stored + ", Frosty has " + frosty);
+    }
+
+    // True if the list item is an external reference to the asset with this name.
+    static bool Refers(AssetManager am, object item, string name) {
+        if (!(item is PointerRef)) return false;
+        PointerRef p = (PointerRef)item;
+        if (p.Type != PointerRefType.External) return false;
+        EbxAssetEntry e = am.GetEbxEntry(p.External.FileGuid);
+        return e != null && e.Name == name;
+    }
+
+    // The Juggernaut kit of one side: a copy of the side's Sentry kit in its game bytes, with its own name, ids and file guid,
+    // a medical crate, an ammo crate and a flare gun in the free slots, and the first choice of those slots set to the new item.
+    static Built Kit(AssetManager am, string side) {
+        string source = "Gameplay/Kits/" + side + "Sentry", name = "Gameplay/Kits/" + side + "Juggernaut";
+        EbxAssetEntry entry = am.GetEbxEntry(source);
+        Need(entry != null, source + " not found");
+        Need(am.GetEbxEntry(name) == null, name + " already exists in the game");
+        Guid newFile = NewGuid("file|" + name), newRoot = NewGuid("root|" + name);
+        Need(am.GetEbxEntry(newFile) == null, name + ": the new file guid is taken");
+
+        byte[] original = Current(entry, new List<FrostyMod>(), new List<string>());
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        List<object> objects = before.Objects.ToList();
+        object root = before.RootObject;
+        int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, root));
+        Need(rootIndex >= 0, source + ": root object not found");
+        Guid oldRoot = Id(root);
+        Ebx file = new Ebx(original);
+        List<int> starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 1, source + ": object starts: " + starts.Count + ", objects: " + objects.Count);
+
+        // Names: the new texts are added at the end of the string table; the old ones stay.
+        string[][] texts = {
+            new[] { "Name", name },
+            new[] { "ShortName", "ID_M_JUGGERNAUT" },
+            new[] { "LabelSid", "ID_M_JUGGERNAUT" },
+            new[] { "LongName", "JUGGERNAUT SOLDIER" },
+        };
+        foreach (string[] t in texts) {
+            int place = FieldPlace(file, starts, rootIndex, classes, fields, root, t[0]);
+            CheckString(file, place, root, t[0]);
+            file.WriteBytes(place, BitConverter.GetBytes((uint)file.AddString(t[1])));
+        }
+
+        // Category 1 (the Sentry) becomes 0; AllowedAsClientAuthorative 0 becomes 1 (one byte).
+        int category = FieldPlace(file, starts, rootIndex, classes, fields, root, "Category");
+        Need(Convert.ToUInt32(Get(root, "Category")) == 1 && file.ReadU32(category) == 1, source + ": Category is not 1");
+        file.WriteBytes(category, BitConverter.GetBytes(0u));
+        int client = FieldPlace(file, starts, rootIndex, classes, fields, root, "AllowedAsClientAuthorative");
+        Need(!Convert.ToBoolean(Get(root, "AllowedAsClientAuthorative")) && (file.ReadU32(client) & 0xFF) == 0, source + ": AllowedAsClientAuthorative is not 0");
+        file.WriteBytes(client, new byte[] { 1 });
+
+        var expected = new Dictionary<string, string> {
+            { "o" + rootIndex + ".Name", name },
+            { "o" + rootIndex + ".ShortName", "ID_M_JUGGERNAUT" },
+            { "o" + rootIndex + ".LabelSid", "ID_M_JUGGERNAUT" },
+            { "o" + rootIndex + ".LongName", "JUGGERNAUT SOLDIER" },
+            { "o" + rootIndex + ".Category", Convert.ToString(Enum.ToObject(root.GetType().GetProperty("Category").PropertyType, 0), CultureInfo.InvariantCulture) },
+            { "o" + rootIndex + ".AllowedAsClientAuthorative", "True" },
+        };
+
+        // The three free slots: each part holds exactly one item; its list gets the new item at the end.
+        var arrays = new List<int>();
+        var parts = new List<int>();
+        foreach (string[] pair in Free) {
+            var found = new List<int>();
+            for (int i = 0; i < objects.Count; i++) {
+                if (objects[i].GetType().Name != "CustomizationUnlockParts") continue;
+                IList list = (IList)Get(objects[i], "SelectableUnlocks");
+                if (list.Count == 1 && Refers(am, list[0], pair[0])) found.Add(i);
+            }
+            Need(found.Count == 1, source + ": expected one part with " + pair[0] + ", found " + found.Count);
+            int index = found[0];
+            int at = FieldPlace(file, starts, index, classes, fields, objects[index], "SelectableUnlocks");
+            int array = (int)file.ReadU32(at);
+            Need(!arrays.Contains(array), source + ": two parts share one list");
+            arrays.Add(array);
+            PointerRef old = (PointerRef)((IList)Get(objects[index], "SelectableUnlocks"))[0];
+            uint oldRef = Ebx.External(file.Import(old.External.FileGuid, old.External.ClassGuid));
+            List<byte[]> stored = file.Elements(array, 4);
+            Need(stored.Count == 1 && BitConverter.ToUInt32(stored[0], 0) == oldRef, source + ": the stored list of " + pair[0] + " is not the one Frosty reads");
+            EbxAssetEntry item = am.GetEbxEntry(pair[1]);
+            Need(item != null, pair[1] + " not found");
+            Guid itemRoot = Id(am.GetEbx(item).RootObject);
+            uint newRef = Ebx.External(file.Import(item.Guid, itemRoot));
+            file.Replace(array, new List<byte[]> { BitConverter.GetBytes(oldRef), BitConverter.GetBytes(newRef) });
+            parts.Add(index);
+            expected["o" + index + ".SelectableUnlocks[1]"] = "ext " + item.Guid + " " + itemRoot;
+        }
+        foreach (int index in parts) {
+            int at = FieldPlace(file, starts, index, classes, fields, objects[index], "DefaultSelectionIndex");
+            Need(Convert.ToInt32(Get(objects[index], "DefaultSelectionIndex")) == 0 && file.ReadU32(at) == 0, source + ": DefaultSelectionIndex is not 0");
+            file.WriteBytes(at, BitConverter.GetBytes(1));
+            expected["o" + index + ".DefaultSelectionIndex"] = "1";
+        }
+
+        // The root's id (the same 16 bytes in the data) and the file guid get the new values.
+        file.ReplaceInData(oldRoot.ToByteArray(), newRoot.ToByteArray());
+        file.FileGuid = newFile;
+        byte[] patched = file.Save();
+
+        EbxAsset after = Read(patched);
+        Need(after.FileGuid == newFile && Id(after.RootObject) == newRoot, name + ": new guids are not in the file");
+        List<object> afterObjects = after.Objects.ToList();
+        Need(afterObjects.Count == objects.Count, name + ": object count differs");
+        Need(afterObjects.FindIndex(o => Object.ReferenceEquals(o, after.RootObject)) == rootIndex, name + ": root object moved");
+
+        Dictionary<string, string> was = Values(before), now = Values(after);
+        var changed = was.Keys.Union(now.Keys)
+            .Where(k => !was.ContainsKey(k) || !now.ContainsKey(k) || was[k] != now[k])
+            .OrderBy(k => k, StringComparer.Ordinal).ToList();
+        foreach (string k in changed) {
+            Need(expected.ContainsKey(k), name + ": unexpected change: " + k);
+            string got = now.ContainsKey(k) ? now[k] : "(none)";
+            Need(got == expected[k], name + ": " + k + " is " + got + ", not " + expected[k]);
+        }
+        Need(changed.Count == expected.Count, name + ": " + changed.Count + " changes, expected " + expected.Count);
+        Console.WriteLine("  {0}: ok ({1} changes)", side + "Juggernaut", changed.Count);
+        return new Built { Patched = patched, Asset = after, File = newFile, Name = name, Root = newRoot };
+    }
+
+    // The 12 Juggernaut kits, in the order of Sides. Nothing is written to the game.
+    static List<Built> Kits(AssetManager am) {
+        var kits = new List<Built>();
+        foreach (string side in Sides) kits.Add(Kit(am, side));
+        Need(kits.Count == 12, "expected 12 kits, made " + kits.Count);
+        return kits;
+    }
+
+    internal static void Run(string[] args) {
+        Load(args[1]);
+        Console.WriteLine("loaded");
+        List<Built> kits = Kits(App.AssetManager);
+        Console.WriteLine("kits: {0}", kits.Count);
+    }
+
+    // Where a field of a class starts in the data of an object: its DataOffset minus 8 (the class has alignment 4).
+    // Fields of the base class (an Inherited field whose ClassRef is the base's index) are looked up in the base class.
+    static int FieldAt(IList classes, IList fields, object type, string name) {
+        dynamic c = type;
+        for (int i = 0; i < (int)c.FieldCount; i++) {
+            dynamic f = fields[(int)c.FieldIndex + i];
+            if ((string)f.Name == name) return (int)f.DataOffset - 8;
+        }
+        for (int i = 0; i < (int)c.FieldCount; i++) {
+            dynamic f = fields[(int)c.FieldIndex + i];
+            if (f.DebugType.ToString() == "Inherited") return FieldAt(classes, fields, classes[(int)f.ClassRef], name);
+        }
+        throw new InvalidDataException("no field " + name + " in " + (string)c.Name + " or its base classes");
+    }
+}
+}

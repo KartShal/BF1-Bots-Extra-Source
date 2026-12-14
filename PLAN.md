@@ -392,3 +392,83 @@
 - Описания: одно предложение, что у винтовок с затвором и Tankgewehr кнопка V ещё и меняет дальность прицела, меню помечает такие стволы знаком ⚠.
 - Не трогать: `FireToStore`, `FireShown`, `Weapons.cs`, `weapons.txt`.
 - Проверка: сборка строкой `csc` из `START.bat` во временную папку, выход 0; `grep -c 'zeroing: true'` = 15.
+
+# Класс «Джаггернаут» (просьба пользователя, 14 декабря)
+
+Отдельный класс на экране высадки: вид и оружие Часового, плюс медицинский ящик, ящик патронов и сигнальная ракета для артобстрела. Почти полная неуязвимость: отдельный этап (Д5), решаем вместе с пользователем.
+
+Что выяснено в данных игры (без запуска):
+- Часовой каждой стороны это один файл `Gameplay/Kits/<сторона>Sentry` (12 штук). На файл ссылаются только список классов стороны (`Gameplay/Teams/BFTeamData_*`, поле `SoldierCustomization`, у проверенной Германии 12 записей) и сетевые списки (`NetworkRegistryAsset`, поле `Objects`) тех уровней, где он лежит. Значит, новый класс = копия файла + по одной записи в конец этих списков.
+- Все три гаджета есть на каждой карте: `U_MedicBag` и `U_AmmoCrate` в общем наборе оружия, `U_FlareGun_Elite` на каждом уровне (её носит Лазутчик всех 12 сторон).
+- У Часового три пустых места: гаджет 1, гаджет 2, второе оружие. Туда: ящик медика, ящик патронов, ракетница. Чужое элитное оружие во втором месте уже проверено в игре (`BF1-Elite-Swap`).
+- Бот-мод выбирает ботам только первые 4 класса списка, запись в конце ботам не достанется.
+- `.fbmod` заменяет файл целиком. Списки уровней меняет ещё `BF1-Bot-Elite-Deploy` (он свой на каждом ПК), список главного меню меняет `BF1-Custom-C96`. Поэтому мод Джаггернаута собирается **поверх включённых модов**: инструмент принимает их последними параметрами. Готовый файл одинаковым для всех быть не может.
+
+Решения:
+- Править исходные байты, как в `ExportCustomWeapon.cs`; через Frosty файлы не пересохранять.
+- `KitId=sentry` и `UIKitIconId=kit.sentry` оставить: от них значок и модель в меню.
+- Файлы Часового не менять.
+
+## [x] Д1. Инструмент: 12 новых файлов класса
+- Файл: `tools/src/ExportJuggernaut.cs` (создать; UTF-8 с BOM, CRLF, C# 5). Образец: `tools/src/ExportCustomWeapon.cs`. Пространство имён `ExportJuggernaut`.
+- Запуск: `ExportJuggernaut.exe <frosty> <игра> <out.fbmod> [ранний.fbmod ...]`.
+- Перенести из образца без изменений: `Program`, `Logger`, `Same`, `Ebx`, `Built`, в `Tool` методы `Need`, `Load`, `Get`, `Id`, `Current`, `Read`, `Values`, `Walk`, `Parse`, `FieldAt` и то, что им нужно. Код про C96, `UIWeaponMetaData` и `PatchPart` не переносить.
+- Функции:
+  - `static Guid NewGuid(string text)`: MD5 от UTF-8 строки `"BF1-Bots-Extra|" + text`, 16 байт в `new Guid(bytes)`. Так GUID одинаковы при каждой сборке.
+  - `static int FieldPlace(Ebx file, List<int> starts, int index, IList classes, IList fields, object o, string name)`: место поля в данных. `X` = `FieldAt` для типа объекта. `FieldAt` уже возвращает смещение минус 8, поэтому у типа с `Alignment == 4` это `starts[index] + X`, иначе `starts[index] + X + 8`.
+  - `static List<Built> Kits(AssetManager am)`: 12 копий, порядок сторон `AHU BOL FRA GER ITA OTM OTT RUS UK UKG UKM USA`. В `Built` добавить поля `public string Name; public Guid Root;`.
+- Шаги для каждой стороны `F`, источник `Gameplay/Kits/<F>Sentry`, новое имя `Gameplay/Kits/<F>Juggernaut`:
+  1. Нового имени и нового GUID в игре нет. Исходные байты: `Current` с пустыми списками.
+  2. Корень (`before.RootObject`): строки `Name` → новое имя, `ShortName` и `LabelSid` → `ID_M_JUGGERNAUT`, `LongName` → `JUGGERNAUT SOLDIER`. Каждая через `AddString` и `WriteBytes` нового смещения в место поля. До записи проверить, что `StringAt(ReadU32(место))` равно тому, что прочитал Frosty.
+  3. `Category` (uint32) 1 → 0. `AllowedAsClientAuthorative` (один байт) 0 → 1. Старые значения проверить.
+  4. Три части `CustomizationUnlockParts`, искать по первому предмету списка `SelectableUnlocks` (имя файла через `am.GetEbxEntry(FileGuid).Name`):
+     `Gameplay/Weapons/Common/NoGadget1` → добавить `Gameplay/Gadgets/Medic/Medicbag/U_MedicBag`;
+     `Gameplay/Weapons/Common/NoGadget2` → добавить `Gameplay/Gadgets/Support/AmmoCrate/U_AmmoCrate`;
+     `Gameplay/Weapons/Common/NoSecondaryWeapon` → добавить `Gameplay/Gadgets/Scout/FlareGun/U_FlareGun_Elite`.
+     Каждая часть ровно одна, в списке ровно один предмет. Номер массива читать из места поля `SelectableUnlocks` (`ReadU32`) и сверить `Elements(номер, 4)` с ожидаемой ссылкой. Затем `Replace(номер, старая ссылка + новая)`. GUID корня предмета: `Id(am.GetEbx(entry).RootObject)`.
+     Если один номер массива у двух частей общий, остановиться и сообщить.
+  5. `DefaultSelectionIndex` этих трёх частей 0 → 1 (`WriteBytes`, сначала проверить старое значение 0). `UICategorySid` не менять, даже пустой (у Лазутчика так же).
+  6. GUID корня: `ReplaceInData(старый, NewGuid("root|" + новое имя))`. GUID файла: `NewGuid("file|" + новое имя)`.
+  7. `Save()`, перечитать, сравнить `Values` до и после. Разрешены только: `Name`, `ShortName`, `LabelSid`, `LongName`, `Category`, `AllowedAsClientAuthorative` корня и у трёх частей `DefaultSelectionIndex`, `SelectableUnlocks[1]`. Все они должны иметь новое значение, число объектов и номер корня прежние. Иначе `Need` с именем поля.
+  8. Печать: `  <F>Juggernaut: ok (N changes)`; после всех `kits: 12`.
+- `Run`: пока `Load`, `Kits`, печать. Мод ещё не писать.
+- Не трогать: другие файлы `tools/src`.
+- Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 -Run "$env:USERPROFILE\Downloads\BF1-tools\run"` → `compiled 53, failed:` с пустым списком; затем из папки `run` запустить инструмент.
+- Готово, когда: 12 строк `ok (12 changes)` и `kits: 12`.
+
+## [ ] Д2. Инструмент: списки, имя класса, запись мода
+- Файл: `tools/src/ExportJuggernaut.cs` (изменить).
+- Функции:
+  - `static Built Append(EbxAssetEntry entry, string field, List<Built> added, List<FrostyMod> bases, List<string> names)`: байты через `Current(entry, bases, names)`; в конец списка `field` корня добавить внешние ссылки на `added` (`File`, `Root`). Поиск сохранённого массива и проверка как в `Registries` и `CheckAppended` образца, но добавиться может несколько записей. Прежние записи и остальные значения не меняются.
+  - `static List<Built> Teams(...)`: все `BFTeamData`, в чьём `SoldierCustomization` есть ссылка на файл `<F>Sentry`; добавить `<F>Juggernaut`. Каждый из 12 классов должен попасть хотя бы в одну сторону. Печать: `  <имя стороны>: 12 -> 13`.
+  - `static List<Built> Registries(...)`: все `NetworkRegistryAsset`, в чьём `Objects` есть ссылка на `<F>Sentry`. На каждый найденный `<F>Sentry` добавить `<F>Juggernaut`, порядок сторон как в Д1. Список целей искать в файлах игры, менять версию из `Current`. Проверка: сколько раз `<F>Sentry` встречается в списках, столько раз и `<F>Juggernaut`, и это число равно числу `Bundles` файла `<F>Sentry`. Печать: имя списка и что добавлено.
+  - `static void Text(string frosty, string game)`: из образца; `ID_M_JUGGERNAUT` = `ДЖАГГЕРНАУТ`. До добавления проверить, что `GetString("ID_M_SENTRY")` непустая, и напечатать её.
+- `Built` из `Kits` сейчас без `Entry`: запоминать в нём файл-источник `<F>Sentry` (`Entry = entry`), он нужен для ссылок и `Bundles`; после `AddEbx` заменить на новый.
+- `Run`: как в образце: `AddEbx` для 12 новых файлов с `Bundles` их источника, `ModifyEbx` для списков, `WriteToMod`, `Replace`, перечитывание. `Title = "BF1 Juggernaut"`, `Version = "0.1"`. В конце `verified <файл>: N files, text, M bytes`.
+- Не трогать: другие файлы.
+- Проверка: сборка как в Д1, затем два запуска из папки `run`: без базовых модов и с базой `BF1-Bot-Elite-Deploy.fbmod` (вывод в `Downloads\BF1-tools\out-juggernaut\`). Оба кончаются `verified`. Для обоих `StructDiff.exe` и `ModList.exe`.
+- Готово, когда: оба мода `verified`, в `ModList` 12 новых файлов, 12 сторон, списки уровней и текст; в моде с базой сохранились записи `BF1-Bot-Elite-Deploy`.
+
+## [ ] Д3. Пробный профиль
+- Файлы: `tools/scripts/test-trial.ps1` (изменить; BOM, CRLF), `.gitignore` (LF).
+- Шаги:
+  1. `juggernaut` в `ValidateSet` и в таблицу `$mods`: `@('BF1-Juggernaut.fbmod')`; строка в описании вверху: `#   -Trial juggernaut a new class: Sentry with medical crate, ammo crate and flare gun (no .bat yet: run this script as administrator)`.
+  2. В `.gitignore` после `BF1-Bot-Elite-Deploy.fbmod` добавить `BF1-Bots-Extra/files/mods/BF1-Juggernaut.fbmod`: он собирается на каждом ПК.
+- Мод с базой `BF1-Bot-Elite-Deploy` кладёт в `files\mods` главная сессия.
+- Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial juggernaut -DryRun` → `check ok`; `Invoke-ScriptAnalyzer` без новых предупреждений.
+
+## [ ] Д4. Проба в игре (делает пользователь, после его согласия на установку)
+- Есть ли в выборе класса «Джаггернаут», значок, вид Часового, пулемёт.
+- Все ли три вещи в руках, лечит ли ящик, даёт ли патроны, приходит ли артобстрел.
+- Нет ли зависания на экране высадки и вылета; не превращается ли ящик Часового на карте в Джаггернаута (у них общий `KitId`).
+- Две карты: Синай и любая другая.
+
+## [ ] Д5. Неуязвимость (решить с пользователем)
+Кандидаты, в игре ни один не проверен:
+- А. У солдата игры есть готовые поля `Immortal` и `FakeImmortal` (`MpSoldier`, уже подключены к `SoldierEntityData`). Включать их только солдату с особым признаком класса. Даёт полную неуязвимость. Не выяснено, как выдать признак.
+- Б. Особый материал тела с почти нулевым множителем урона (как `BF1-Elite-Armor`, но только для этого класса). Даёт любую степень защиты. Не выяснено, как надеть материал на один класс, не задев Часового.
+- В. Умения класса (`BFClassSpecialization`): слабее взрывы. Одного этого мало.
+- Отдельно проверить огонь, газ, штык, таран техникой и падение: у них свой путь урона.
+
+## [ ] Д6. Меню (после Д4 и Д5)
+Галочка «Джаггернаут»; установщик собирает мод из исходника поверх выбранных модов, как `Weapons.cs`.
