@@ -200,7 +200,7 @@ internal static class Tool {
         return found;
     }
 
-    sealed class Rule { public string Asset; public Regex Path; public string How; public float Number; public double? Only; }
+    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double? Only; }
 
     // Usage: ExportValues.exe <frostyEditorDir> <gameDir> <out.fbmod> <rules.txt> [base.fbmod]
     //   rules.txt lines: <asset> <regex on value path> <set|mul> <number> [only if the value is now this]   (tabs)
@@ -209,7 +209,7 @@ internal static class Tool {
         AssetManager am = App.AssetManager;
         string path = Path.GetFullPath(args[2]);
         var rules = File.ReadAllLines(args[3]).Where(l => l.Trim().Length > 0 && !l.StartsWith("#")).Select(l => l.Split('\t'))
-            .Select(p => new Rule { Asset = p[0], Path = new Regex(p[1]), How = p[2], Number = float.Parse(p[3], CultureInfo.InvariantCulture), Only = p.Length > 4 && p[4].Trim().Length > 0 ? double.Parse(p[4], CultureInfo.InvariantCulture) : (double?)null }).ToList();
+            .Select(p => new Rule { Asset = p[0], Path = new Regex(p[1]), How = p[2], Number = double.Parse(p[3], CultureInfo.InvariantCulture), Only = p.Length > 4 && p[4].Trim().Length > 0 ? double.Parse(p[4], CultureInfo.InvariantCulture) : (double?)null }).ToList();
         var files = new List<Weapon>();
         FrostyMod source = args.Length > 4 ? new FrostyMod(Path.GetFullPath(args[4])) : null;
         foreach (var byAsset in rules.GroupBy(r => r.Asset)) {
@@ -233,7 +233,7 @@ internal static class Tool {
                 foreach (string key in matched) {
                     Need(rule.How == "mul" || rule.How == "set", "unknown operation " + rule.How);
                     double now = Convert.ToDouble(before[key]);
-                    double want = rule.How == "mul" ? now * rule.Number : rule.Number;
+                    double want = rule.How == "mul" ? now * (float)rule.Number : rule.Number;   // set: a double, so that big whole numbers (event ids) stay exact
                     if (rule.Only.HasValue && now != rule.Only.Value) continue;
                     object old = before[key];
                     object value = old is int ? (object)(int)Math.Round(want) : old is uint ? (object)(uint)Math.Round(want)

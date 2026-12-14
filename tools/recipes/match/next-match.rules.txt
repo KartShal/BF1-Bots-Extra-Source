@@ -1,3 +1,11 @@
-# The wait for the next match: the countdown of the results screen (10 s) and the pause before that screen (8 s).
-Gameplay/GameModes/Core	^UIEndOfRoundEntityData#\d+\.EorTime$	set	1	10
+# The wait for the next match. All of it is in one file; 33 s from the last point to the results screen = 13 + 12 + 8.
+# The 13 s and 12 s of the victory scene (the 12 s are also the camera flight), then the 8 s pause.
+Gameplay/GameModes/Core	^FloatEntityData#\d+\.DefaultValue$	set	5	13
+Gameplay/GameModes/Core	^FloatEntityData#\d+\.DefaultValue$	set	2	12
 Gameplay/GameModes/Core	^DelayEntityData#\d+\.Delay$	set	1	8
+# The countdown the results screen gets. The bot mod ignores it and holds its screen for 44 s.
+Gameplay/GameModes/Core	^UIEndOfRoundEntityData#\d+\.EorTime$	set	1	10
+# How long the results are up before the next match is asked for.
+Gameplay/GameModes/Core	^FloatEntityData#\d+\.DefaultValue$	set	6	2
+# Ask with RestartLevel instead of LoadLevel: the bot mod holds back LoadLevel until its screen is done.
+Gameplay/GameModes/Core	^SpatialPrefabBlueprint#0\.EventConnections\[\d+\]\.TargetEvent\.Id$	set	808953156	-370087947

@@ -4,7 +4,7 @@
 #   -Trial variants   campaign weapon variants in the class kits   (no .bat yet: run this script as administrator)
 #   -Trial custom     copy of the C96 with its own name, 20 rounds, 600 rpm (no .bat yet: run this script as administrator)
 #   -Trial fog        weather type 4 (storm or thick fog) all round: launch argument -BFServer.EnableAlwaysFog true, the menu's profile BF1_Extra as it is, nothing built (BF1_test_fog.bat)
-#   -Trial next  the next match starts sooner, score ×0.1 so that a match ends in a minute or two (tools\scripts\test-next.bat)
+#   -Trial next  the next match starts sooner, score ×0.5 whatever the menu says (tools\scripts\test-next.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 # The menu's watchdog starts with the game, as with the menu's Play.
 param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'next')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
@@ -57,7 +57,7 @@ $run = ''
 if ($hasProfile) { $run = "-dataPath `"ModData/$pack`"" }
 if ((Flag 'respawn') -eq 'y') { $run += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
 $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
-if ($Trial -eq 'next') { $run += ' -SyncedBFSettings.TicketCountScale 0.1 -BFServer.AlternateEORTimeout 1' } elseif ($score -in '0.5', '2', '3', '5') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
+if ($Trial -eq 'next') { $run += ' -SyncedBFSettings.TicketCountScale 0.5' } elseif ($score -in '0.5', '2', '3', '5') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
 if ($weather -in '0', '1', '2', '3', '4', '5') { $run += " -SyncedBFSettings.WeatherSequencerState $weather" }
 if ($fog) { $run += ' -BFServer.EnableAlwaysFog true' }
 Start-Process -FilePath "$game\BF1OFFLINE.exe" -WorkingDirectory $game -ArgumentList $run
