@@ -112,6 +112,7 @@ Reaparición rápida
 Puntos, cada modo: como el juego / x0.5 / x2 / x3 / x5 / número propio
    Cuántos puntos o tiques hacen falta para ganar. Duelo por equipos: 100 pasa a 50, 200, 300 o 500. x0.5 hace la partida dos veces más corta.
    Número propio: 5-1000 puntos de Duelo por equipos; los demás modos cambian en la misma proporción.
+   Operaciones y Palomas de guerra pueden conservar su propia puntuación.
    Es un solo ajuste del juego, así que vale para todos los modos. Probado con x3.
 
 Clima: como el juego / sol / nublado / lluvia / niebla / niebla densa / tormenta
