@@ -469,7 +469,7 @@ internal sealed class WeaponsWindow : DarkWindow {
         return v;
     }
 
-    // The fire mode box of a gun. Its choices set the fire and fire2 keys (-1 = no key, the game's own mode).
+    // The fire mode box of a gun. Its choices set the fire and fire2 keys (-1 = no key, the game's own mode). Pairs are offered to every gun, the installer adds the missing second mode.
     private ComboBox FireBox(WeaponInfo w) {
         if (w.Fire.Length == 0) return new ComboBox { IsEnabled = false, Background = Ui.Disabled };
         string[] parts = w.Fire.Split('|');
@@ -483,12 +483,10 @@ internal sealed class WeaponsWindow : DarkWindow {
         choices.Add(Tuple.Create(ModeName(0), 0, dual ? 0 : -1));
         choices.Add(Tuple.Create(ModeName(2), 2, dual ? 2 : -1));
         choices.Add(Tuple.Create(ModeName(3), 3, dual ? 3 : -1));
-        if (dual) {
-            choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(2), 0, 2));
-            choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(3), 0, 3));
-            choices.Add(Tuple.Create(ModeName(2) + " ⇄ " + ModeName(0), 2, 0));
-            choices.Add(Tuple.Create(ModeName(3) + " ⇄ " + ModeName(0), 3, 0));
-        }
+        choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(2), 0, 2));
+        choices.Add(Tuple.Create(ModeName(0) + " ⇄ " + ModeName(3), 0, 3));
+        choices.Add(Tuple.Create(ModeName(2) + " ⇄ " + ModeName(0), 2, 0));
+        choices.Add(Tuple.Create(ModeName(3) + " ⇄ " + ModeName(0), 3, 0));
 
         int storedFire = CodeOf(Stored(w.Asset, "fire"));
         int storedFire2 = CodeOf(Stored(w.Asset, "fire2"));
@@ -500,9 +498,9 @@ internal sealed class WeaponsWindow : DarkWindow {
         List<string> labels = choices.Select(c => c.Item1).ToList();
         ComboBox box = Ui.Combo(labels, sel);
         box.Margin = CellMargin;
-        box.ToolTip = Say("Затвор и звук остаются от прежнего режима. Боты: не проверено.",
-            "Bolt animation and sound stay from the old mode. Bots: not tested.",
-            "La animación del cerrojo y el sonido siguen siendo los del modo anterior. Bots: sin probar.");
+        box.ToolTip = Say("Затвор и звук остаются от прежнего режима. Боты: не проверено. Пара ⇄ переключается кнопкой режима огня из настроек управления игры. У стволов, где в игре один режим, это новое и в игре не проверено.",
+            "Bolt animation and sound stay from the old mode. Bots: not tested. A ⇄ pair is switched with the fire mode key from the game's controls settings. For guns with one mode in the game this is new and not tested in the game.",
+            "La animación del cerrojo y el sonido siguen siendo los del modo anterior. Bots: sin probar. El par ⇄ se cambia con la tecla de modo de fuego de los controles del juego. En armas con un solo modo es nuevo y sin probar en el juego.");
         box.GotKeyboardFocus += delegate { ShowStatus(w); };
         box.SelectionChanged += delegate {
             if (loading || box.SelectedIndex < 0) return;

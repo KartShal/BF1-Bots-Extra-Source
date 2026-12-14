@@ -4,7 +4,7 @@
 //   --free-tank-rifle (anywhere after weapons.txt): the elite Tank Hunter rifle needs no support (bipod) to shoot or zoom.
 //   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //                        (blast and radius change the gun's explosive projectile, found through its firing data)
-//                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode, only where the gun can switch)
+//                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode; a gun with one mode gets it added)
 //                        Z <zoom asset> <new magnification>
 //                        F <flamethrower fire damage factor>
 //                        A <flare rounds> <flare reload> <flare rockets> <active flares>   (1 or empty = as in the game)
@@ -61,6 +61,129 @@ internal sealed class Weapon {
     public byte[] Patched;
     public EbxAsset Asset;
     public Guid File;
+}
+
+// The parts of an EBX file that the second firing mode needs. Save() gives back the original bytes when nothing changed.
+internal sealed class Ebx {
+    byte[] header;                                          // the first 64 bytes
+    public List<byte[]> Imports = new List<byte[]>();       // 32 bytes: file guid, object guid
+    byte[] names, fields, classes, strings, data, arrayData;
+    List<ushort[]> groups = new List<ushort[]>();           // class, number of objects
+    public List<uint[]> Arrays = new List<uint[]>();        // offset, count, class
+    int exportedGroups;
+    public IList ClassTypes, FieldTypes;
+
+    static byte[] Part(byte[] source, int at, int length) { byte[] part = new byte[length]; Array.Copy(source, at, part, 0, length); return part; }
+    static int Up(int value, int step) { return (value + step - 1) / step * step; }
+    static byte[] Join(params byte[][] parts) { var all = new MemoryStream(); foreach (byte[] p in parts) all.Write(p, 0, p.Length); return all.ToArray(); }
+
+    public string ClassName(int index) { return (string)((dynamic)ClassTypes[index]).Name; }
+
+    public Ebx(byte[] file) {
+        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(file), App.FileSystem)) {
+            reader.ReadAsset<EbxAsset>();
+            ClassTypes = (IList)typeof(EbxReader).GetField("classTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+            FieldTypes = (IList)typeof(EbxReader).GetField("fieldTypes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(reader);
+        }
+        header = Part(file, 0, 64);
+        int stringsAt = BitConverter.ToInt32(file, 4), rest = BitConverter.ToInt32(file, 8), imports = BitConverter.ToInt32(file, 12);
+        int groupCount = BitConverter.ToUInt16(file, 16);
+        exportedGroups = BitConverter.ToUInt16(file, 18);
+        int classCount = BitConverter.ToUInt16(file, 22), fieldCount = BitConverter.ToUInt16(file, 24), namesLength = BitConverter.ToUInt16(file, 26);
+        int stringsLength = BitConverter.ToInt32(file, 28), arrayCount = BitConverter.ToInt32(file, 32), dataLength = BitConverter.ToInt32(file, 36);
+        int at = 64;
+        for (int i = 0; i < imports; i++, at += 32) Imports.Add(Part(file, at, 32));
+        names = Part(file, at, namesLength); at += namesLength;
+        fields = Part(file, at, fieldCount * 16); at += fieldCount * 16;
+        classes = Part(file, at, classCount * 16); at += classCount * 16;
+        for (int i = 0; i < groupCount; i++, at += 4) groups.Add(new[] { BitConverter.ToUInt16(file, at), BitConverter.ToUInt16(file, at + 2) });
+        at = Up(at, 16);
+        for (int i = 0; i < arrayCount; i++, at += 12) Arrays.Add(new[] { BitConverter.ToUInt32(file, at), BitConverter.ToUInt32(file, at + 4), BitConverter.ToUInt32(file, at + 8) });
+        at = Up(at, 16);
+        if (at != stringsAt) throw new InvalidDataException("tables do not end where the strings begin");
+        strings = Part(file, stringsAt, stringsLength);
+        data = Part(file, stringsAt + stringsLength, dataLength);
+        int arraysAt = stringsAt + stringsLength + dataLength;
+        arrayData = Part(file, arraysAt, file.Length - arraysAt);
+        if (rest != file.Length - stringsAt) throw new InvalidDataException("unexpected length field");
+    }
+
+    public byte[] Save() {
+        var tables = new MemoryStream();
+        foreach (byte[] import in Imports) tables.Write(import, 0, 32);
+        tables.Write(names, 0, names.Length);
+        tables.Write(fields, 0, fields.Length);
+        tables.Write(classes, 0, classes.Length);
+        foreach (ushort[] g in groups) { tables.Write(BitConverter.GetBytes(g[0]), 0, 2); tables.Write(BitConverter.GetBytes(g[1]), 0, 2); }
+        int pad = Up(64 + (int)tables.Length, 16) - 64 - (int)tables.Length;
+        tables.Write(new byte[pad], 0, pad);
+        foreach (uint[] a in Arrays) foreach (uint v in a) tables.Write(BitConverter.GetBytes(v), 0, 4);
+        pad = Up(64 + (int)tables.Length, 16) - 64 - (int)tables.Length;
+        tables.Write(new byte[pad], 0, pad);
+        byte[] head = (byte[])header.Clone();
+        int stringsAt = 64 + (int)tables.Length;
+        BitConverter.GetBytes(stringsAt).CopyTo(head, 4);
+        BitConverter.GetBytes(strings.Length + data.Length + arrayData.Length).CopyTo(head, 8);
+        BitConverter.GetBytes(Imports.Count).CopyTo(head, 12);
+        BitConverter.GetBytes((ushort)groups.Count).CopyTo(head, 16);
+        BitConverter.GetBytes((ushort)exportedGroups).CopyTo(head, 18);
+        BitConverter.GetBytes(data.Length).CopyTo(head, 36);
+        BitConverter.GetBytes(strings.Length).CopyTo(head, 28);
+        BitConverter.GetBytes(Arrays.Count).CopyTo(head, 32);
+        return Join(head, tables.ToArray(), strings, data, arrayData);
+    }
+
+    // The array moves to the end of the array data with its new elements; nothing else has to shift.
+    public void Replace(int array, List<byte[]> elements) {
+        int start = Up(arrayData.Length + 4, 16);
+        int length = elements.Sum(e => e.Length);
+        byte[] grown = new byte[Up(start + length, 16)];
+        arrayData.CopyTo(grown, 0);
+        BitConverter.GetBytes(elements.Count).CopyTo(grown, start - 4);
+        int at = start;
+        foreach (byte[] e in elements) { e.CopyTo(grown, at); at += e.Length; }
+        arrayData = grown;
+        Arrays[array][0] = (uint)start;
+        Arrays[array][1] = (uint)elements.Count;
+    }
+
+    // Where the stored fields of each object begin in the data section, in file order (after the id of an exported one).
+    // A field with DataOffset X of an object whose class has alignment 4 lies at start + X - 8.
+    public List<int> ObjectStarts() {
+        int dataStart = BitConverter.ToInt32(header, 4) + strings.Length;
+        var starts = new List<int>();
+        int at = 0, group = 0;
+        foreach (ushort[] g in groups) {
+            dynamic type = ClassTypes[g[0]];
+            int alignment = (int)type.Alignment, size = (int)type.Size;
+            for (int i = 0; i < g[1]; i++) {
+                at = Up(dataStart + at, alignment) - dataStart;
+                if (group < exportedGroups) at += 16;
+                starts.Add(at);
+                if (alignment != 4) at += 8;
+                at += size - 8;
+            }
+            group++;
+        }
+        starts.Add(at);   // the last entry: where the last object ends
+        return starts;
+    }
+
+    public int ClassOfObject(int index) {
+        int seen = 0;
+        foreach (ushort[] g in groups) { if (index < seen + g[1]) return g[0]; seen += g[1]; }
+        throw new InvalidDataException("no object " + index);
+    }
+
+    public uint ReadU32(int at) { return BitConverter.ToUInt32(data, at); }
+    public void WriteBytes(int at, byte[] value) { value.CopyTo(data, at); }
+
+    // The field of a class by its name, from the reader's own field table.
+    public dynamic Field(int cls, string name) {
+        dynamic c = ClassTypes[cls];
+        for (int i = 0; i < (int)c.FieldCount; i++) { dynamic x = FieldTypes[(int)c.FieldIndex + i]; if ((string)x.Name == name) return x; }
+        throw new InvalidDataException("no field " + name + " in class " + cls);
+    }
 }
 
 internal static class Tool {
@@ -306,6 +429,7 @@ internal static class Tool {
                 if (p[0] == "W") {
                     string asset = p[1];
                     string[] sways = p[2].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+                    double fireMode = double.NaN, secondMode = double.NaN;
                     foreach (string pair in p.Skip(3)) {
                         int at = pair.IndexOf('=');
                         if (at <= 0) continue;
@@ -337,6 +461,7 @@ internal static class Tool {
                             // fire, fire2: 0 single, 2 automatic, 3 burst. A burst of fewer than 2 rounds becomes 3.
                             case "fire":
                             case "fire2":
+                                if (key == "fire") fireMode = v; else secondMode = v;
                                 if (v != 0 && v != 2 && v != 3) break;
                                 Add(rules, asset, Fire + (key == "fire" ? @"FireLogic\.FireLogicType$" : @"FireLogic\.FireLogicTypeArray\[\d+\]$"), "set", v);
                                 if (v == 3) Add(rules, asset, Fire + @"Shot\.NumberOfBulletsPerBurst$", "atleast", 3);
@@ -359,6 +484,9 @@ internal static class Tool {
                                 break;
                         }
                     }
+                    // Two different modes given: a gun with one mode gets the second one too (grown in Run).
+                    bool modes = (fireMode == 0 || fireMode == 2 || fireMode == 3) && (secondMode == 0 || secondMode == 2 || secondMode == 3);
+                    if (modes && fireMode != secondMode) rules.Add(new Rule { Asset = asset, Path = new Regex(""), How = "grow", Number = secondMode });
                 }
                 else if (p[0] == "Z") {
                     var values = Values(am, p[1]);
@@ -424,6 +552,39 @@ internal static class Tool {
         return result;
     }
 
+    // Gives the second firing mode to every firing function whose list is empty (a gun with one mode, e.g. Automatico).
+    // The list becomes a new array at the end of the array data; the field points to it. Other bytes do not move.
+    static byte[] GrowFireModes(byte[] original, int second) {
+        Ebx f = new Ebx(original);
+        Need(f.Save().SequenceEqual(original), "save is not identical");
+        IList a, b;
+        Dictionary<string, object> before = Floats(Parse(original, out a, out b));
+        List<int> starts = f.ObjectStarts();
+        int added = 0;
+        for (int n = 0; n < starts.Count - 1; n++) {
+            int c = f.ClassOfObject(n);
+            if (f.ClassName(c) != "FiringFunctionData") continue;
+            dynamic logic = f.Field(c, "FireLogic");
+            dynamic arr = f.Field((int)logic.ClassRef, "FireLogicTypeArray");
+            int alignment = (int)((dynamic)f.ClassTypes[c]).Alignment;
+            int at = starts[n] + (alignment == 4 ? -8 : 0) + (int)logic.DataOffset + (int)arr.DataOffset;
+            int list = (int)f.ReadU32(at);
+            if (f.Arrays[list][1] != 0) continue;
+            f.Arrays.Add(new uint[] { 0, 0, (uint)(int)arr.ClassRef });
+            f.Replace(f.Arrays.Count - 1, new List<byte[]> { BitConverter.GetBytes(second) });
+            f.WriteBytes(at, BitConverter.GetBytes(f.Arrays.Count - 1));
+            added++;
+        }
+        if (added == 0) return original;
+        byte[] grown = f.Save();
+        Dictionary<string, object> after = Floats(Parse(grown, out a, out b));
+        var news = after.Keys.Where(k => !before.ContainsKey(k)).ToList();
+        Need(news.Count == added, "new values: " + news.Count + ", lists added: " + added);
+        foreach (var pair in before) Need(after.ContainsKey(pair.Key) && after[pair.Key].Equals(pair.Value), "old value changed: " + pair.Key);
+        foreach (string k in news) Need(k.EndsWith("FireLogic.FireLogicTypeArray[0]") && Convert.ToInt64(after[k]) == second, "wrong new value: " + k);
+        return grown;
+    }
+
     internal static int Run(string[] args) {
         // --free-tank-rifle may come anywhere after weapons.txt; it is taken out, so args[4] stays the base mod.
         bool freeTankRifle = false;
@@ -450,10 +611,19 @@ internal static class Tool {
                     using (Stream s = am.GetEbxStream(entry))
                     using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); original = copy.ToArray(); }
                 }
+                // A gun with one firing mode gets the second one too: the original bytes are grown first.
+                bool grown = false;
+                Rule grow = byAsset.FirstOrDefault(r => r.How == "grow");
+                if (grow != null) {
+                    byte[] more = GrowFireModes(original, (int)grow.Number);
+                    grown = !object.ReferenceEquals(more, original);
+                    original = more;
+                }
                 IList a, b;
                 Dictionary<string, object> before = Floats(Parse(original, out a, out b));
                 var target = new Dictionary<string, object>();
                 foreach (Rule rule in byAsset) {
+                    if (rule.How == "grow") continue;
                     var matched = before.Where(x => rule.Path.IsMatch(x.Key)).Select(x => new KeyValuePair<string, double>(x.Key, Convert.ToDouble(x.Value))).ToList();
                     foreach (var pair in Wanted(rule, matched)) {
                         object old = before[pair.Key];
@@ -463,7 +633,7 @@ internal static class Tool {
                         if (!value.Equals(old)) target[pair.Key] = value; else target.Remove(pair.Key);
                     }
                 }
-                if (target.Count == 0) continue;
+                if (target.Count == 0 && !grown) continue;
                 // Numbers are found by their values, bools (one byte each) by flipping bytes.
                 var numbers = new HashSet<string>(target.Keys.Where(k => !(target[k] is bool)));
                 var flags = new HashSet<string>(target.Keys.Where(k => target[k] is bool));
