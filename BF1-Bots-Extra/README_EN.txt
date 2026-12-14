@@ -21,12 +21,18 @@ Version 1.1. This is a test release: tried on one computer, on the Sinai Desert 
 
 WHAT YOU NEED
 
-- Battlefield 1. IMPORTANT: in December 2026 Steam got a new game update. This add-on was
-  tested only on the version BEFORE it, and the bot mod may stop working after updating.
-  If you have not updated yet: Steam > Battlefield 1 > Properties > Updates > update only
-  when you launch the game, and start the game with the "PLAY" button, not from Steam.
-- The bot mod BF1BOT 3779779 PRE-ALPHA v0.3, installed and already working
-  (the game folder has BF1OFFLINE.exe).
+- Battlefield 1 and one of two versions of the bot mod, installed and already working:
+  * v0.4 (BF1BOT 5161504 Alpha, the game folder has bf1_no_drm.exe): needs the game WITH
+    the December 2026 update;
+  * v0.3 (BF1BOT 3779779 PRE-ALPHA, the game folder has BF1OFFLINE.exe): needs the game
+    BEFORE that update.
+  The menu sees which version you have. If both programs are there, it starts v0.4.
+  After a game update press "Install" again: the old build of the mods does not fit.
+  The community AI patch exists only for v0.3, so v0.4 has no "Elite bots" and no
+  "Bot behaviour".
+  To keep Steam from updating by itself: Steam > Battlefield 1 > Properties > Updates >
+  update only when you launch the game, and start the game with the "PLAY" button, not
+  from Steam.
 - Frosty Mod Manager version 1.0.6.3.
   Official page: https://github.com/CadeEvs/FrostyToolsuite/releases
   Just unpack it into any folder. You do not need to run it, and do NOT press Launch
@@ -167,7 +173,7 @@ IF SOMETHING GOES WRONG
   "Install" again: first elite classes at deploy and elite kits, then Sinai vehicles, then the cooldown and ammo.
   Weapon settings: "Reset all" in their window.
 - Black screen at "exit to menu": when the game was started with "PLAY", it closes by itself after
-  about a minute (your progress is already saved by then). Otherwise close it with Alt+F4.
+  about a minute (your progress is already saved by then). Not with v0.4: close it with Alt+F4.
 - Nothing changed: start the game with the "PLAY" button.
 - Tell the person who gave you this archive: map, mode, what was ticked, when it broke.
   Do NOT send config.txt.

@@ -22,13 +22,18 @@ modo Conquista.
 
 QUÉ NECESITAS
 
-- Battlefield 1. IMPORTANTE: en diciembre de 2026 salió en Steam una actualización del
-  juego. Este complemento solo se ha probado en la versión ANTERIOR, y el mod de bots puede
-  dejar de funcionar al actualizar. Si aún no has actualizado: Steam > Battlefield 1 >
-  Propiedades > Actualizaciones > actualizar solo al iniciar el juego, e inicia la partida
-  con el botón "JUGAR", no desde Steam.
-- El mod de bots BF1BOT 3779779 PRE-ALPHA v0.3, instalado y funcionando
-  (en la carpeta del juego está BF1OFFLINE.exe).
+- Battlefield 1 y una de las dos versiones del mod de bots, instalada y funcionando:
+  * v0.4 (BF1BOT 5161504 Alpha, en la carpeta del juego está bf1_no_drm.exe): necesita el
+    juego CON la actualización de diciembre de 2026;
+  * v0.3 (BF1BOT 3779779 PRE-ALPHA, en la carpeta del juego está BF1OFFLINE.exe): necesita
+    el juego ANTERIOR a esa actualización.
+  El menú detecta qué versión tienes. Si están los dos programas, inicia la v0.4.
+  Después de actualizar el juego pulsa "Instalar" otra vez: los mods ya montados no sirven.
+  El parche IA de la comunidad solo existe para la v0.3, así que en la v0.4 no hay "Bots de
+  élite" ni "Conducta bots".
+  Para que Steam no actualice solo: Steam > Battlefield 1 > Propiedades > Actualizaciones >
+  actualizar solo al iniciar el juego, e inicia la partida con el botón "JUGAR", no desde
+  Steam.
 - Frosty Mod Manager versión 1.0.6.3.
   Página oficial: https://github.com/CadeEvs/FrostyToolsuite/releases
   Solo descomprímelo en cualquier carpeta. No hace falta abrirlo, y NO pulses Launch
@@ -179,7 +184,7 @@ SI ALGO FALLA
   y pulsa "Instalar" otra vez: primero las clases de élite, luego los vehículos del Sinaí y
   por último la espera y la munición. Ajustes de armas: "Restablecer todo" en su ventana.
 - Se queda en pantalla negra al salir al menú: si el juego se inició con el botón "JUGAR", se cierra
-  solo al cabo de un minuto (el progreso ya está guardado para entonces). Si no, ciérralo con Alt+F4.
+  solo al cabo de un minuto (el progreso ya está guardado para entonces). Con la v0.4 no: ciérralo con Alt+F4.
 - No cambió nada: inicia el juego con el botón "JUGAR".
 - Cuenta a quien te dio este archivo: mapa, modo, qué estaba marcado y cuándo falló.
   NO envíes config.txt.
