@@ -465,18 +465,44 @@
 - Проверка: сборка `compiled 53, failed:` с пустым списком; запуск с базой `BF1-Bot-Elite-Deploy.fbmod`.
 - Готово, когда: 12 строк `ok (13 changes)`, `kits: 12`, `registries: 33`, `teams: 13`, `verified BF1-Juggernaut.fbmod: 58 files, text, …`.
 
-## [ ] Д4. Проба в игре (делает пользователь, после его согласия на установку)
+## [x] Д4. Проба в игре (делает пользователь, после его согласия на установку)
 - Есть ли в выборе класса «Джаггернаут», значок, вид Часового, пулемёт.
 - Все ли три вещи в руках, лечит ли ящик, даёт ли патроны, приходит ли артобстрел.
 - Нет ли зависания на экране высадки и вылета; не превращается ли ящик Часового на карте в Джаггернаута (у них общий `KitId`).
 - Две карты: Синай и любая другая.
 
-## [ ] Д5. Неуязвимость (решить с пользователем)
-Кандидаты, в игре ни один не проверен:
-- А. У солдата игры есть готовые поля `Immortal` и `FakeImmortal` (`MpSoldier`, уже подключены к `SoldierEntityData`). Включать их только солдату с особым признаком класса. Даёт полную неуязвимость. Не выяснено, как выдать признак.
-- Б. Особый материал тела с почти нулевым множителем урона (как `BF1-Elite-Armor`, но только для этого класса). Даёт любую степень защиты. Не выяснено, как надеть материал на один класс, не задев Часового.
-- В. Умения класса (`BFClassSpecialization`): слабее взрывы. Одного этого мало.
-- Отдельно проверить огонь, газ, штык, таран техникой и падение: у них свой путь урона.
+## [x] Д5. Урон по Джаггернауту в 20 раз меньше, чем по Часовому
+Просьба пользователя 14 декабря: «чтобы принимаемый урон был ещё меньше, чем у обычного часового». Обычного Часового не менять.
+
+Как устроено: у здоровья солдата (`BFSoldierHealthComponentData`) есть вход `DamageMultiplier`; в `MpSoldier` на него подана постоянная 1 (из `Bayonet_Charge`). Подаём туда число из `MPSoldier_GameplayPrefab`: 0.05, если у солдата в руках **оба** ящика (медика и патронов; ни у одного обычного класса такого нет), иначе 1. Броня Часового остаётся и действует сверх этого.
+
+- Файл: `tools/src/ExportJuggernaut.cs` (изменить; UTF-8 с BOM, CRLF, C# 5). Комментарии в коде по-английски, в стиле файла.
+- Новые методы класса `Ebx`:
+  - `public int AppendCopy(int index)`: копия любого **неэкспортированного** объекта после последнего, отдельной новой группой; возвращает номер нового объекта. `alignment`, `size` из `ClassTypes[ClassOfObject(index)]`; `starts = ObjectStarts()`; `total` = сумма счётчиков групп; если `index >= total` или объект лежит в экспортированных группах (первые `exportedGroups`), исключение. Длина тела: `alignment == 4 ? size - 8 : size`. Начало: `Up(dataStart + starts[total], alignment) - dataStart`, где `dataStart = BitConverter.ToInt32(header, 4) + strings.Length` (как в `ObjectStarts`). `data` растёт шагами по 16, как в `CopyLastGroupObject`. `groups.Add(new ushort[] { класс, 1 })`, `exportedGroups` не менять. Номера старых объектов не сдвигаются.
+  - `public void SetElement(int array, int index, byte[] element)`: записать элемент массива на его старое место (`Arrays[array][0] + index * element.Length`), проверив, что `index` меньше числа элементов.
+- Новые константы `Tool`: `DamageFactor = 0.05f`; имена `Gameplay/Characters/Soldiers/MPSoldier_GameplayPrefab`, `Gameplay/Characters/Soldiers/MpSoldier`; номера полей: выход Unlock `-1001694132`, событие перепроверки `223744783`, вход `Condition` = `0x6b535a76`, выход ConditionalFloat `-1399230854`, `DamageMultiplier` = `-1358903451`.
+- `static Built Prefab(AssetManager am, List<FrostyMod> bases, List<string> names)`: байты через `Current`, `Parse`, `Ebx`, `ObjectStarts`, как в `Kit`. Указатель на свой объект хранится как «номер + 1» (u32). Искать всё по смыслу, не по номерам:
+  1. Образец Unlock: единственный `UnlockEntityData`, у которого `UnlockGuids` = ровно два id корней `Gameplay/Weapons/FieldKits/ArmoredLMG/U_MaximMG0815` и `Gameplay/Weapons/FieldKits/VillarPerosa/U_VillarPerosa` (ожидается №105). Образец ConditionalFloat: первый `ConditionalFloatEntityData`. `InterfaceDescriptorData`: единственный.
+  2. `unlock = AppendCopy(образец)`, `factor = AppendCopy(образец)`; затем заново взять `ObjectStarts()` и писать поля через `FieldPlace` (объект-образец из `before.Objects` годится как описание типа).
+  3. Поля нового Unlock: `UnlockGuids` = новый массив `AddArray(номер массива образца, {id корня Gameplay/Gadgets/Medic/Medicbag/U_MedicBag, id корня U_AmmoCrate})`, элементы по 16 байт (`Guid.ToByteArray`), в поле пишется номер массива; `Logic` = `UnlockEntityLogic_AND` (число через `Enum.Parse` типа поля); `Flags` = `0x06000000 | (младшие 25 бит первых 4 байт NewGuid("flags|juggernaut unlock"))`. Остальное как у образца (`Realm_ClientAndServer`, `AllWeaponUnlocks`, `ContextPlayer=True`): проверить `Need`. Полный путь `U_AmmoCrate` уже есть в `Free`.
+  4. Поля нового ConditionalFloat: `ValueIfTrue` = `DamageFactor`, `ValueIfFalse` = `1f`, `Realm` = то же число, что у образца Unlock (`Realm_ClientAndServer`), `Flags` = `0x18000000 | (25 бит от NewGuid("flags|juggernaut factor"))`.
+  5. Корень: в конец `Objects` (элемент 4 байта) два указателя.
+  6. `EventConnections`: копия записи, у которой `Target` = образец Unlock (она одна); меняется только `Target` на новый Unlock.
+  7. `PropertyConnections`, две копии в конец: (а) копия записи «образец Unlock → `CompareBoolEntityData`» (`Flags` = 1): `Source` = новый Unlock, `Target` = новый ConditionalFloat, `TargetFieldId` = `Condition`; (б) копия записи «`OrEntityData` → `InterfaceDescriptorData`» (`Flags` = 17): `Source` = новый ConditionalFloat, `SourceFieldId` = `-1399230854`, `TargetFieldId` = `DamageMultiplier`.
+  8. `InterfaceDescriptorData.Fields`: копия последней записи с `AccessType` = `FieldAccessType_Source` и пустым `Value` в конец, `Id` = `DamageMultiplier`. До правки убедиться, что такого `Id` в списке нет.
+  - Размер элемента массива = `Size` типа этого элемента из списка классов (`Array.ClassRef`/имя типа элемента: `PropertyConnection`, `EventConnection`, `DataField`), место поля внутри элемента = `DataOffset` из описания типа элемента. Перед заменой сверить прочитанное из байтов с тем, что показывает Frosty (номер источника, номер цели, id поля), иначе `Need` с понятным текстом. Число элементов массива = числу элементов у Frosty.
+- `static Built Soldier(AssetManager am, List<FrostyMod> bases, List<string> names, Guid prefab)`: `MpSoldier` из `Current` (основа у нас `BF1-Bot-Elite-Deploy`, она его меняет). Найти единственный `LogicPrefabReferenceObjectData` с `Blueprint` = файл `prefab` и единственную запись `PropertyConnections` с целью `BFSoldierHealthComponentData` и `TargetFieldId` = `DamageMultiplier`; проверить, что её источник сейчас `LogicPrefabReferenceObjectData` и `SourceFieldId` тоже `DamageMultiplier`; через `SetElement` заменить только `Source`. Больше ничего.
+- Проверка значений в обоих методах: `Values(before)` против `Values(after)`. Старые значения все на месте (в `MpSoldier` ровно одно изменение: `Source` этой записи); новые ключи только у двух новых объектов и у новых хвостов `Objects`, `EventConnections`, `PropertyConnections`, `Interface.Fields`; у новых записей и объектов сверить каждое из перечисленных выше значений поимённо. Корень на том же месте, объектов в префабе +2, в `MpSoldier` столько же. `FileGuid` прежний.
+- `Run`: после `teams` вызвать оба, напечатать `protection: MPSoldier_GameplayPrefab +2 objects, MpSoldier 1 change, factor 0.05`, добавить их в `changed` (дальше они идут общим путём `ModifyEbx` и `Replace`). Версия мода `0.3`, в описание добавить `and takes 20 times less damage than the Sentry`.
+- Не трогать: наборы, списки, текст, другие файлы, папку игры, `files/mods`, git.
+- Проверка:
+  1. сборка `tools\build.ps1` → `compiled 53, failed:` пусто;
+  2. из `%USERPROFILE%\Downloads\BF1-tools\run`: `.\ExportJuggernaut.exe . "<игра>" ..\out-juggernaut\check\BF1-Juggernaut.fbmod <репозиторий>\BF1-Bots-Extra\files\mods\BF1-Bot-Elite-Deploy.fbmod`.
+- Готово, когда: 12 строк `ok (13 changes)`, строка `protection: …`, `verified BF1-Juggernaut.fbmod: 60 files, text, …`.
+
+Итог 14 декабря: мод v0.3 собран, пробная установка `check ok`; в `MpSoldier` против `BF1-Bot-Elite-Deploy` отличаются ровно 2 байта. **Не проверено в игре.**
+
+Чего это не обещает (проверить в игре): огонь, газ, штык, таран техникой и падение могут идти мимо множителя. Если игрок сам уберёт один из ящиков в арсенале, останется только броня Часового.
 
 ## [ ] Д6. Меню (после Д4 и Д5)
 Галочка «Джаггернаут»; установщик собирает мод из исходника поверх выбранных модов, как `Weapons.cs`.

@@ -1,5 +1,6 @@
 ﻿// Trial of a new class, the Juggernaut: a copy of each side's Sentry kit (12 sides), with a medical crate, an ammo crate and a flare gun
-// in its three free slots. New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
+// in its three free slots. It takes 20 times less damage than the Sentry while it holds both crates (MPSoldier_GameplayPrefab, MpSoldier).
+// New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
 //   ExportJuggernaut.exe <frostyEditorDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
 // Writes the mod: the 12 new kits, the registries and teams that list a Sentry, and the text. The base mods are read, not changed.
 using System;
@@ -299,6 +300,38 @@ internal sealed class Ebx {
         Arrays.Add(new uint[] { 0, 0, Arrays[like][2] });
         Replace(Arrays.Count - 1, elements);
         return Arrays.Count - 1;
+    }
+
+    // A copy of an object that is not exported (its group comes after the exported ones), as a new group after the last object.
+    // Returns the new object's number; the numbers of the old objects do not change.
+    public int AppendCopy(int index) {
+        int total = groups.Sum(g => (int)g[1]);
+        int seen = 0, group = 0, classIndex = -1;
+        foreach (ushort[] g in groups) {
+            if (index < seen + g[1]) { classIndex = g[0]; break; }
+            seen += g[1];
+            group++;
+        }
+        if (index < 0 || index >= total || classIndex < 0) throw new InvalidDataException("no object " + index);
+        if (group < exportedGroups) throw new InvalidDataException("object " + index + " is exported");
+        int alignment = (int)((dynamic)ClassTypes[classIndex]).Alignment, size = ClassSize(classIndex);
+        int length = alignment == 4 ? size - 8 : size;
+        List<int> starts = ObjectStarts();
+        int dataStart = BitConverter.ToInt32(header, 4) + strings.Length;
+        byte[] item = Part(data, starts[index], length);
+        int begin = Up(dataStart + starts[total], alignment) - dataStart;
+        byte[] grown = new byte[data.Length + Up(Math.Max(0, begin + length - data.Length), 16)];
+        data.CopyTo(grown, 0);
+        item.CopyTo(grown, begin);
+        data = grown;
+        groups.Add(new ushort[] { (ushort)classIndex, 1 });
+        return total;
+    }
+
+    // Writes one element of an array on its old place; the array keeps its size.
+    public void SetElement(int array, int index, byte[] element) {
+        if (index < 0 || index >= (int)Arrays[array][1]) throw new InvalidDataException("no element " + index + " in the array");
+        element.CopyTo(arrayData, (int)Arrays[array][0] + index * element.Length);
     }
 
     public string StringAt(int offset) {
@@ -722,6 +755,316 @@ internal static class Tool {
         return files;
     }
 
+    // Protection: the Juggernaut takes DamageFactor of the damage while it holds both boxes (the medical and the ammo crate).
+    const float DamageFactor = 0.05f;
+    const string PrefabName = "Gameplay/Characters/Soldiers/MPSoldier_GameplayPrefab", SoldierName = "Gameplay/Characters/Soldiers/MpSoldier";
+    const int UnlockOutputId = -1001694132, RecheckEventId = 223744783, ConditionId = 0x6b535a76, FactorOutputId = -1399230854, DamageMultiplierId = -1358903451;
+
+    static byte[] U32(int value) { return BitConverter.GetBytes(unchecked((uint)value)); }
+
+    // The root object of an asset by its name, as the id that the unlock lists hold.
+    static Guid RootId(AssetManager am, string name) {
+        EbxAssetEntry e = am.GetEbxEntry(name);
+        Need(e != null, name + " not found");
+        return Id(am.GetEbx(e).RootObject);
+    }
+
+    // The object that an internal reference points to (null for an external one).
+    static object Pointed(object pointer) {
+        PointerRef p = (PointerRef)pointer;
+        return p.Type == PointerRefType.Internal ? p.Internal : null;
+    }
+
+    // The stored value of an internal reference: the object's number + 1.
+    static uint PointerTo(List<object> objects, object target) {
+        int i = objects.FindIndex(o => Object.ReferenceEquals(o, target));
+        Need(i >= 0, "the object is not in the file");
+        return (uint)(i + 1);
+    }
+
+    static object ClassNamed(IList classes, string name) {
+        object type = classes.Cast<object>().FirstOrDefault(c => (string)((dynamic)c).Name == name);
+        Need(type != null, "no type description for " + name);
+        return type;
+    }
+
+    // Where a field lies inside an element of an array of structs: its DataOffset (FieldAt gives DataOffset - 8).
+    static int ElementAt(IList classes, IList fields, object type, string name) { return FieldAt(classes, fields, type, name) + 8; }
+
+    // The class of the elements of an array: the array's own class (Arrays[n][2]) has a field member whose ClassRef is the element class.
+    static int ElementClass(IList classes, IList fields, int arrayClass) {
+        dynamic arr = classes[arrayClass];
+        for (int i = 0; i < (int)arr.FieldCount; i++) {
+            dynamic f = fields[(int)arr.FieldIndex + i];
+            if ((string)f.Name == "member") return (int)f.ClassRef;
+        }
+        throw new InvalidDataException("no member field in the array class " + (string)arr.Name);
+    }
+
+    // The elements of an array of structs, checked against the class name and the count that Frosty reads.
+    static List<byte[]> StructElements(Ebx file, IList classes, IList fields, int array, string className, int count, out int size) {
+        int element = ElementClass(classes, fields, (int)file.Arrays[array][2]);
+        Need(file.ClassName(element) == className, "the array is not of " + className + " but of " + file.ClassName(element));
+        size = file.ClassSize(element);
+        List<byte[]> list = file.Elements(array, size);
+        Need(list.Count == count, className + " array has " + list.Count + " elements, Frosty has " + count);
+        return list;
+    }
+
+    // True if the connection goes from an object of one class to an object of another, with these flags.
+    static bool Connects(object item, string sourceType, string targetType, int flags) {
+        object s = Pointed(Get(item, "Source")), t = Pointed(Get(item, "Target"));
+        return s != null && t != null && s.GetType().Name == sourceType && t.GetType().Name == targetType && Convert.ToInt32(Get(item, "Flags")) == flags;
+    }
+
+    // The stored bytes of a connection must hold the same objects and field ids that Frosty reads.
+    static void CheckRecord(byte[] stored, int source, int target, int sourceField, int targetField, object item, List<object> objects) {
+        Need(BitConverter.ToUInt32(stored, source) == PointerTo(objects, Pointed(Get(item, "Source"))), "Source at its place is not the one Frosty reads");
+        Need(BitConverter.ToUInt32(stored, target) == PointerTo(objects, Pointed(Get(item, "Target"))), "Target at its place is not the one Frosty reads");
+        Need(BitConverter.ToInt32(stored, sourceField) == Convert.ToInt32(Get(item, "SourceFieldId")), "SourceFieldId at its place is not the one Frosty reads");
+        Need(BitConverter.ToInt32(stored, targetField) == Convert.ToInt32(Get(item, "TargetFieldId")), "TargetFieldId at its place is not the one Frosty reads");
+    }
+
+    static bool OfFile(PointerRef p, Guid file) { return p != null && p.Type == PointerRefType.External && p.External.FileGuid == file; }
+
+    // The health of the soldier takes DamageFactor of the damage while both boxes are in hand. In the prefab: a new unlock of the
+    // two boxes, a new float (the factor), the connections between them and the interface that exposes DamageMultiplier.
+    static Built Prefab(AssetManager am, List<FrostyMod> bases, List<string> names) {
+        EbxAssetEntry entry = am.GetEbxEntry(PrefabName);
+        Need(entry != null, PrefabName + " not found");
+        byte[] original = Current(entry, bases, names);
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        List<object> objects = before.Objects.ToList();
+        object root = before.RootObject;
+        int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, root));
+        Need(rootIndex >= 0, PrefabName + ": root object not found");
+        Ebx file = new Ebx(original);
+        List<int> starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 1, PrefabName + ": object starts: " + starts.Count + ", objects: " + objects.Count);
+
+        // The samples: the unlock of the Maxim and the Villar Perosa field kits, the first float, the one interface.
+        Guid maxim = RootId(am, "Gameplay/Weapons/FieldKits/ArmoredLMG/U_MaximMG0815"), villar = RootId(am, "Gameplay/Weapons/FieldKits/VillarPerosa/U_VillarPerosa");
+        var unlocks = new List<int>();
+        for (int i = 0; i < objects.Count; i++) {
+            if (objects[i].GetType().Name != "UnlockEntityData") continue;
+            IList ids = (IList)Get(objects[i], "UnlockGuids");
+            if (ids.Count == 2 && (Guid)ids[0] == maxim && (Guid)ids[1] == villar) unlocks.Add(i);
+        }
+        Need(unlocks.Count == 1, PrefabName + ": expected one unlock with the two field kits, found " + unlocks.Count);
+        int sampleUnlock = unlocks[0];
+        Console.WriteLine("  unlock sample: object {0}", sampleUnlock);
+        int sampleFloat = objects.FindIndex(o => o.GetType().Name == "ConditionalFloatEntityData");
+        Need(sampleFloat >= 0, PrefabName + ": no ConditionalFloatEntityData");
+        var ifaces = Enumerable.Range(0, objects.Count).Where(i => objects[i].GetType().Name == "InterfaceDescriptorData").ToList();
+        Need(ifaces.Count == 1, PrefabName + ": expected one InterfaceDescriptorData, found " + ifaces.Count);
+        int iface = ifaces[0];
+        Need(((IList)Get(objects[iface], "Fields")).Cast<object>().All(f => Convert.ToInt32(Get(f, "Id")) != DamageMultiplierId), PrefabName + ": the interface has DamageMultiplier already");
+
+        object sample = objects[sampleUnlock];
+        Need(Convert.ToString(Get(sample, "Realm")) == "Realm_ClientAndServer", PrefabName + ": the unlock sample is not Realm_ClientAndServer");
+        Need(Convert.ToString(Get(sample, "ContextPlayerQueryType")) == "UnlockEntityPlayerQueryType_AllWeaponUnlocks", PrefabName + ": the unlock sample is not AllWeaponUnlocks");
+        Need(Convert.ToBoolean(Get(sample, "ContextPlayer")), PrefabName + ": the unlock sample is not ContextPlayer");
+        int sampleLogic = FieldPlace(file, starts, sampleUnlock, classes, fields, sample, "Logic");
+        Need(file.ReadU32(sampleLogic) == Convert.ToUInt32(Get(sample, "Logic")), PrefabName + ": Logic at its place is not the one Frosty reads");
+        uint realm = file.ReadU32(FieldPlace(file, starts, sampleUnlock, classes, fields, sample, "Realm"));
+        int sampleGuids = (int)file.ReadU32(FieldPlace(file, starts, sampleUnlock, classes, fields, sample, "UnlockGuids"));
+
+        // Two new objects after the last one: the unlock (object number unlock) and the float (factor).
+        int unlock = file.AppendCopy(sampleUnlock);
+        int factor = file.AppendCopy(sampleFloat);
+        Need(unlock == objects.Count && factor == objects.Count + 1, PrefabName + ": new objects are " + unlock + " and " + factor);
+        starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 3, PrefabName + ": object starts after the copies: " + starts.Count);
+
+        // The new unlock: the medical crate and the ammo crate, AND logic, its own flags.
+        Guid medic = RootId(am, Free[0][1]), ammo = RootId(am, Free[1][1]);
+        int guids = file.AddArray(sampleGuids, new List<byte[]> { medic.ToByteArray(), ammo.ToByteArray() });
+        file.WriteBytes(FieldPlace(file, starts, unlock, classes, fields, sample, "UnlockGuids"), BitConverter.GetBytes((uint)guids));
+        file.WriteBytes(FieldPlace(file, starts, unlock, classes, fields, sample, "Logic"), BitConverter.GetBytes(Convert.ToUInt32(Enum.Parse(Get(sample, "Logic").GetType(), "UnlockEntityLogic_AND"))));
+        uint unlockFlags = 0x06000000u | (BitConverter.ToUInt32(NewGuid("flags|juggernaut unlock").ToByteArray(), 0) & 0x1FFFFFFu);
+        file.WriteBytes(FieldPlace(file, starts, unlock, classes, fields, sample, "Flags"), BitConverter.GetBytes(unlockFlags));
+
+        // The new float: DamageFactor when the condition holds, 1 otherwise; the realm of the unlock.
+        object floatSample = objects[sampleFloat];
+        uint factorFlags = 0x18000000u | (BitConverter.ToUInt32(NewGuid("flags|juggernaut factor").ToByteArray(), 0) & 0x1FFFFFFu);
+        file.WriteBytes(FieldPlace(file, starts, factor, classes, fields, floatSample, "ValueIfTrue"), BitConverter.GetBytes(DamageFactor));
+        file.WriteBytes(FieldPlace(file, starts, factor, classes, fields, floatSample, "ValueIfFalse"), BitConverter.GetBytes(1f));
+        file.WriteBytes(FieldPlace(file, starts, factor, classes, fields, floatSample, "Realm"), BitConverter.GetBytes(realm));
+        file.WriteBytes(FieldPlace(file, starts, factor, classes, fields, floatSample, "Flags"), BitConverter.GetBytes(factorFlags));
+
+        // The root's Objects: the two new objects go to the end of the list.
+        int objectsArray = (int)file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "Objects"));
+        IList rootObjects = (IList)Get(root, "Objects");
+        List<byte[]> listed = file.Elements(objectsArray, 4);
+        Need(listed.Count == rootObjects.Count, "Objects array has " + listed.Count + " elements, Frosty has " + rootObjects.Count);
+        for (int i = 0; i < listed.Count; i++) Need(BitConverter.ToUInt32(listed[i], 0) == PointerTo(objects, Pointed(rootObjects[i])), "Objects entry " + i + " is not the one Frosty reads");
+        listed.Add(U32(unlock + 1));
+        listed.Add(U32(factor + 1));
+        file.Replace(objectsArray, listed);
+
+        // The event connection to the unlock (the recheck event): a copy with only its Target changed.
+        int eventsArray = (int)file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "EventConnections"));
+        IList events = (IList)Get(root, "EventConnections");
+        int eventSize;
+        List<byte[]> eventBytes = StructElements(file, classes, fields, eventsArray, "EventConnection", events.Count, out eventSize);
+        int eventTarget = ElementAt(classes, fields, ClassNamed(classes, "EventConnection"), "Target");
+        var fromSample = new List<int>();
+        for (int i = 0; i < events.Count; i++) if (Object.ReferenceEquals(Pointed(Get(events[i], "Target")), sample)) fromSample.Add(i);
+        Need(fromSample.Count == 1, PrefabName + ": expected one event connection to the unlock sample, found " + fromSample.Count);
+        int ev = fromSample[0];
+        Need(Convert.ToInt32(Get(Get(events[ev], "TargetEvent"), "Id")) == RecheckEventId, PrefabName + ": the event connection to the unlock is not the recheck event");
+        Need(BitConverter.ToUInt32(eventBytes[ev], eventTarget) == PointerTo(objects, sample), "EventConnection Target at its place is not the one Frosty reads");
+        byte[] evCopy = (byte[])eventBytes[ev].Clone();
+        U32(unlock + 1).CopyTo(evCopy, eventTarget);
+        eventBytes.Add(evCopy);
+        file.Replace(eventsArray, eventBytes);
+
+        // The property connections: unlock -> Condition of the new float (a copy of the unlock -> CompareBool record, Flags 1),
+        // and the new float -> DamageMultiplier of the interface (a copy of the Or -> interface record, Flags 17).
+        int propsArray = (int)file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "PropertyConnections"));
+        IList props = (IList)Get(root, "PropertyConnections");
+        int propSize;
+        List<byte[]> propBytes = StructElements(file, classes, fields, propsArray, "PropertyConnection", props.Count, out propSize);
+        object propType = ClassNamed(classes, "PropertyConnection");
+        int pSource = ElementAt(classes, fields, propType, "Source"), pTarget = ElementAt(classes, fields, propType, "Target");
+        int pSourceField = ElementAt(classes, fields, propType, "SourceFieldId"), pTargetField = ElementAt(classes, fields, propType, "TargetFieldId");
+        var compare = Enumerable.Range(0, props.Count).Where(i => Connects(props[i], "UnlockEntityData", "CompareBoolEntityData", 1) && Object.ReferenceEquals(Pointed(Get(props[i], "Source")), sample)).ToList();
+        Need(compare.Count == 1, PrefabName + ": expected one unlock -> CompareBool record with Flags 1, found " + compare.Count);
+        var orLink = Enumerable.Range(0, props.Count).Where(i => Connects(props[i], "OrEntityData", "InterfaceDescriptorData", 17)).ToList();
+        Need(orLink.Count == 1, PrefabName + ": expected one Or -> interface record with Flags 17, found " + orLink.Count);
+        CheckRecord(propBytes[compare[0]], pSource, pTarget, pSourceField, pTargetField, props[compare[0]], objects);
+        CheckRecord(propBytes[orLink[0]], pSource, pTarget, pSourceField, pTargetField, props[orLink[0]], objects);
+        Need(Convert.ToInt32(Get(props[compare[0]], "SourceFieldId")) == UnlockOutputId, PrefabName + ": the unlock output of the CompareBool record is not " + UnlockOutputId);
+        byte[] conditionCopy = (byte[])propBytes[compare[0]].Clone();
+        U32(unlock + 1).CopyTo(conditionCopy, pSource);
+        U32(factor + 1).CopyTo(conditionCopy, pTarget);
+        U32(ConditionId).CopyTo(conditionCopy, pTargetField);
+        byte[] damageCopy = (byte[])propBytes[orLink[0]].Clone();
+        U32(factor + 1).CopyTo(damageCopy, pSource);
+        U32(FactorOutputId).CopyTo(damageCopy, pSourceField);
+        U32(DamageMultiplierId).CopyTo(damageCopy, pTargetField);
+        propBytes.Add(conditionCopy);
+        propBytes.Add(damageCopy);
+        file.Replace(propsArray, propBytes);
+
+        // The interface: a copy of the last source field with an empty value, now with the id DamageMultiplier.
+        int fieldsArray = (int)file.ReadU32(FieldPlace(file, starts, iface, classes, fields, objects[iface], "Fields"));
+        IList dataFields = (IList)Get(objects[iface], "Fields");
+        int fieldSize;
+        List<byte[]> fieldBytes = StructElements(file, classes, fields, fieldsArray, "DataField", dataFields.Count, out fieldSize);
+        int idAt = ElementAt(classes, fields, ClassNamed(classes, "DataField"), "Id");
+        var empty = Enumerable.Range(0, dataFields.Count).Where(i => Convert.ToString(Get(dataFields[i], "AccessType")) == "FieldAccessType_Source" && String.IsNullOrEmpty(Convert.ToString(Get(dataFields[i], "Value")))).ToList();
+        Need(empty.Count > 0, PrefabName + ": no source field with an empty value in the interface");
+        int lastEmpty = empty[empty.Count - 1];
+        Need(BitConverter.ToInt32(fieldBytes[lastEmpty], idAt) == Convert.ToInt32(Get(dataFields[lastEmpty], "Id")), "DataField Id at its place is not the one Frosty reads");
+        byte[] fieldCopy = (byte[])fieldBytes[lastEmpty].Clone();
+        U32(DamageMultiplierId).CopyTo(fieldCopy, idAt);
+        fieldBytes.Add(fieldCopy);
+        file.Replace(fieldsArray, fieldBytes);
+
+        byte[] patched = file.Save();
+        EbxAsset result = Read(patched);
+        List<object> after = result.Objects.ToList();
+        Need(after.Count == objects.Count + 2, PrefabName + ": object count is " + after.Count + ", expected " + (objects.Count + 2));
+        Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, PrefabName + ": root object moved");
+        Need(result.FileGuid == before.FileGuid, PrefabName + ": the file guid changed");
+
+        // Nothing old changed; the new values are only in the new objects and in the new ends of the lists.
+        Dictionary<string, string> was = Values(before), now = Values(result);
+        var changed = was.Keys.Where(k => !now.ContainsKey(k) || now[k] != was[k]).ToList();
+        Need(changed.Count == 0, PrefabName + ": old values changed: " + String.Join(", ", changed.Take(5).ToArray()));
+        string[] allowed = {
+            "o" + unlock + ".", "o" + factor + ".", "o" + rootIndex + ".Objects[", "o" + rootIndex + ".EventConnections[",
+            "o" + rootIndex + ".PropertyConnections[", "o" + iface + ".Fields[",
+        };
+        foreach (string added in now.Keys.Where(key => !was.ContainsKey(key)))
+            Need(allowed.Any(p => added.StartsWith(p, StringComparison.Ordinal)), PrefabName + ": unexpected new value: " + added);
+
+        // The new values, read back by Frosty.
+        object nu = after[unlock], nf = after[factor];
+        Need(Convert.ToString(Get(nu, "Logic")) == "UnlockEntityLogic_AND", PrefabName + ": the new unlock Logic is " + Convert.ToString(Get(nu, "Logic")));
+        Need(Convert.ToUInt32(Get(nu, "Flags")) == unlockFlags, PrefabName + ": the new unlock Flags differ");
+        IList guidList = (IList)Get(nu, "UnlockGuids");
+        Need(guidList.Count == 2 && (Guid)guidList[0] == medic && (Guid)guidList[1] == ammo, PrefabName + ": the new unlock guids differ");
+        Need(Convert.ToString(Get(nu, "Realm")) == "Realm_ClientAndServer", PrefabName + ": the new unlock Realm differs");
+        Need(Convert.ToSingle(Get(nf, "ValueIfTrue")) == DamageFactor, PrefabName + ": the new float ValueIfTrue is " + Convert.ToString(Get(nf, "ValueIfTrue")));
+        Need(Convert.ToSingle(Get(nf, "ValueIfFalse")) == 1f, PrefabName + ": the new float ValueIfFalse is " + Convert.ToString(Get(nf, "ValueIfFalse")));
+        Need(Convert.ToUInt32(Get(nf, "Flags")) == factorFlags, PrefabName + ": the new float Flags differ");
+        Need(Convert.ToString(Get(nf, "Realm")) == "Realm_ClientAndServer", PrefabName + ": the new float Realm differs");
+        IList ro = (IList)Get(result.RootObject, "Objects");
+        Need(ro.Count == rootObjects.Count + 2 && Object.ReferenceEquals(Pointed(ro[ro.Count - 2]), nu) && Object.ReferenceEquals(Pointed(ro[ro.Count - 1]), nf), PrefabName + ": the root Objects do not end with the two new objects");
+        IList evAfter = (IList)Get(result.RootObject, "EventConnections");
+        Need(evAfter.Count == events.Count + 1 && Object.ReferenceEquals(Pointed(Get(evAfter[evAfter.Count - 1], "Target")), nu), PrefabName + ": the new event connection is wrong");
+        IList propAfter = (IList)Get(result.RootObject, "PropertyConnections");
+        object pa = propAfter[propAfter.Count - 2], pb = propAfter[propAfter.Count - 1];
+        Need(propAfter.Count == props.Count + 2, PrefabName + ": property connections did not grow by two");
+        Need(Object.ReferenceEquals(Pointed(Get(pa, "Source")), nu) && Object.ReferenceEquals(Pointed(Get(pa, "Target")), nf) && Convert.ToInt32(Get(pa, "TargetFieldId")) == ConditionId && Convert.ToInt32(Get(pa, "Flags")) == 1, PrefabName + ": the unlock -> Condition connection is wrong");
+        Need(Object.ReferenceEquals(Pointed(Get(pb, "Source")), nf) && Convert.ToInt32(Get(pb, "SourceFieldId")) == FactorOutputId && Convert.ToInt32(Get(pb, "TargetFieldId")) == DamageMultiplierId && Convert.ToInt32(Get(pb, "Flags")) == 17, PrefabName + ": the factor -> DamageMultiplier connection is wrong");
+        IList fieldsAfter = (IList)Get(after[iface], "Fields");
+        object lastField = fieldsAfter[fieldsAfter.Count - 1];
+        Need(fieldsAfter.Count == dataFields.Count + 1 && Convert.ToInt32(Get(lastField, "Id")) == DamageMultiplierId && Convert.ToString(Get(lastField, "AccessType")) == "FieldAccessType_Source", PrefabName + ": the interface does not end with DamageMultiplier");
+        Console.WriteLine("  {0}: +2 objects, {1} new values", PrefabName, now.Count - was.Count);
+        return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid, Name = entry.Name, Root = Id(result.RootObject) };
+    }
+
+    // The soldier: the damage multiplier comes from the prefab's output (the reference to the prefab) instead of the constant 1.
+    // Only the Source of that one connection changes.
+    static Built Soldier(AssetManager am, List<FrostyMod> bases, List<string> names, Guid prefab) {
+        EbxAssetEntry entry = am.GetEbxEntry(SoldierName);
+        Need(entry != null, SoldierName + " not found");
+        byte[] original = Current(entry, bases, names);
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        List<object> objects = before.Objects.ToList();
+        object root = before.RootObject;
+        int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, root));
+        Need(rootIndex >= 0, SoldierName + ": root object not found");
+        Ebx file = new Ebx(original);
+        List<int> starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 1, SoldierName + ": object starts: " + starts.Count + ", objects: " + objects.Count);
+
+        var refs = Enumerable.Range(0, objects.Count).Where(i => objects[i].GetType().Name == "LogicPrefabReferenceObjectData" && OfFile((PointerRef)Get(objects[i], "Blueprint"), prefab)).ToList();
+        Need(refs.Count == 1, SoldierName + ": expected one reference to the prefab, found " + refs.Count);
+        int reference = refs[0];
+
+        IList props = (IList)Get(root, "PropertyConnections");
+        var damage = Enumerable.Range(0, props.Count).Where(i => {
+            object t = Pointed(Get(props[i], "Target"));
+            return t != null && t.GetType().Name == "BFSoldierHealthComponentData" && Convert.ToInt32(Get(props[i], "TargetFieldId")) == DamageMultiplierId;
+        }).ToList();
+        Need(damage.Count == 1, SoldierName + ": expected one connection of DamageMultiplier, found " + damage.Count);
+        int link = damage[0];
+        object source = Pointed(Get(props[link], "Source"));
+        Need(source != null && source.GetType().Name == "LogicPrefabReferenceObjectData", SoldierName + ": the source of DamageMultiplier is not a reference");
+        Need(Convert.ToInt32(Get(props[link], "SourceFieldId")) == DamageMultiplierId, SoldierName + ": the source field of DamageMultiplier is not DamageMultiplier");
+
+        int propsArray = (int)file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "PropertyConnections"));
+        int size;
+        List<byte[]> bytes = StructElements(file, classes, fields, propsArray, "PropertyConnection", props.Count, out size);
+        object propType = ClassNamed(classes, "PropertyConnection");
+        int sourceAt = ElementAt(classes, fields, propType, "Source");
+        CheckRecord(bytes[link], sourceAt, ElementAt(classes, fields, propType, "Target"), ElementAt(classes, fields, propType, "SourceFieldId"), ElementAt(classes, fields, propType, "TargetFieldId"), props[link], objects);
+        byte[] changedRecord = (byte[])bytes[link].Clone();
+        U32(reference + 1).CopyTo(changedRecord, sourceAt);
+        file.SetElement(propsArray, link, changedRecord);
+
+        byte[] patched = file.Save();
+        EbxAsset result = Read(patched);
+        List<object> after = result.Objects.ToList();
+        Need(after.Count == objects.Count, SoldierName + ": object count changed");
+        Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, SoldierName + ": root object moved");
+        Need(result.FileGuid == before.FileGuid, SoldierName + ": the file guid changed");
+        Dictionary<string, string> was = Values(before), now = Values(result);
+        string key = "o" + rootIndex + ".PropertyConnections[" + link + "].Source";
+        var diff = was.Keys.Where(k => !now.ContainsKey(k) || now[k] != was[k]).ToList();
+        Need(diff.Count == 1 && diff[0] == key, SoldierName + ": changed values are " + String.Join(", ", diff.Take(5).ToArray()));
+        Need(now.Count == was.Count, SoldierName + ": the number of values changed");
+        Need(now[key] == "int " + reference, SoldierName + ": the new Source is " + now[key]);
+        Console.WriteLine("  {0}: 1 change", SoldierName);
+        return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid, Name = entry.Name, Root = Id(result.RootObject) };
+    }
+
     // The name of the new class in Russian: the localization plugin registers its text handler (the same way as in Apply.cs), then the string is added.
     static void Text(string frosty, string game) {
         try { Config.AddGame(ProfilesLibrary.ProfileName, game); } catch (Exception) { }
@@ -767,15 +1110,18 @@ internal static class Tool {
             sourceBundles.Add(kits[i].Entry.Bundles.Count());
             kits[i].Entry = am.AddEbx(kits[i].Name, kits[i].Asset, kits[i].Entry.Bundles.ToArray());
         }
-        var changed = registries.Concat(teams).ToList();
+        Built prefab = Prefab(am, bases, names);
+        Built soldier = Soldier(am, bases, names, prefab.Entry.Guid);
+        Console.WriteLine("protection: MPSoldier_GameplayPrefab +2 objects, MpSoldier 1 change, factor {0}", DamageFactor.ToString(CultureInfo.InvariantCulture));
+        var changed = registries.Concat(teams).Concat(new[] { prefab, soldier }).ToList();
         foreach (Built b in changed) am.ModifyEbx(b.Entry.Name, b.Asset);
         var files = new List<Built>(kits);
         files.AddRange(changed);
 
         string path = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "0.2",
-            Description = "Trial: a new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun." };
+        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "0.3",
+            Description = "Trial: a new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun, and takes 20 times less damage than the Sentry." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);
 
