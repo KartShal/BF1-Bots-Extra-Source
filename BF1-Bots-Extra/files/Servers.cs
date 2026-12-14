@@ -123,6 +123,8 @@ internal sealed class ServersWindow : DarkWindow {
             box.Checked += (s, e) => Edited();
             box.Unchecked += (s, e) => Edited();
         }
+        // v0.4 of the bot mod has no separate elite bots: the tick is hidden, as in the main window.
+        if (main.NewBot) eliteBots.Visibility = Visibility.Collapsed;
 
         TextBlock sinaiLabel = Ui.Label(Say("Синай, Захват: больше техники:", "Sinai Conquest: more vehicles:", "Sinaí Conquista: más vehículos:"));
         sinaiLabel.Margin = new Thickness(0, 10, 0, 4);

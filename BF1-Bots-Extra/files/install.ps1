@@ -15,8 +15,8 @@ $texts = @{
         error = 'ОШИБКА'; title = '=== Надстройка для офлайн бот-мода Battlefield 1 ==='
         warning = 'Только для игры с ботами без сети.'
         noFolder = 'папка не выбрана'
-        pickGame = 'Выберите папку Battlefield 1 (где лежит BF1OFFLINE.exe)'
-        noBotMod = 'в папке нет BF1OFFLINE.exe: сначала установите бот-мод и проверьте, что он работает'
+        pickGame = 'Выберите папку Battlefield 1 (где лежит bf1_no_drm.exe или BF1OFFLINE.exe)'
+        noBotMod = 'в папке нет bf1_no_drm.exe или BF1OFFLINE.exe: сначала установите бот-мод и проверьте, что он работает'
         game = 'Игра'; closeGame = 'сначала закройте игру'
         noLink = 'не удалось убрать ссылку, больше ничего не удалялось:'; noRemove = 'не удалось удалить старый профиль:'
         noEliteBots = 'для элитных ботов нужен ИИ-патч bf1_bot-Optimize v0.5.21 в папке игры и его BF1-Bot-Elite-Deploy.fbmod в папке files\mods'
@@ -35,8 +35,8 @@ $texts = @{
         error = 'ERROR'; title = '=== Add-on for the Battlefield 1 offline bot mod ==='
         warning = 'Only for offline play with bots. Remove it before playing official online.'
         noFolder = 'no folder was chosen'
-        pickGame = 'Choose the Battlefield 1 folder (the one with BF1OFFLINE.exe)'
-        noBotMod = 'there is no BF1OFFLINE.exe in this folder: install the bot mod first and check that it works'
+        pickGame = 'Choose the Battlefield 1 folder (the one with bf1_no_drm.exe or BF1OFFLINE.exe)'
+        noBotMod = 'there is no bf1_no_drm.exe or BF1OFFLINE.exe in this folder: install the bot mod first and check that it works'
         game = 'Game'; closeGame = 'close the game first'
         noLink = 'could not remove the link, nothing else was deleted:'; noRemove = 'could not delete the old profile:'
         noEliteBots = 'elite bots need the AI patch bf1_bot-Optimize v0.5.21 in the game folder and its BF1-Bot-Elite-Deploy.fbmod in the files\mods folder'
@@ -62,8 +62,8 @@ $texts = @{
         error = 'ERROR'; title = '=== Complemento para el mod de bots sin conexión de Battlefield 1 ==='
         warning = 'Solo para jugar sin conexión contra bots. Quítalo antes de jugar en línea.'
         noFolder = 'no se eligió ninguna carpeta'
-        pickGame = 'Elige la carpeta de Battlefield 1 (la que tiene BF1OFFLINE.exe)'
-        noBotMod = 'en esta carpeta no está BF1OFFLINE.exe: instala primero el mod de bots y comprueba que funciona'
+        pickGame = 'Elige la carpeta de Battlefield 1 (la que tiene bf1_no_drm.exe o BF1OFFLINE.exe)'
+        noBotMod = 'en esta carpeta no está bf1_no_drm.exe ni BF1OFFLINE.exe: instala primero el mod de bots y comprueba que funciona'
         game = 'Juego'; closeGame = 'cierra primero el juego'
         noLink = 'no se pudo quitar el enlace, no se borró nada más:'; noRemove = 'no se pudo borrar el perfil anterior:'
         noEliteBots = 'los bots de élite requieren el parche IA bf1_bot-Optimize v0.5.21 en la carpeta del juego y su BF1-Bot-Elite-Deploy.fbmod en la carpeta files\mods'
@@ -114,7 +114,7 @@ function Find-Game {
     foreach ($dir in $steam) {
         if (-not $dir) { continue }
         $candidate = [IO.Path]::Combine($dir, 'steamapps\common\Battlefield 1')
-        if (Test-Path -LiteralPath ([IO.Path]::Combine($candidate, 'BF1OFFLINE.exe'))) { return $candidate }
+        if ((Test-Path -LiteralPath ([IO.Path]::Combine($candidate, 'bf1_no_drm.exe'))) -or (Test-Path -LiteralPath ([IO.Path]::Combine($candidate, 'BF1OFFLINE.exe')))) { return $candidate }
     }
     return $null
 }
@@ -137,9 +137,9 @@ Write-Host ""
 if (-not $Game) { $Game = Find-Game }
 if (-not $Game) { $Game = Select-Folder $t.pickGame }
 $Game = $Game.TrimEnd('\')
-if (-not (Test-Path -LiteralPath "$Game\BF1OFFLINE.exe")) { Stop-Install $t.noBotMod }
+if (-not (Test-Path -LiteralPath "$Game\bf1_no_drm.exe") -and -not (Test-Path -LiteralPath "$Game\BF1OFFLINE.exe")) { Stop-Install $t.noBotMod }
 Write-Host "$($t.game): $Game"
-if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { Stop-Install $t.closeGame }
+if (Get-Process -Name bf1, BF1OFFLINE, bf1_no_drm -ErrorAction SilentlyContinue) { Stop-Install $t.closeGame }
 
 Write-Host ""
 $fast = $Respawn -eq 'y'
@@ -172,7 +172,7 @@ if ($Armor -eq 'y') { $mods += 'BF1-Elite-Armor.fbmod' }
 # (9999 instead of -1, which the bot mod takes for no weapon) and its AI data lets the bots keep firing.
 # The elite Tank Hunter rifle needs bipod support to shoot, which the bots never give: the weapon mod drops that need.
 if ($EliteBots -eq 'y') {
-    if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod'))) { Stop-Install $t.noEliteBots }
+    if (-not (Test-Path -LiteralPath "$Game\bf1bot.dll") -or -not (Test-Path -LiteralPath (Join-Path $files 'mods\BF1-Bot-Elite-Deploy.fbmod')) -or (Test-Path -LiteralPath "$Game\bf1_no_drm.exe")) { Stop-Install $t.noEliteBots }
     $mods += 'BF1-Bot-Elite-Deploy.fbmod'; $mods += 'BF1-Elite-Bot-AI.fbmod'; $mods += 'BF1-Elite-Bot-Flame-Ammo.fbmod'
 }
 # Own weapon: a copy of the C96 ("C96 Особый", 20 rounds, 600 rpm) in the Medic's sidearms of every side. It adds two files and
@@ -293,9 +293,9 @@ if ($fast) { $arguments += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.Ma
 $arguments += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($Score -match '^\d{1,2}(\.\d{1,2})?$' -and $Score -ne '1') { $arguments += " -SyncedBFSettings.TicketCountScale $(if ($Score -match '\.') { $Score } else { "$Score.0" })" }
 if ($Weather -ne '-1') { $arguments += " -SyncedBFSettings.WeatherSequencerState $Weather" }
-$lines = @('@echo off', 'chcp 65001 >nul', "set `"GAME=$Game`"", 'if not exist "%GAME%\BF1OFFLINE.exe" goto missing')
+$lines = @('@echo off', 'chcp 65001 >nul', "set `"GAME=$Game`"", 'set "EXE=BF1OFFLINE.exe"', 'if exist "%GAME%\bf1_no_drm.exe" set "EXE=bf1_no_drm.exe"', 'if not exist "%GAME%\%EXE%" goto missing')
 if ($mods.Count -gt 0) { $lines += "if not exist `"%GAME%\ModData\$pack\Patch\layout.toc`" goto missing" }
-$lines += "start `"`" /D `"%GAME%`" `"%GAME%\BF1OFFLINE.exe`"$arguments", "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$files\watchdog.ps1`" -Reports `"%GAME%\reports`"", 'exit /b 0', ':missing',
+$lines += "start `"`" /D `"%GAME%`" `"%GAME%\%EXE%`"$arguments", "if `"%EXE%`"==`"BF1OFFLINE.exe`" start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$files\watchdog.ps1`" -Reports `"%GAME%\reports`"", 'exit /b 0', ':missing',
     'echo Not installed. Run 1-install.bat first.', 'echo No instalado. Ejecuta primero 1-install.bat.', 'pause', 'exit /b 1'
 $play = Join-Path $root '2-play.bat'
 if ($DryRun) { $play = Join-Path $files 'work\2-play.bat'; New-Item -ItemType Directory -Force (Split-Path $play) | Out-Null }

@@ -20,8 +20,8 @@ function Stop-Uninstall($english, $spanish, $russian) { Say "ERROR: $english" "E
 if (-not $Game -and $settings) { $Game = $settings.game }
 if (-not $Game) { $Game = Read-Host 'Path to the Battlefield 1 folder / Ruta de la carpeta de Battlefield 1' }
 $Game = $Game.Trim('"').TrimEnd('\')
-if (-not (Test-Path -LiteralPath "$Game\BF1OFFLINE.exe")) { Stop-Uninstall 'this is not a Battlefield 1 folder with the bot mod' 'esta no es una carpeta de Battlefield 1 con el mod de bots' 'это не папка Battlefield 1 с бот-модом' }
-if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { Stop-Uninstall 'close the game first' 'cierra primero el juego' 'сначала закройте игру' }
+if (-not (Test-Path -LiteralPath "$Game\bf1_no_drm.exe") -and -not (Test-Path -LiteralPath "$Game\BF1OFFLINE.exe")) { Stop-Uninstall 'this is not a Battlefield 1 folder with the bot mod' 'esta no es una carpeta de Battlefield 1 con el mod de bots' 'это не папка Battlefield 1 с бот-модом' }
+if (Get-Process -Name bf1, BF1OFFLINE, bf1_no_drm -ErrorAction SilentlyContinue) { Stop-Uninstall 'close the game first' 'cierra primero el juego' 'сначала закройте игру' }
 
 # Data and Update inside a profile are LINKS to the real game folders. Only the links are removed first.
 $profiles = @()

@@ -28,21 +28,26 @@ $game = $ini['game']
 $score = $ini['score']
 $weather = $ini['weather']
 
-if (Get-Process -Name bf1, BF1OFFLINE -ErrorAction SilentlyContinue) { throw 'Сначала закройте игру.' }
+# v0.4 starts bf1_no_drm.exe; the old BF1OFFLINE.exe can stay in the folder next to it, so bf1_no_drm.exe counts first.
+$newBot = Test-Path -LiteralPath "$game\bf1_no_drm.exe"
+$exe = if ($newBot) { 'bf1_no_drm.exe' } else { 'BF1OFFLINE.exe' }
+if (Get-Process -Name bf1, BF1OFFLINE, bf1_no_drm -ErrorAction SilentlyContinue) { throw 'Сначала закройте игру.' }
 
 if (-not $fog) {
     # Built again when a trial mod is newer than the profile (the Juggernaut is built by the installer from its source, so its source counts).
     $built = "$game\ModData\$pack\patch\mods.json"
     $sources = @($mods | ForEach-Object { Join-Path $files "mods\$_" })
     if ($Trial -eq 'juggernaut') { $sources = @(Join-Path $files 'Juggernaut.cs') }
+    # The game's own layout file newer than the profile (the game was updated) makes the profile stale too.
     $stale = -not (Test-Path -LiteralPath $built) -or
-        @($sources | Where-Object { (Get-Item -LiteralPath $_).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime }).Count -gt 0
+        @($sources | Where-Object { (Get-Item -LiteralPath $_).LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime }).Count -gt 0 -or
+        ((Test-Path -LiteralPath "$game\Patch\layout.toc") -and (Get-Item -LiteralPath "$game\Patch\layout.toc").LastWriteTime -gt (Get-Item -LiteralPath $built).LastWriteTime)
 
     if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
             '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
             '-Kits', (Flag 'kits'), '-Respawn', (Flag 'respawn'), '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
-            '-Armor', (Flag 'armor'), '-EliteBots', (Flag 'ebots'), '-Custom', (Flag 'c96'), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
+            '-Armor', (Flag 'armor'), '-EliteBots', $(if ($newBot) { 'n' } else { Flag 'ebots' }), '-Custom', (Flag 'c96'), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
             '-Pack', $pack)
         # An empty -Extra would be lost in PowerShell 5.1, so it is passed only when there is a mod.
         if (@($mods).Count -gt 0) { $arguments += '-Extra', ($mods -join ',') }
@@ -64,9 +69,10 @@ $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
 if ($score -match '^\d{1,2}(\.\d{1,2})?$' -and $score -ne '1') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
 if ($weather -in '0', '1', '2', '3', '4', '5') { $run += " -SyncedBFSettings.WeatherSequencerState $weather" }
 if ($fog) { $run += ' -BFServer.EnableAlwaysFog true' }
-Start-Process -FilePath "$game\BF1OFFLINE.exe" -WorkingDirectory $game -ArgumentList $run
+Start-Process -FilePath "$game\$exe" -WorkingDirectory $game -ArgumentList $run
 # The same watchdog as the menu's: closes the game if it freezes on the way to the main menu.
 $watchdog = Join-Path $files 'watchdog.ps1'
-if (Test-Path -LiteralPath $watchdog) {
+# Only for the old program: v0.4 writes no runtime log for it.
+if ($exe -eq 'BF1OFFLINE.exe' -and (Test-Path -LiteralPath $watchdog)) {
     Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$watchdog`"", '-Reports', "`"$game\reports`"")
 }

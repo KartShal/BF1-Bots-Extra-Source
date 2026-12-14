@@ -554,9 +554,9 @@
 - `C:\Games\BF1_backup_v0.3` на ПК пользователя: программы, настройки ИИ-патча, `Patch`, `Core`, `Support`, `Data` без `*.cas` (65 ГБ), список размеров `data-files.tsv`, `hashes.tsv`. Файлы с данными EA и `license_cache.txt` не копировались.
 - Проверено: 886 файлов, размеры совпали; у 8 главных совпали хеши. Сделана до загрузки обновления.
 
-## [ ] П2. Обновление и чистая v0.4 (пользователь)
+## [x] П2. Обновление и чистая v0.4 (пользователь)
 - Сделано 14 декабря: игра обновлена до 5161504; `bf1_no_drm.exe`, `dinput8.dll`, `navigation.bf1pack`, `2042LSX.dll` скопированы в папку игры, хеши совпали; `CryptBase.dll` переименован в `CryptBase.dll.off` (вернуть имя перед пробой модов).
-- Осталось пользователю: заменить файл настроек бот-мода новым (Claude его не трогает) и сыграть бой.
+- Файл настроек бот-мода пользователь заменил сам; чистая v0.4 проверена в игре: «все работает отлично».
 - Steam обновляет игру; файлы v0.4 копируются поверх; `CryptBase.dll` (загрузчик Frosty) на время пробы убрать, чтобы проба была чистой.
 - Готово, когда: меню игры открылось, бой с ботами (`!setbot`) сыгран без вылета.
 
@@ -566,14 +566,40 @@
 - Frosty кэширует список файлов: кэш в `run\Caches` и у Frosty пересоздать, если данные изменились.
 - Готово, когда: есть список изменённых файлов игры или вывод «данные те же».
 
-## [ ] П4. Второе имя программы
-- Файлы: `BF1-Bots-Extra/files/Menu.cs` (FindGame, GameOk, GameRunning, Start, строка папки, EliteBotsReady, кнопка «Поведение ботов», `ApplyPatch`), `install.ps1` (Find-Game, проверка папки, запущенная игра, `-EliteBots`, создание `2-play.bat`, тексты на трёх языках), `uninstall.ps1`, `watchdog.ps1` (`$Names`), `BF1-Bots-Extra/2-play.bat`, `tools/scripts/test-trial.ps1`.
-- Не трогать: `BF1_*.bat` в корне (пути домашнего ПК).
-- Проверка: сборка меню строкой `csc` из `START.bat`, `test-watchdog.ps1`, `Invoke-ScriptAnalyzer`, `test-trial.ps1 -DryRun`.
+## [x] П4. Второе имя программы
+- Проверено: сборка меню, снимки окон, `test-watchdog`, PSScriptAnalyzer, `test-trial -DryRun` (`check ok`). Не проверено в игре.
+Проба 14 декабря: чистая v0.4 работает (подтвердил пользователь). `reports\runtime_*.log` она **не пишет**, поэтому сторож на ней не запускается.
 
-## [ ] П5. Моды заново
-- Все моды из меню собрать на новой игре, `StructDiff` без расхождений. «Элитные боты» и `BF1-Elite-Bot-AI` без ИИ-патча не проверять. `BF1-Elite-Armor`: автор v0.4 сам починил броню элит, сравнить, не удвоится ли защита.
+- Файл `BF1-Bots-Extra/files/Menu.cs` (изменить):
+  1) Рядом с `GameRunning` добавить:
+     - `internal static bool NewBotMod(string game)` — `File.Exists(Path.Combine(game, "bf1_no_drm.exe"))`;
+     - `internal static string GameExe(string game)` — `"bf1_no_drm.exe"`, если `NewBotMod(game)`, иначе `"BF1OFFLINE.exe"`;
+     - `internal static bool HasBotMod(string game)` — есть любой из двух файлов;
+     - `internal static bool HasAiPatch(string game)` — `!NewBotMod(game) && File.Exists(Path.Combine(game, "bf1bot.dll"))`.
+  2) `FindGame`, `GameOk`: проверка через `HasBotMod`. Текст в `GameOk`: «где лежит bf1_no_drm.exe или BF1OFFLINE.exe» на трёх языках.
+  3) `GameRunning`: добавить процесс `bf1_no_drm`.
+  4) `Start`: запускать `GameExe(game.Text)`. `StartWatchdog`: сразу `return`, если `NewBotMod(game.Text)`; в комментарии сказать почему (v0.4 не пишет runtime-журнал).
+  5) `FolderRow(… "BF1OFFLINE.exe")` и `Pick`: `need` может быть списком через `|`: для игры `"bf1_no_drm.exe|BF1OFFLINE.exe"`, папка годится, если есть хоть один файл из списка. В сообщениях и описании окна выводить `need.Replace("|", " / ")`. Строка папки Frosty работает как раньше.
+  6) `EliteBotsReady`, видимость `behaviour` и `Options.ApplyPatch`: вместо проверки `bf1bot.dll` использовать `HasAiPatch` (класс меню назвать полностью; `TweaksPath` проверять как раньше).
+  7) Если `NewBotMod(game.Text)`: галочка `eliteBots` скрыта (`Visibility.Collapsed`), иначе `Visible`. `CurrentOptions()`: `EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text)`. Сохранённое в `menu.ini` значение `ebots` не менять. В `PlayServer` сразу после проверок: `if (NewBotMod(game.Text)) options.EliteBots = false;`.
+  8) Сборки модов, сделанные на другой версии игры, считать несделанными. `string GameBuild()` — значение `"build":"…"` из `<игра>\version.json` (Regex; нет файла или ошибка чтения — пустая строка). `void ForgetOldBuilds()`: если `GameBuild()` не пустая и не равна `Read("build", "")` — `saved["installed"] = ""`, удалить ключи `built.*` (как в `Uninstall`), `saved["build"] = GameBuild()`. Вызывать в `Changed()` сразу после `if (loading) return;` и в начале `PlayServer`.
+- Файл `BF1-Bots-Extra/files/Servers.cs`: на v0.4 скрыть `eliteBots` так же, как в главном окне.
+- Файл `BF1-Bots-Extra/files/install.ps1` (изменить):
+  1) `Find-Game` и проверка папки: годится любой из двух файлов. Тексты `pickGame`, `noBotMod` на трёх языках: «bf1_no_drm.exe или BF1OFFLINE.exe».
+  2) Запущенная игра: `Get-Process -Name bf1, BF1OFFLINE, bf1_no_drm`.
+  3) `-EliteBots y`: `Stop-Install $t.noEliteBots` ещё и при наличии `bf1_no_drm.exe`.
+  4) `2-play.bat`: сам выбирает программу при запуске. Строки: `set "EXE=BF1OFFLINE.exe"`, `if exist "%GAME%\bf1_no_drm.exe" set "EXE=bf1_no_drm.exe"`, `if not exist "%GAME%\%EXE%" goto missing`, запуск `"%GAME%\%EXE%"`; строка сторожа начинается с `if "%EXE%"=="BF1OFFLINE.exe" `.
+- Файл `BF1-Bots-Extra/files/uninstall.ps1`: проверка папки и запущенной игры так же.
+- Файл `tools/scripts/test-trial.ps1`: запущенная игра; выбор программы; сторож только для `BF1OFFLINE.exe`; профиль устарел (`$stale`) ещё и тогда, когда `$game\Patch\layout.toc` новее `$built`; на v0.4 передавать `-EliteBots n`.
+- Не трогать: `BF1_*.bat` и `README_RU.txt` в корне, `README_*.txt`, `watchdog.ps1`, `files/mods`, `menu.ini`, `settings.json`, папку игры. Меню и игру не запускать. Не коммитить. Кодировку файлов и концы строк сохранить (в `.ps1` есть BOM).
+- Проверка: 1) меню собирается строкой `csc` из `START.bat` с `/out:` во временную папку, вывод пустой; 2) `test-watchdog.ps1` → `watchdog test ok`; 3) `Invoke-ScriptAnalyzer -Severity Error,Warning` по трём `.ps1`: новых предупреждений нет (сравнить с `git stash` нельзя, сравнивать с `git show HEAD:<файл>` во временной папке); 4) `grep -rn "BF1OFFLINE" BF1-Bots-Extra/files tools/scripts` — каждое оставшееся место стоит рядом с `bf1_no_drm`.
+- Пробную установку (`test-trial.ps1 -DryRun`) и вид окна проверяет главная сессия.
+
+## [x] П5. Моды заново
+- `GameDiff`: исходники всех файлов, которые меняют 22 мода, в новой игре те же (совпали SHA-1). Пересборка `.fbmod` не нужна, нужна только новая установка профиля.
+- Осталось для пробы: `BF1-Elite-Armor` (автор v0.4 сам чинил броню элит: не удвоится ли защита).
 
 ## [ ] П6. Пробы в игре по одному моду (пользователь)
+- После удачной пробы: обновить требования в трёх README (v0.4, `bf1_no_drm.exe`, обновлённая игра).
 - Первым делом: принимает ли v0.4 `-dataPath` и моды Frosty вообще. Пока не подтверждено.
-- Отдельно: погода, очки, возрождение, короткая сцена победы, сторож (пишет ли v0.4 `reports\runtime_<pid>.log`).
+- Отдельно: погода, очки, возрождение, короткая сцена победы. Журнал `reports\runtime_<pid>.log` v0.4 не пишет, сторож на ней выключен.

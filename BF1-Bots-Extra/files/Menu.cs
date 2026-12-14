@@ -237,7 +237,7 @@ internal sealed class SettingsWindow : DarkWindow {
         game = Ui.Field(Read("game", FindGame()), true);
         frosty = Ui.Field(Read("frosty", FindFrosty()), true);
         Border folders = Card(T("Папки", "Folders", "Carpetas"), Ui.Stack(
-            FolderRow(T("Игра", "Game", "Juego"), game, "BF1OFFLINE.exe"),
+            FolderRow(T("Игра", "Game", "Juego"), game, "bf1_no_drm.exe|BF1OFFLINE.exe"),
             FolderRow(T("Frosty", "Frosty", "Frosty"), frosty, "FrostyModManager.exe")));
 
         Grid row1 = Ui.Columns(1, 1), row2 = Ui.Columns(1, 1);
@@ -306,14 +306,16 @@ internal sealed class SettingsWindow : DarkWindow {
     internal Options CurrentOptions() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Score, Weather = Weather,
-            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files)
+            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files)
         };
     }
 
     // Elite bots need the AI patch in the game folder and its resources mod in files\mods.
     internal bool EliteBotsReady {
-        get { return File.Exists(Path.Combine(game.Text, "bf1bot.dll")) && File.Exists(Path.Combine(files, "mods", Options.EliteBotsMod)); }
+        get { return HasAiPatch(game.Text) && File.Exists(Path.Combine(files, "mods", Options.EliteBotsMod)); }
     }
+    // v0.4 of the bot mod (bf1_no_drm.exe) has no separate elite bots.
+    internal bool NewBot { get { return NewBotMod(game.Text); } }
     string Wanted { get { return CurrentOptions().Wanted; } }
     bool NeedsMods { get { return CurrentOptions().NeedsMods; } }
 
@@ -327,7 +329,9 @@ internal sealed class SettingsWindow : DarkWindow {
 
     void Changed() {
         if (loading) return;
-        behaviour.Visibility = File.Exists(TweaksPath) && File.Exists(Path.Combine(game.Text, "bf1bot.dll")) ? Visibility.Visible : Visibility.Collapsed;
+        ForgetOldBuilds();
+        behaviour.Visibility = File.Exists(TweaksPath) && HasAiPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
+        eliteBots.Visibility = NewBotMod(game.Text) ? Visibility.Collapsed : Visibility.Visible;
         // Without the patch the tick can only be switched off.
         eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
         WeaponSettings chosen = WeaponSettings.Load(files);
@@ -359,11 +363,13 @@ internal sealed class SettingsWindow : DarkWindow {
     }
 
     void Pick(TextBox box, string need) {
-        using (System.Windows.Forms.FolderBrowserDialog dialog = new System.Windows.Forms.FolderBrowserDialog { Description = need, ShowNewFolderButton = false }) {
+        string shown = need.Replace("|", " / ");
+        using (System.Windows.Forms.FolderBrowserDialog dialog = new System.Windows.Forms.FolderBrowserDialog { Description = shown, ShowNewFolderButton = false }) {
             if (Directory.Exists(box.Text)) dialog.SelectedPath = box.Text;
             if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-            if (!File.Exists(Path.Combine(dialog.SelectedPath, need))) {
-                Dialog.Show(this, need + " ?", "BF1 Bots Extra", DialogKind.Warning);
+            // need can list several files ("a|b"): the folder is good if it has any of them.
+            if (!need.Split('|').Any(name => File.Exists(Path.Combine(dialog.SelectedPath, name)))) {
+                Dialog.Show(this, shown + " ?", "BF1 Bots Extra", DialogKind.Warning);
                 return;
             }
             box.Text = dialog.SelectedPath;
@@ -382,7 +388,7 @@ internal sealed class SettingsWindow : DarkWindow {
         }
         foreach (string dir in steam) {
             string candidate = Path.Combine(dir, @"steamapps\common\Battlefield 1");
-            if (File.Exists(Path.Combine(candidate, "BF1OFFLINE.exe"))) return candidate;
+            if (HasBotMod(candidate)) return candidate;
         }
         return "";
     }
@@ -412,12 +418,41 @@ internal sealed class SettingsWindow : DarkWindow {
     void Message(Window owner, string[] text) { Dialog.Show(owner ?? this, Say(text), "BF1 Bots Extra", DialogKind.Info); }
 
     bool GameOk() {
-        if (File.Exists(Path.Combine(game.Text, "BF1OFFLINE.exe"))) return true;
-        Message(this, T("Укажите папку игры, где лежит BF1OFFLINE.exe.", "Choose the game folder with BF1OFFLINE.exe.", "Elige la carpeta del juego con BF1OFFLINE.exe."));
+        if (HasBotMod(game.Text)) return true;
+        Message(this, T("Укажите папку игры, где лежит bf1_no_drm.exe или BF1OFFLINE.exe.", "Choose the game folder with bf1_no_drm.exe or BF1OFFLINE.exe.", "Elige la carpeta del juego con bf1_no_drm.exe o BF1OFFLINE.exe."));
         return false;
     }
 
-    static bool GameRunning() { return Process.GetProcessesByName("BF1OFFLINE").Length + Process.GetProcessesByName("bf1").Length > 0; }
+    static bool GameRunning() { return Process.GetProcessesByName("bf1_no_drm").Length + Process.GetProcessesByName("BF1OFFLINE").Length + Process.GetProcessesByName("bf1").Length > 0; }
+
+    // v0.4 of the bot mod starts bf1_no_drm.exe. The old BF1OFFLINE.exe can stay in the folder next to it, so bf1_no_drm.exe counts first.
+    internal static bool NewBotMod(string game) { return File.Exists(Path.Combine(game, "bf1_no_drm.exe")); }
+    internal static string GameExe(string game) { return NewBotMod(game) ? "bf1_no_drm.exe" : "BF1OFFLINE.exe"; }
+    internal static bool HasBotMod(string game) { return File.Exists(Path.Combine(game, "bf1_no_drm.exe")) || File.Exists(Path.Combine(game, "BF1OFFLINE.exe")); }
+    // The AI patch (v0.3). Its bf1bot.dll and bf1bot_tweaks.ini are left next to the v0.4 files, so they count only without bf1_no_drm.exe.
+    internal static bool HasAiPatch(string game) { return !NewBotMod(game) && File.Exists(Path.Combine(game, "bf1bot.dll")); }
+
+    // The game build from version.json, "" if unknown.
+    string GameBuild() {
+        try {
+            if (game.Text.Length == 0) return "";
+            string file = Path.Combine(game.Text, "version.json");
+            if (!File.Exists(file)) return "";
+            Match m = Regex.Match(File.ReadAllText(file), "\"build\"\\s*:\\s*\"([^\"]*)\"");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+        catch (IOException) { return ""; }
+        catch (UnauthorizedAccessException) { return ""; }
+    }
+
+    // Mods made for another game build do not count: they are built again.
+    void ForgetOldBuilds() {
+        string build = GameBuild();
+        if (build == "" || build == Read("build", "")) return;
+        saved["installed"] = "";
+        foreach (string key in saved.Keys.Where(k => k.StartsWith("built.")).ToList()) saved.Remove(key);
+        saved["build"] = build;
+    }
 
     bool GameClosed() {
         if (!GameRunning()) return true;
@@ -476,12 +511,14 @@ internal sealed class SettingsWindow : DarkWindow {
     }
 
     void Start(string arguments) {
-        Process.Start(new ProcessStartInfo(Path.Combine(game.Text, "BF1OFFLINE.exe"), arguments) { WorkingDirectory = game.Text, UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(Path.Combine(game.Text, GameExe(game.Text)), arguments) { WorkingDirectory = game.Text, UseShellExecute = false });
         StartWatchdog();
     }
 
     // Closes the game when it freezes on the way to the main menu (see watchdog.ps1). It only reads the bot mod's log.
     void StartWatchdog() {
+        // Not with v0.4: it does not write the runtime log that the watchdog reads.
+        if (NewBotMod(game.Text)) return;
         string script = Path.Combine(files, "watchdog.ps1");
         if (!File.Exists(script)) return;
         try {
@@ -508,7 +545,10 @@ internal sealed class SettingsWindow : DarkWindow {
 
     // Starts a saved server. Its mods get their own folder, built once; the main installation is not touched.
     internal bool PlayServer(Options options, string what, Window owner) {
+        ForgetOldBuilds();
         if (!GameOk() || !GameClosed()) return false;
+        // v0.4 has no elite bots.
+        if (NewBotMod(game.Text)) options.EliteBots = false;
         // Weapon settings are the same for every server: they are part of what has to be built.
         options.Weapons = WeaponSettings.Signature(files);
         string pack = Pack;
@@ -720,7 +760,7 @@ internal sealed class Options {
     // for a set that holds their resources (without them the patch has nothing to give the bots).
     public void ApplyPatch(string game) {
         string ini = Path.Combine(game, "bf1bot_tweaks.ini");
-        if (!File.Exists(ini) || !File.Exists(Path.Combine(game, "bf1bot.dll"))) return;
+        if (!File.Exists(ini) || !SettingsWindow.HasAiPatch(game)) return;
         try {
             IniFile file = new IniFile(ini);
             string want = EliteBots ? "1" : "0";
