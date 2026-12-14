@@ -456,7 +456,9 @@ internal static class Tool {
             new[] { "ShortName", "ID_M_JUGGERNAUT" },
             new[] { "LabelSid", "ID_M_JUGGERNAUT" },
             new[] { "LongName", "JUGGERNAUT SOLDIER" },
+            new[] { "KitId", "juggernaut" },
         };
+        Need(Convert.ToString(Get(root, "KitId")) == "sentry", source + ": KitId is not sentry");
         foreach (string[] t in texts) {
             int place = FieldPlace(file, starts, rootIndex, classes, fields, root, t[0]);
             CheckString(file, place, root, t[0]);
@@ -476,6 +478,7 @@ internal static class Tool {
             { "o" + rootIndex + ".ShortName", "ID_M_JUGGERNAUT" },
             { "o" + rootIndex + ".LabelSid", "ID_M_JUGGERNAUT" },
             { "o" + rootIndex + ".LongName", "JUGGERNAUT SOLDIER" },
+            { "o" + rootIndex + ".KitId", "juggernaut" },
             { "o" + rootIndex + ".Category", Convert.ToString(Enum.ToObject(root.GetType().GetProperty("Category").PropertyType, 0), CultureInfo.InvariantCulture) },
             { "o" + rootIndex + ".AllowedAsClientAuthorative", "True" },
         };
@@ -771,7 +774,7 @@ internal static class Tool {
 
         string path = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "0.1",
+        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "0.2",
             Description = "Trial: a new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);

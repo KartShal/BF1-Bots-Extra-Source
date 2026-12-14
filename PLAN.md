@@ -406,7 +406,7 @@
 
 Решения:
 - Править исходные байты, как в `ExportCustomWeapon.cs`; через Frosty файлы не пересохранять.
-- `KitId=sentry` и `UIKitIconId=kit.sentry` оставить: от них значок и модель в меню.
+- `UIKitIconId=kit.sentry` оставить: от него значок. `KitId` сначала оставили `sentry`, это было ошибкой, см. Д3а.
 - Файлы Часового не менять.
 
 ## [x] Д1. Инструмент: 12 новых файлов класса
@@ -456,6 +456,14 @@
   2. В `.gitignore` после `BF1-Bot-Elite-Deploy.fbmod` добавить `BF1-Bots-Extra/files/mods/BF1-Juggernaut.fbmod`: он собирается на каждом ПК.
 - Мод с базой `BF1-Bot-Elite-Deploy` кладёт в `files\mods` главная сессия.
 - Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial juggernaut -DryRun` → `check ok`; `Invoke-ScriptAnalyzer` без новых предупреждений.
+
+## [x] Д3а. Свой `KitId`
+Первая проба (14 декабря, пользователь): класс появился, высадка не зависла. Но обе вкладки подписаны «ЧАСОВОЙ», подсвечены обе и мерцают, арсенал показан от Часового. Вероятная причина: меню ищет класс по `KitId`, а он у обоих `sentry`. В `BF1OFFLINE.exe` слова `sentry` нет, значит, закрытого списка имён в программе нет. Ящик Часового на карте выдаёт класс по `KitOverride=sentry`, со своим `KitId` путаницы не будет и там.
+- Файл: `tools/src/ExportJuggernaut.cs` (изменить; BOM, CRLF, C# 5).
+- Функция: `Kit`. Шаги: 1) в `texts` добавить `{ "KitId", "juggernaut" }`; 2) в `expected` добавить `"o" + rootIndex + ".KitId"` → `juggernaut`; 3) до записи проверить `Need`, что старое значение `KitId` равно `sentry`; 4) в тексте мода `Version` `0.1` → `0.2`.
+- Не трогать: `UIKitIconId`, остальные поля и файлы.
+- Проверка: сборка `compiled 53, failed:` с пустым списком; запуск с базой `BF1-Bot-Elite-Deploy.fbmod`.
+- Готово, когда: 12 строк `ok (13 changes)`, `kits: 12`, `registries: 33`, `teams: 13`, `verified BF1-Juggernaut.fbmod: 58 files, text, …`.
 
 ## [ ] Д4. Проба в игре (делает пользователь, после его согласия на установку)
 - Есть ли в выборе класса «Джаггернаут», значок, вид Часового, пулемёт.
