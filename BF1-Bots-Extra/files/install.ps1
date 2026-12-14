@@ -263,7 +263,7 @@ if ($mods.Count -gt 0) { $arguments += " -dataPath `"ModData/$pack`"" }
 if ($fast) { $arguments += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
 # Always: most of the freezes we saw were at the round restart that follows the warm-up.
 $arguments += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
-if ($Score -in '0.5', '2', '3', '5') { $arguments += " -SyncedBFSettings.TicketCountScale $(if ($Score -match '\.') { $Score } else { "$Score.0" })" }
+if ($Score -match '^\d{1,2}(\.\d{1,2})?$' -and $Score -ne '1') { $arguments += " -SyncedBFSettings.TicketCountScale $(if ($Score -match '\.') { $Score } else { "$Score.0" })" }
 if ($Weather -ne '-1') { $arguments += " -SyncedBFSettings.WeatherSequencerState $Weather" }
 $lines = @('@echo off', 'chcp 65001 >nul', "set `"GAME=$Game`"", 'if not exist "%GAME%\BF1OFFLINE.exe" goto missing')
 if ($mods.Count -gt 0) { $lines += "if not exist `"%GAME%\ModData\$pack\Patch\layout.toc`" goto missing" }

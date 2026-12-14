@@ -60,7 +60,8 @@ internal sealed class ServersWindow : DarkWindow {
     TextBlock title, state;
     Border card;
     CheckBox ammo, cooldown, eliteDeploy, eliteArmor, eliteBots, kits, respawn, custom;
-    ComboBox sinai, score, weather;
+    ComboBox sinai, weather;
+    ScorePicker score;
     Button forget, play;
     bool showing;
 
@@ -129,14 +130,10 @@ internal sealed class ServersWindow : DarkWindow {
             Say("8 танков, 9 самолётов, 8 коней", "8 tanks, 9 planes, 8 horses", "8 tanques, 9 aviones, 8 caballos") }, 0);
         sinai.SelectionChanged += (s, e) => Edited();
 
-        TextBlock scoreLabel = Ui.Label(Say("Очки для победы:", "Score to win:", "Puntos para ganar:"));
-        scoreLabel.Width = 200;
-        score = Ui.Combo(new[] { Say("как в игре", "as in the game", "como el juego") }.Concat(Options.Scores.Skip(1).Select(f => "×" + f)), 0);
-        score.SelectionChanged += (s, e) => Edited();
-        DockPanel scoreRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        DockPanel.SetDock(scoreLabel, Dock.Left);
-        scoreRow.Children.Add(scoreLabel);
-        scoreRow.Children.Add(score);
+        score = new ScorePicker(200) { Margin = new Thickness(0, 8, 0, 0) };
+        score.SetLanguage(language);
+        score.Label.Text = Say("Очки для победы:", "Score to win:", "Puntos para ganar:");
+        score.Changed += Edited;
 
         TextBlock weatherLabel = Ui.Label(Say("Погода:", "Weather:", "Clima:"));
         weatherLabel.Width = 200;
@@ -149,7 +146,7 @@ internal sealed class ServersWindow : DarkWindow {
         weatherRow.Children.Add(weather);
 
         card = Ui.Card(Say("Настройки режима", "Mode settings", "Ajustes del modo"),
-            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, eliteArmor, eliteBots, kits, respawn, scoreRow, weatherRow));
+            Ui.Stack(ammo, cooldown, custom, sinaiLabel, sinai, eliteDeploy, eliteArmor, eliteBots, kits, respawn, score, weatherRow));
 
         forget = Ui.Button(Say("Убрать свои настройки (как в главном окне)", "Remove own settings (same as main window)", "Quitar ajustes propios (como la ventana principal)"), () => {
             own.Remove(Key);
@@ -209,7 +206,7 @@ internal sealed class ServersWindow : DarkWindow {
     Options Current() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)],
-            Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = Options.Scores[Math.Max(0, score.SelectedIndex)], Weather = Options.Weathers[Math.Max(0, weather.SelectedIndex)],
+            Kits = Ui.On(kits), Respawn = Ui.On(respawn), Score = score.Value, Weather = Options.Weathers[Math.Max(0, weather.SelectedIndex)],
             Elite = Ui.On(eliteDeploy), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots), Custom = Ui.On(custom)
         };
     }
@@ -240,7 +237,7 @@ internal sealed class ServersWindow : DarkWindow {
         custom.IsChecked = options.Custom;
         eliteBots.IsEnabled = main.EliteBotsReady || options.EliteBots;
         sinai.SelectedIndex = Math.Max(0, Array.IndexOf(Options.SinaiLevels, options.Sinai));
-        score.SelectedIndex = Math.Max(0, Array.IndexOf(Options.Scores, options.Score));
+        score.Value = options.Score;
         weather.SelectedIndex = Math.Max(0, Array.IndexOf(Options.Weathers, options.Weather));
         showing = false;
         State(has);

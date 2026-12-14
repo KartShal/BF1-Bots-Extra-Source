@@ -273,5 +273,29 @@
 - Проба 1: сцена 33 → 26 с, экран итогов бот-мод держит 44 с при любом числе. Проба 2: сцена 8 с, итоги 6 с, `RestartLevel` вместо `LoadLevel`, очки ×0.5. Подробно: `docs/NOTES.md`.
 - Удача: в журнале между `sparta_round_ui_presented` и загрузкой карты около 6–10 с, второй матч идёт дольше минуты без перезапуска.
 
+## [x] К4. Своё число очков в меню
+- Файлы: `BF1-Bots-Extra/files/Menu.cs` (CRLF), `Servers.cs` (LF), `install.ps1` (LF, BOM), `tools/scripts/test-trial.ps1` (CRLF, BOM), `README_RU.txt` (CRLF, BOM), `BF1-Bots-Extra/README_EN.txt` (LF, BOM), `README_ES.txt` (CRLF, BOM). Только C# 5: без `$""`, `?.`, `=>` у методов и свойств, `out var`.
+- Человек пишет очки командного боя (100 = как в игре), хранится множитель: 75 → `"0.75"`, 250 → `"2.5"`, 100 → `"1"`. Допустимо 5–1000 очков, то есть 0.05–10.
+- `Menu.cs`, класс `Options`:
+  1. `public const int MinPoints = 5, MaxPoints = 1000;`
+  2. `public static string FromPoints(int points)` — `(points / 100m).ToString("0.##", CultureInfo.InvariantCulture)`.
+  3. `public static int Points(string score)` — множитель × 100, округлить; непонятное или вне 5–1000 → 100. Разбор `decimal.TryParse` с `NumberStyles.AllowDecimalPoint` и `InvariantCulture`.
+  4. `public static string Known(string score)` — `FromPoints(Points(score))`: всегда годное значение, мусор превращается в `"1"`.
+  5. В `Parse` обе проверки `Scores.Contains(…) ? … : "1"` заменить на `Known(…)`. Число полей и остальное в `Parse` и `Store` не менять.
+  6. `Scale`: оставить. `ScoreName`: число TDM брать из `Points(score)`.
+- `Menu.cs`, новый класс `internal sealed class ScorePicker : StackPanel` (общий для двух окон):
+  1. `ScorePicker(double labelWidth)`; внутри строка `DockPanel`: подпись `TextBlock Label` (ширина `labelWidth`, `readonly`, доступна снаружи) и `ComboBox`; ниже вторая строка, отступ сверху 8: справа `Spinner(Options.MinPoints, Options.MaxPoints, 5, 100)`, слева текст с переносом.
+  2. Пункты списка: «как в игре / as in the game / como el juego», затем `Options.ScoreName` для `Scores` без первого, последним «своё число… / own number… / número propio…».
+  3. `void SetLanguage(int language)` — перезаполняет список, сохранив выбранный пункт, без события `Changed`, и обновляет текст второй строки.
+  4. Вторая строка видна только при выбранном последнем пункте. Текст: «Очки командного боя (×0.75) / Team Deathmatch points (×0.75) / Puntos de Duelo por equipos (×0.75)», множитель всегда от текущего числа в `Spinner`.
+  5. `string Value { get; set; }`: get — `Scores[индекс]` или `Options.FromPoints(spinner.Value)`; set — через `Options.Known`: если значение есть в `Scores`, выбрать этот пункт, иначе последний и число в `Spinner`. При выборе последнего пункта рукой в `Spinner` стоят очки прежнего пункта.
+  6. `event Action Changed` — при смене пункта или числа человеком; при `Value = …` и `SetLanguage` не срабатывает.
+- `Menu.cs`, главное окно: список `score` и его строку заменить на `ScorePicker(130)`; начальное `Value = Read("score", "1")`; подпись через `Caption(picker.Label, …)` как была; `translate.Add(() => score.SetLanguage(language))`; подсказка `Tip` на весь `ScorePicker`, дополнить фразой «Своё число: 5–1000 очков командного боя, остальные режимы меняются во столько же раз.» (и en, es). Свойство `Score` возвращает `score.Value`; в `Everything(false)` вместо `SelectedIndex = 0` — `score.Value = "1"`.
+- `Servers.cs`: то же, `ScorePicker(200)`, `SetLanguage(language)` один раз при создании, подпись `Label.Text` прежняя, `Current()` и `Display()` через `Value`, событие → `Edited()`.
+- `install.ps1` и `test-trial.ps1` (ветка не `next`): вместо списка `-in '0.5', '2', '3', '5'` условие `-match '^\d{1,2}(\.\d{1,2})?$' -and $Score -ne '1'`. Число в аргументе как сейчас.
+- README: после перечня множителей дописать «своё число» (5–1000 очков командного боя; остальные режимы меняются во столько же раз), на языке файла.
+- Не трогать: `Ui.cs`, порядок карточек, `PLAN.md`, `docs/NOTES.md`. Не коммитить. `Menu.exe` без `--screenshot` не запускать.
+- Проверка: сборка `csc` строкой из `START.bat` во временную папку, выход 0.
+
 ## [ ] К3. Галочка в меню (только после удачной пробы К2)
 - Если проба 2 удалась, с ней; если нет, только с короткой сценой: галочка «Следующий матч без ожидания» в карточке «Матч» и в окне серверов, мод в `install.ps1`, 12-е поле в `Store`/`Parse`, три README.

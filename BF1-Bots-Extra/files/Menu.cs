@@ -60,7 +60,8 @@ internal sealed class SettingsWindow : DarkWindow {
     int language;
     bool loading = true;
 
-    ComboBox languages, score, sinai, weather;
+    ComboBox languages, sinai, weather;
+    ScorePicker score;
     CheckBox ammo, cooldown, kits, respawn, eliteDeploy, eliteArmor, eliteBots, custom;
     TextBox game, frosty;
     Border statusBox;
@@ -193,25 +194,14 @@ internal sealed class SettingsWindow : DarkWindow {
 
         // Match
         respawn = Check("respawn", true, T("Быстрое возрождение (втрое)", "Fast respawn (three times)", "Reaparición rápida (el triple)"));
-        score = Ui.Combo(new string[0], 0);
-        int scoreStart = Math.Max(0, Array.IndexOf(Options.Scores, Read("score", "1")));
-        translate.Add(() => {
-            int chosen = score.Items.Count > 0 ? score.SelectedIndex : scoreStart;
-            bool before = loading;
-            loading = true;
-            Ui.Fill(score, new[] { Say(T("как в игре", "as in the game", "como el juego")) }.Concat(Options.Scores.Skip(1).Select(f => Options.ScoreName(f))), chosen);
-            loading = before;
-        });
-        score.SelectionChanged += (s, e) => Changed();
-        TextBlock points = Caption(Ui.Label(""), T("Очки, все режимы", "Score, all modes", "Puntos, cada modo"));
-        points.Width = 130;
-        DockPanel scoreRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        scoreRow.Children.Add(points);
-        scoreRow.Children.Add(score);
+        score = new ScorePicker(130) { Margin = new Thickness(0, 8, 0, 0), Value = Read("score", "1") };
+        translate.Add(() => score.SetLanguage(language));
+        score.Changed += Changed;
+        Caption(score.Label, T("Очки, все режимы", "Score, all modes", "Puntos, cada modo"));
         // The game's own ticket scale, passed at start: no reinstall needed. TDM is 100 points at ×1.
-        Tip(scoreRow, T("Сколько очков или билетов нужно для победы. Действует на все режимы, применяется при нажатии «ИГРАТЬ».",
-            "Points or tickets needed to win. Applies to every mode and takes effect when you press PLAY.",
-            "Puntos o tiques para ganar. Vale para todos los modos y se aplica al pulsar JUGAR."));
+        Tip(score, T("Сколько очков или билетов нужно для победы. Своё число: 5–1000 очков командного боя, остальные режимы меняются во столько же раз. Применяется при нажатии «ИГРАТЬ».",
+            "Points or tickets needed to win. Own number: 5–1000 Team Deathmatch points, the other modes change by the same factor. Takes effect when you press PLAY.",
+            "Puntos o tiques para ganar. Número propio: 5–1000 puntos de Duelo por equipos; los demás modos cambian en la misma proporción. Se aplica al pulsar JUGAR."));
         weather = Ui.Combo(new string[0], 0);
         int weatherStart = Math.Max(0, Array.IndexOf(Options.Weathers, Read("weather", "-1")));
         translate.Add(() => {
@@ -233,7 +223,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
             "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
             "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(respawn, scoreRow, weatherRow));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(respawn, score, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -295,13 +285,13 @@ internal sealed class SettingsWindow : DarkWindow {
         ammo.IsChecked = kits.IsChecked = respawn.IsChecked = on;
         sinai.SelectedIndex = on ? 2 : 0;
         // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
-        if (!on) { cooldown.IsChecked = custom.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.SelectedIndex = 0; weather.SelectedIndex = 0; }
+        if (!on) { cooldown.IsChecked = custom.IsChecked = eliteDeploy.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; }
         loading = false;
         Changed();
     }
 
     string Sinai { get { return Options.SinaiLevels[Math.Max(0, sinai.SelectedIndex)]; } }
-    string Score { get { return Options.Scores[Math.Max(0, score.SelectedIndex)]; } }
+    string Score { get { return score.Value; } }
     string Weather { get { return Options.Weathers[Math.Max(0, weather.SelectedIndex)]; } }
     static string YN(CheckBox box) { return Ui.On(box) ? "y" : "n"; }
 
@@ -580,11 +570,116 @@ internal sealed class SettingsWindow : DarkWindow {
     }
 }
 
+// The score box of the match settings: "as in the game", the usual multipliers, and a field for an own number of points.
+internal sealed class ScorePicker : StackPanel {
+    public readonly TextBlock Label;
+    readonly ComboBox list;
+    readonly Spinner spinner;
+    readonly TextBlock note;
+    readonly DockPanel spinnerRow;
+    int language;
+    // True while the picker itself changes the list or the spinner: nothing is reported then.
+    bool quiet;
+    public event Action Changed;
+
+    public ScorePicker(double labelWidth) {
+        Label = Ui.Label("");
+        Label.Width = labelWidth;
+        list = new ComboBox();
+        DockPanel row = new DockPanel();
+        DockPanel.SetDock(Label, Dock.Left);
+        row.Children.Add(Label);
+        row.Children.Add(list);
+        Children.Add(row);
+
+        spinner = new Spinner(Options.MinPoints, Options.MaxPoints, 5, 100);
+        note = Ui.Note("");
+        note.VerticalAlignment = VerticalAlignment.Center;
+        spinnerRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+        DockPanel.SetDock(spinner, Dock.Right);
+        spinnerRow.Children.Add(spinner);
+        spinnerRow.Children.Add(note);
+        Children.Add(spinnerRow);
+
+        // Choosing a ready score puts its points into the spinner, so that "own number" starts from them.
+        list.SelectionChanged += (s, e) => {
+            if (quiet) return;
+            int at = list.SelectedIndex;
+            quiet = true;
+            if (at >= 0 && at < Options.Scores.Length) spinner.Value = Options.Points(Options.Scores[at]);
+            quiet = false;
+            Refresh();
+            if (Changed != null) Changed();
+        };
+        spinner.Changed += () => {
+            Refresh();
+            if (!quiet && Changed != null) Changed();
+        };
+        Fill(0);
+    }
+
+    string Say(string ru, string en, string es) { return new[] { ru, en, es }[language]; }
+
+    // The list again, keeping the chosen item. Nothing is reported as changed.
+    void Fill(int chosen) {
+        List<string> items = new List<string>();
+        items.Add(Say("как в игре", "as in the game", "como el juego"));
+        foreach (string score in Options.Scores.Skip(1)) items.Add(Options.ScoreName(score));
+        items.Add(Say("своё число…", "own number…", "número propio…"));
+        quiet = true;
+        Ui.Fill(list, items, chosen);
+        quiet = false;
+        Refresh();
+    }
+
+    // The second row, with the spinner, is there only when the own number is chosen. The note shows the multiplier of the spinner.
+    void Refresh() {
+        spinnerRow.Visibility = list.SelectedIndex == Options.Scores.Length ? Visibility.Visible : Visibility.Collapsed;
+        note.Text = Say("Очки командного боя", "Team Deathmatch points", "Puntos de Duelo por equipos") + " (×" + Options.FromPoints(spinner.Value) + ")";
+    }
+
+    // Language of the list and of the note. The chosen item stays. Nothing is reported as changed.
+    public void SetLanguage(int language) {
+        this.language = language;
+        Fill(Math.Max(0, list.SelectedIndex));
+    }
+
+    // The score as the game takes it ("0.75"). Setting it chooses a ready score, or the own number with the spinner at its points.
+    public string Value {
+        get {
+            int at = Math.Max(0, list.SelectedIndex);
+            return at < Options.Scores.Length ? Options.Scores[at] : Options.FromPoints(spinner.Value);
+        }
+        set {
+            string known = Options.Known(value);
+            int at = Array.IndexOf(Options.Scores, known);
+            quiet = true;
+            list.SelectedIndex = at >= 0 ? at : Options.Scores.Length;
+            spinner.Value = Options.Points(known);
+            quiet = false;
+            Refresh();
+        }
+    }
+}
+
 // The settings of one match: what the ticks of the main window hold, or what a saved server holds.
 internal sealed class Options {
     public static readonly string[] Scores = { "1", "0.5", "2", "3", "5" };
+    // Own number of points for Team Deathmatch (100 as in the game): 5 to 1000, that is a score of 0.05 to 10.
+    public const int MinPoints = 5, MaxPoints = 1000;
+    // The score for a number of points: 75 becomes "0.75", 250 becomes "2.5", 100 becomes "1".
+    public static string FromPoints(int points) { return (points / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); }
+    // The points for a score: "0.75" becomes 75. Anything unreadable or out of 5 to 1000 counts as 100.
+    public static int Points(string score) {
+        decimal value;
+        if (!decimal.TryParse(score, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out value)) return 100;
+        if (value < MinPoints / 100m || value > MaxPoints / 100m) return 100;
+        return (int)Math.Round(value * 100m, MidpointRounding.AwayFromZero);
+    }
+    // Always a usable score: whatever is given, the result is a score the menu and the game accept ("garbage" becomes "1").
+    public static string Known(string score) { return FromPoints(Points(score)); }
     // Name of a score in the list: x0.5 halves the points, so Team Deathmatch goes to 50 instead of 100.
-    public static string ScoreName(string score) { return "×" + score + " (TDM " + (score == "0.5" ? "50" : score + "00") + ")"; }
+    public static string ScoreName(string score) { return "×" + score + " (TDM " + Points(score) + ")"; }
     // The number given to the game: "2" becomes "2.0", "0.5" stays as it is.
     public static string Scale(string score) { return score.Contains(".") ? score : score + ".0"; }
     // SyncedBFSettings.WeatherSequencerState: -1 as in the game (random weather late in the round), 0 sun, 1 overcast, 2 rain, 3 fog, 4 thick fog, 5 storm.
@@ -648,12 +743,12 @@ internal sealed class Options {
         bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
         if (p.Length >= 6 && p.Length <= 11 && !oldNine)
             return new Options {
-                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Scores.Contains(p[5]) ? p[5] : "1",
+                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = p[4] == "y", Score = Known(p[5]),
                 Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1"
             };
         if (oldNine)
             return new Options {
-                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = "0", Kits = p[6] == "y", Respawn = p[7] == "y", Score = Scores.Contains(p[8]) ? p[8] : "1"
+                Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = "0", Kits = p[6] == "y", Respawn = p[7] == "y", Score = Known(p[8])
             };
         return null;
     }

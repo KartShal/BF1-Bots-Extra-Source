@@ -57,7 +57,7 @@ $run = ''
 if ($hasProfile) { $run = "-dataPath `"ModData/$pack`"" }
 if ((Flag 'respawn') -eq 'y') { $run += ' -Server.SoldierRespawnTimeScale 0.33 -SyncedGame.ManDownTimeModifier 0.17 -Server.VehicleRespawnTimeScale 0.33' }
 $run += ' -Game.DisablePreRound true -GameSettings.DisablePreRound true'
-if ($Trial -eq 'next') { $run += ' -SyncedBFSettings.TicketCountScale 0.5' } elseif ($score -in '0.5', '2', '3', '5') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
+if ($Trial -eq 'next') { $run += ' -SyncedBFSettings.TicketCountScale 0.5' } elseif ($score -match '^\d{1,2}(\.\d{1,2})?$' -and $score -ne '1') { $run += " -SyncedBFSettings.TicketCountScale $(if ($score -match '\.') { $score } else { "$score.0" })" }
 if ($weather -in '0', '1', '2', '3', '4', '5') { $run += " -SyncedBFSettings.WeatherSequencerState $weather" }
 if ($fog) { $run += ' -BFServer.EnableAlwaysFog true' }
 Start-Process -FilePath "$game\BF1OFFLINE.exe" -WorkingDirectory $game -ArgumentList $run
