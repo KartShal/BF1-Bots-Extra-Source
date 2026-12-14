@@ -3,16 +3,17 @@
 #   -Trial supertank  a super tank parked at both Sinai bases      (BF1_test_supertank.bat)
 #   -Trial variants   campaign weapon variants in the class kits   (no .bat yet: run this script as administrator)
 #   -Trial custom     copy of the C96 with its own name, 20 rounds, 600 rpm (no .bat yet: run this script as administrator)
+#   -Trial juggernaut a new class: Sentry with medical crate, ammo crate and flare gun (no .bat yet: run this script as administrator)
 #   -Trial fog        weather type 4 (storm or thick fog) all round: launch argument -BFServer.EnableAlwaysFog true, the menu's profile BF1_Extra as it is, nothing built (BF1_test_fog.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 # The menu's watchdog starts with the game, as with the menu's Play.
-param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
+param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'juggernaut')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); fog = @() }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @('BF1-Juggernaut.fbmod'); fog = @() }[$Trial]
 $pack = "BF1_Extra_$Trial"
 # The fog trial builds nothing: it starts the menu's own profile with one more launch argument.
 $fog = $Trial -eq 'fog'

@@ -449,7 +449,7 @@
 - Проверка: сборка как в Д1, затем два запуска из папки `run`: без базовых модов и с базой `BF1-Bot-Elite-Deploy.fbmod` (вывод в `Downloads\BF1-tools\out-juggernaut\`). Оба кончаются `verified`. Для обоих `StructDiff.exe` и `ModList.exe`.
 - Готово, когда: оба мода `verified`, в `ModList` 12 новых файлов, 12 сторон, списки уровней и текст; в моде с базой сохранились записи `BF1-Bot-Elite-Deploy`.
 
-## [ ] Д3. Пробный профиль
+## [x] Д3. Пробный профиль
 - Файлы: `tools/scripts/test-trial.ps1` (изменить; BOM, CRLF), `.gitignore` (LF).
 - Шаги:
   1. `juggernaut` в `ValidateSet` и в таблицу `$mods`: `@('BF1-Juggernaut.fbmod')`; строка в описании вверху: `#   -Trial juggernaut a new class: Sentry with medical crate, ammo crate and flare gun (no .bat yet: run this script as administrator)`.
