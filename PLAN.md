@@ -688,3 +688,24 @@
 - Проверка: 1) `Apply.cs` собирается той же строкой `csc`, что в `install.ps1` (ссылки на dll из `%USERPROFILE%\Downloads\Frosty-1.0.6.3\ModManager\FrostyModManager` и `Framework64\v4.0.30319`), `/out:` во временную папку: ошибок нет; 2) `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1 -Severity Error,Warning`: новых видов предупреждений против `git stash`-версии нет; 3) `powershell -NoProfile -Command "& { . { $t=$null }; [ScriptBlock]::Create((Get-Content BF1-Bots-Extra\files\install.ps1 -Raw)) | Out-Null; 'parse ok' }"` печатает `parse ok`.
 - Готово, когда: всё выше выполнено, `git diff` касается только двух файлов.
 - Проверено: сборка `csc`, `PSScriptAnalyzer` без новых предупреждений, `-DryRun` печатает «Frosty dialog: check» и `check ok`. На настоящем сбое ссылок не проверено.
+
+# Не запускать Frosty, если ничего не изменилось (15 декабря)
+
+Повторное «Установить» с теми же галочками каждый раз удаляет профиль `ModData\<pack>` и 12 с ждёт Frosty. Если список модов, их суммы, игра и Frosty те же, а профиль на месте, его можно оставить. Ключ: `files\work\Profile-<pack>.key` в том же формате, что `Weapons.key` (первая строка: сумма `ModData\<pack>\Patch\layout.toc` профиля, дальше входные строки).
+
+## [x] У4. Пропуск шага Frosty
+- Файл: `BF1-Bots-Extra/files/install.ps1` (изменить)
+- Шаги:
+  1) В три таблицы после строки `reused = ...` добавить `profileReused`: `'Моды и игра не менялись, оставляю прежнюю установку.'` / `'Mods and game not changed, keeping the previous install.'` / `'Mods y juego sin cambios, se mantiene la instalación anterior.'`
+  2) После `Save-Ready` добавить `function Get-ProfileInputs($game, $frosty, $files, $pack, [string[]]$mods)`: возвращает массив строк `"game $game"`, `"pack $pack"`, `"layout <Get-Sum $game\Patch\layout.toc>"`, `"frosty $frosty <Get-Sum $frosty\FrostySdk.dll>"`, `"apply <Get-Sum $files\Apply.cs>"`, затем по строке `"mod <имя> <Get-Sum $files\mods\<имя>>"` на каждый мод в том же порядке. Комментарий: что входит и зачем (после обновления игры меняется `layout.toc`).
+  3) Строку `if (-not $DryRun) { Remove-Profile $profileDir }` (перед `if ($mods.Count -gt 0)`) заменить на `if (-not $DryRun -and $mods.Count -eq 0) { Remove-Profile $profileDir; Remove-Item -LiteralPath (Join-Path $files "work\Profile-$pack.key") -ErrorAction SilentlyContinue }`.
+  4) Перед `Write-Host ""` / `Write-Host $t.working` (вызов `Apply.exe`):
+     - `$profileKey = Join-Path $work "Profile-$pack.key"`, `$profileInputs = Get-ProfileInputs $Game $Frosty $files $pack $mods` (уже после того, как `$mods` мог потерять `$weaponsMod`).
+     - `$profileOld` читать как `$weaponsOld`. `$keep = (Test-Path -LiteralPath "$profileDir\Data") -and (Get-Ready $profileOld "$profileDir\Patch\layout.toc" $profileInputs) -eq 'ready'`.
+     - Если `$keep`: `Write-Host ""`, `Write-Host $t.profileReused -ForegroundColor Cyan`, `Apply.exe` не запускать.
+     - Иначе: если не `$DryRun`, удалить `$profileKey` (`-ErrorAction SilentlyContinue`) и вызвать `Remove-Profile $profileDir`; дальше прежний вызов `Apply.exe` и проверки кода без изменений.
+  5) В блоке `if (-not $DryRun)` после проверки `layout.toc` (`Stop-Install $t.partial`): если `Apply.exe` запускался (не `$keep`), `Save-Ready $profileKey "$profileDir\Patch\layout.toc" $profileInputs`. Проверку `layout.toc` и копирование `CryptBase.dll` выполнять в обоих случаях, как сейчас.
+- Не трогать: `Apply.cs`, список модов, сборку оружия и Джаггернаута, `2-play.bat`, `settings.json`, другие файлы. Сохранить BOM и концы строк (CRLF). PowerShell 5.1. Не коммитить, установщик не запускать.
+- Проверка: `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1 -Severity Error,Warning`: новых видов предупреждений против `git show HEAD:BF1-Bots-Extra/files/install.ps1` нет; `git diff --stat` показывает только `install.ps1` (и `PLAN.md`), без замены всех строк.
+- Готово, когда: разбор чистый. Пробный прогон делает главная сессия.
+- Проверено 15 декабря: разбор без новых предупреждений (функция названа `Get-ProfileInput`), логика ключа на поддельной папке (то же — оставить; порядок, состав, содержимое мода, `layout.toc` игры или профиля, нет ссылки `Data` — собрать заново), `-DryRun` `check ok` за 2 с. Настоящая установка дважды подряд не проверена: это делает пользователь.

@@ -33,6 +33,7 @@ $texts = @{
         juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
         partial = 'профиль создан не полностью'
         reused = 'Не менялось, беру готовое:'
+        profileReused = 'Моды и игра не менялись, оставляю прежнюю установку.'
         done = 'ГОТОВО. Можно играть.'; press = 'Нажмите Enter, чтобы закрыть окно'
     }
     en = @{
@@ -63,6 +64,7 @@ $texts = @{
         juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
         partial = 'the profile was not created completely'
         reused = 'Not changed, using the ready one:'
+        profileReused = 'Mods and game not changed, keeping the previous install.'
         done = 'DONE. You can play.'; press = 'Press Enter to close this window'
     }
     es = @{
@@ -93,6 +95,7 @@ $texts = @{
         juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
         partial = 'el perfil no se creó por completo'
         reused = 'Sin cambios, se usa el ya preparado:'
+        profileReused = 'Mods y juego sin cambios, se mantiene la instalación anterior.'
         done = 'LISTO. Puedes jugar.'; press = 'Pulsa Enter para cerrar esta ventana'
     }
 }
@@ -164,6 +167,14 @@ function Save-Ready($keyFile, $mod, [string[]]$inputs) {
     $modSum = Get-Sum $mod
     $first = if ($modSum) { $modSum } else { 'none' }
     [IO.File]::WriteAllLines($keyFile, [string[]](@($first) + @($inputs)), (New-Object Text.UTF8Encoding($false)))
+}
+
+# Inputs of the whole profile (ModData\<pack>): the game and Frosty it is made from, the game layout (it changes after a game
+# update), the Apply tool and the mods in their order. If one of them changed, the profile is made again; otherwise it is kept.
+function Get-ProfileInput($game, $frosty, $files, $pack, [string[]]$mods) {
+    $inputs = @("game $game", "pack $pack", "layout $(Get-Sum "$game\Patch\layout.toc")", "frosty $frosty $(Get-Sum "$frosty\FrostySdk.dll")", "apply $(Get-Sum (Join-Path $files 'Apply.cs'))")
+    foreach ($m in $mods) { $inputs += "mod $m $(Get-Sum (Join-Path $files "mods\$m"))" }
+    return $inputs
 }
 
 
@@ -245,7 +256,7 @@ if (Test-Path -LiteralPath $settingsFile) {
     $addedCryptBase = [bool]$old.addedCryptBase
     $cryptHash = [string]$old.cryptHash
 }
-if (-not $DryRun) { Remove-Profile $profileDir }
+if (-not $DryRun -and $mods.Count -eq 0) { Remove-Profile $profileDir; Remove-Item -LiteralPath (Join-Path $files "work\Profile-$pack.key") -ErrorAction SilentlyContinue }
 
 if ($mods.Count -gt 0) {
     if (-not $Frosty) { $Frosty = Select-Folder $t.pickFrosty }
@@ -342,18 +353,30 @@ if ($mods.Count -gt 0) {
         }
     }
 
-    Write-Host ""
-    Write-Host $t.working -ForegroundColor Cyan
-    $extra = @(); if ($DryRun) { $extra = @('--check') }
-    Push-Location $work
-    & "$work\Apply.exe" $Frosty $Game (Join-Path $files 'mods') $pack $mods $extra
-    $code = $LASTEXITCODE
-    Pop-Location
-    if ($code -eq 3) { Stop-Install ($t.noLinks + "`n" + ($t.linksHelp -join "`n")) }
-    if ($code -ne 0) { Stop-Install $t.failed }
+    $profileKey = Join-Path $work "Profile-$pack.key"
+    $profileInputs = Get-ProfileInput $Game $Frosty $files $pack $mods
+    $profileOld = if (Test-Path -LiteralPath $profileKey) { [IO.File]::ReadAllText($profileKey) } else { '' }
+    # The profile is kept only if its links are on the disk and its key matches the mods and the game now.
+    $keep = (Test-Path -LiteralPath "$profileDir\Data") -and ((Get-Ready $profileOld "$profileDir\Patch\layout.toc" $profileInputs) -eq 'ready')
+    if ($keep) {
+        Write-Host ""
+        Write-Host $t.profileReused -ForegroundColor Cyan
+    } else {
+        if (-not $DryRun) { Remove-Item -LiteralPath $profileKey -ErrorAction SilentlyContinue; Remove-Profile $profileDir }
+        Write-Host ""
+        Write-Host $t.working -ForegroundColor Cyan
+        $extra = @(); if ($DryRun) { $extra = @('--check') }
+        Push-Location $work
+        & "$work\Apply.exe" $Frosty $Game (Join-Path $files 'mods') $pack $mods $extra
+        $code = $LASTEXITCODE
+        Pop-Location
+        if ($code -eq 3) { Stop-Install ($t.noLinks + "`n" + ($t.linksHelp -join "`n")) }
+        if ($code -ne 0) { Stop-Install $t.failed }
+    }
 
     if (-not $DryRun) {
         if (-not (Test-Path -LiteralPath "$profileDir\Patch\layout.toc")) { Stop-Install $t.partial }
+        if (-not $keep) { Save-Ready $profileKey "$profileDir\Patch\layout.toc" $profileInputs }
         if (-not (Test-Path -LiteralPath $crypt)) {
             Copy-Item -LiteralPath $frostyCrypt $crypt
             $addedCryptBase = $true
