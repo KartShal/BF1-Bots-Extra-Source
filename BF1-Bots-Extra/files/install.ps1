@@ -27,6 +27,8 @@ $texts = @{
         noBuild = 'не удалось собрать вспомогательную программу'
         working = 'Устанавливаю, это может занять несколько минут. Не закрывайте окно.'
         failed = 'Frosty не смог создать профиль (см. строки выше)'
+        noLinks = 'Frosty не смог создать символические ссылки в папке игры. Обычно их запрещает антивирус.'
+        linksHelp = @('Что сделать:', '  1) Распакуйте архив в простую папку, например C:\BF1Extra: не в OneDrive и без знаков & % ! в пути.', '  2) Временно выключите сторонний антивирус. Если его нет: Безопасность Windows > Защита от вирусов и угроз > Управление защитой от программ-шантажистов > выключите «Контролируемый доступ к папкам».', '  3) Снова запустите START.bat и на запрос прав администратора нажмите «Да».')
         weapons = 'Собираю настройки оружия...'; weaponsFailed = 'не удалось собрать настройки оружия (см. строки выше)'
         juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
         partial = 'профиль создан не полностью'
@@ -55,6 +57,8 @@ $texts = @{
         noBuild = 'could not build the helper program'
         working = 'Installing, this can take a few minutes. Do not close this window.'
         failed = 'Frosty could not create the profile (see the lines above)'
+        noLinks = 'Frosty could not create symbolic links in the game folder. Usually an antivirus blocks them.'
+        linksHelp = @('What to do:', '  1) Unpack the archive into a simple folder, for example C:\BF1Extra: not in OneDrive and with no & % ! in the path.', '  2) Turn off a third-party antivirus for a while. If there is none: Windows Security > Virus & threat protection > Manage ransomware protection > turn off Controlled folder access.', '  3) Run START.bat again and press Yes when asked for administrator rights.')
         weapons = 'Building the weapon settings...'; weaponsFailed = 'could not build the weapon settings (see the lines above)'
         juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
         partial = 'the profile was not created completely'
@@ -83,6 +87,8 @@ $texts = @{
         noBuild = 'no se pudo compilar el programa auxiliar'
         working = 'Instalando, puede tardar unos minutos. No cierres esta ventana.'
         failed = 'Frosty no pudo crear el perfil (mira las líneas de arriba)'
+        noLinks = 'Frosty no pudo crear los enlaces simbólicos en la carpeta del juego. Normalmente los bloquea un antivirus.'
+        linksHelp = @('Qué hacer:', '  1) Descomprime el archivo en una carpeta sencilla, por ejemplo C:\BF1Extra: no en OneDrive y sin & % ! en la ruta.', '  2) Desactiva un rato el antivirus de terceros. Si no hay: Seguridad de Windows > Protección antivirus y contra amenazas > Administrar la protección contra ransomware > desactiva Acceso controlado a carpetas.', '  3) Vuelve a ejecutar START.bat y pulsa Sí cuando pida permisos de administrador.')
         weapons = 'Preparando los ajustes de armas...'; weaponsFailed = 'no se pudieron preparar los ajustes de armas (mira las líneas de arriba)'
         juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
         partial = 'el perfil no se creó por completo'
@@ -343,6 +349,7 @@ if ($mods.Count -gt 0) {
     & "$work\Apply.exe" $Frosty $Game (Join-Path $files 'mods') $pack $mods $extra
     $code = $LASTEXITCODE
     Pop-Location
+    if ($code -eq 3) { Stop-Install ($t.noLinks + "`n" + ($t.linksHelp -join "`n")) }
     if ($code -ne 0) { Stop-Install $t.failed }
 
     if (-not $DryRun) {

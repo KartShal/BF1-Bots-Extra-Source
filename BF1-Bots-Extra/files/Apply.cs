@@ -1,6 +1,7 @@
 // Builds ModData\<pack> from .fbmod files with Frosty Mod Manager 1.0.6.3, without starting the game.
 // Usage: Apply.exe <frostyModManagerDir> <gameDir> <modsDir> <packName> <modFile> [<modFile> ...] [--check]
 // "--check" only loads everything and writes nothing into the game folder.
+// Exit code 3 = Frosty could not create symbolic links ("symbolic links could not be created"); other failures are 1.
 using System;
 using System.IO;
 using System.Linq;
@@ -9,6 +10,8 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Frosty.Core;
 using Frosty.Core.Mod;
@@ -61,6 +64,26 @@ internal sealed class Logger : ILogger {
 }
 
 internal static class Tool {
+    static bool linksFailed;
+
+    // Collects the text of all TextBlock and TextBox controls in the dialog, in visual-tree order.
+    static string DialogText(DependencyObject node) {
+        StringBuilder sb = new StringBuilder();
+        CollectText(node, sb);
+        return sb.ToString().Trim();
+    }
+
+    static void CollectText(DependencyObject node, StringBuilder sb) {
+        string text = null;
+        TextBlock block = node as TextBlock;
+        TextBox box = node as TextBox;
+        if (block != null) text = block.Text;
+        else if (box != null) text = box.Text;
+        if (!string.IsNullOrEmpty(text)) sb.Append(text).Append(' ');
+        int count = VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++) CollectText(VisualTreeHelper.GetChild(node, i), sb);
+    }
+
     internal static int Run(string[] args) {
         string game = Path.GetFullPath(args[1]).TrimEnd('\\') + "\\";
         string mods = Path.GetFullPath(args[2]);
@@ -73,7 +96,9 @@ internal static class Tool {
         DispatcherTimer closer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         closer.Tick += (s, e) => {
             foreach (Window w in window.Windows.Cast<Window>().Where(w => w.GetType().Name == "FrostyMessageBox").ToList()) {
-                Console.WriteLine("closed a Frosty dialog");
+                string said = DialogText(w);
+                Console.WriteLine("Frosty dialog: " + (said.Length > 0 ? said : w.Title));
+                if (said.IndexOf("symbolic links could not be created", StringComparison.OrdinalIgnoreCase) >= 0) linksFailed = true;
                 w.Close();
             }
         };
@@ -126,6 +151,8 @@ internal static class Tool {
         try {
             int code = new FrostyModExecutor().Run(App.FileSystem, logger.Cancel.Token, logger, mods, pack, "", files);
             Console.WriteLine("executor stopped early with code {0}", code);
+            // Code 3 means Frosty could not create symbolic links; install.ps1 shows a hint for it.
+            if (linksFailed) return 3;
             return 1;
         } catch (OperationCanceledException) {
             if (!logger.Applied) { Console.WriteLine("cancelled before the mod data was complete"); return 1; }

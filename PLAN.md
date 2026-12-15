@@ -664,3 +664,27 @@
 - Не трогать: `menu.ini`, `settings.json`, README, другие файлы, `BF1_*.bat`. C# 5. Сохранить BOM и концы строк каждого файла. Меню, установщик и игру не запускать, не коммитить.
 - Проверка: 1) меню собирается командой `csc` из `START.bat` с `/out:` во временную папку, вывод пустой; 2) `Invoke-ScriptAnalyzer -Severity Error,Warning` по двум `.ps1`: новых видов предупреждений нет; 3) `grep -n "Ui.On(respawn)\|YN(respawn)\|respawn.IsChecked\|\$fast"` по изменённым файлам пуст.
 - Проверено: снимки окон, старые настройки (`y` читается как ×3), `2-play.bat`, `-DryRun`. ×5 и ×10 в игре не проверены.
+
+# Понятная ошибка, когда Frosty не может создать ссылки (15 декабря)
+
+У человека установка оборвалась на «Creating ModData»: три закрытых окна Frosty и «executor stopped early with code -1». Третье окно Frosty: "One ore more symbolic links could not be created, please restart tool as Administrator and ensure your storage drive is formatted to NTFS (not exFAT)." (опечатка "ore" у самого Frosty). Ссылки он делает через `run.bat` с `mklink`, запуская `cmd.exe` с `runas`. Мешают сторонний антивирус, «Контролируемый доступ к папкам», распаковка в OneDrive или путь со знаками `& % !`.
+
+## [x] С1. Показать текст окон Frosty и подсказку при сбое ссылок
+- Файлы: `BF1-Bots-Extra/files/Apply.cs` (изменить), `BF1-Bots-Extra/files/install.ps1` (изменить).
+1) `Apply.cs`:
+   - Добавить `using System.Windows.Controls;` и `using System.Windows.Media;`.
+   - В класс `Tool`: `static bool linksFailed;` и функцию `static string DialogText(DependencyObject node)`: обходит дерево через `VisualTreeHelper.GetChildrenCount/GetChild` и собирает через пробел непустые `Text` всех `TextBlock` и `TextBox` (через `as`, C# 5: без `is X x`), результат `Trim()`.
+   - В обработчике таймера вместо `Console.WriteLine("closed a Frosty dialog");`: `string said = DialogText(w);` печатать `"Frosty dialog: " + (said.Length > 0 ? said : w.Title)`; если `said.IndexOf("symbolic links could not be created", StringComparison.OrdinalIgnoreCase) >= 0`, то `linksFailed = true;`. Потом `w.Close();` как было.
+   - После строки `Console.WriteLine("executor stopped early with code {0}", code);`: `if (linksFailed) return 3;` (иначе `return 1;` как было). Комментарий над ним: код 3 значит, что Frosty не смог создать символические ссылки, установщик показывает подсказку.
+   - Комментарий в начале файла (строка Usage) дополнить: exit code 3 = symbolic links could not be created.
+2) `install.ps1`:
+   - В каждую из трёх таблиц (`ru`, `en`, `es`) сразу после строки `failed = ...` добавить `noLinks` и `linksHelp` (массив строк):
+     - ru: `noLinks = 'Frosty не смог создать символические ссылки в папке игры. Обычно их запрещает антивирус.'`; `linksHelp = @('Что сделать:', '  1) Распакуйте архив в простую папку, например C:\BF1Extra: не в OneDrive и без знаков & % ! в пути.', '  2) Временно выключите сторонний антивирус. Если его нет: Безопасность Windows > Защита от вирусов и угроз > Управление защитой от программ-шантажистов > выключите «Контролируемый доступ к папкам».', '  3) Снова запустите START.bat и на запрос прав администратора нажмите «Да».')`
+     - en: `noLinks = 'Frosty could not create symbolic links in the game folder. Usually an antivirus blocks them.'`; `linksHelp = @('What to do:', '  1) Unpack the archive into a simple folder, for example C:\BF1Extra: not in OneDrive and with no & % ! in the path.', '  2) Turn off a third-party antivirus for a while. If there is none: Windows Security > Virus & threat protection > Manage ransomware protection > turn off Controlled folder access.', '  3) Run START.bat again and press Yes when asked for administrator rights.')`
+     - es: `noLinks = 'Frosty no pudo crear los enlaces simbólicos en la carpeta del juego. Normalmente los bloquea un antivirus.'`; `linksHelp = @('Qué hacer:', '  1) Descomprime el archivo en una carpeta sencilla, por ejemplo C:\BF1Extra: no en OneDrive y sin & % ! en la ruta.', '  2) Desactiva un rato el antivirus de terceros. Si no hay: Seguridad de Windows > Protección antivirus y contra amenazas > Administrar la protección contra ransomware > desactiva Acceso controlado a carpetas.', '  3) Vuelve a ejecutar START.bat y pulsa Sí cuando pida permisos de administrador.')`
+   - Строку `if ($code -ne 0) { Stop-Install $t.failed }` после вызова `Apply.exe` заменить на две:
+     `if ($code -eq 3) { Stop-Install ($t.noLinks + "`n" + ($t.linksHelp -join "`n")) }` и затем прежнюю `if ($code -ne 0) { Stop-Install $t.failed }`.
+- Не трогать: `tools/src/Apply.cs`, другие файлы и другие вызовы `Stop-Install`. Сохранить BOM `install.ps1` и концы строк обоих файлов. Установщик, меню и игру не запускать, не коммитить.
+- Проверка: 1) `Apply.cs` собирается той же строкой `csc`, что в `install.ps1` (ссылки на dll из `%USERPROFILE%\Downloads\Frosty-1.0.6.3\ModManager\FrostyModManager` и `Framework64\v4.0.30319`), `/out:` во временную папку: ошибок нет; 2) `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1 -Severity Error,Warning`: новых видов предупреждений против `git stash`-версии нет; 3) `powershell -NoProfile -Command "& { . { $t=$null }; [ScriptBlock]::Create((Get-Content BF1-Bots-Extra\files\install.ps1 -Raw)) | Out-Null; 'parse ok' }"` печатает `parse ok`.
+- Готово, когда: всё выше выполнено, `git diff` касается только двух файлов.
+- Проверено: сборка `csc`, `PSScriptAnalyzer` без новых предупреждений, `-DryRun` печатает «Frosty dialog: check» и `check ok`. На настоящем сбое ссылок не проверено.
