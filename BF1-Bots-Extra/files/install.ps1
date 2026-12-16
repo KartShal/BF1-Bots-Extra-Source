@@ -32,6 +32,7 @@ $texts = @{
         noLinks = 'Frosty не смог создать символические ссылки в папке игры. Обычно их запрещает антивирус.'
         linksHelp = @('Что сделать:', '  1) Распакуйте архив в простую папку, например C:\BF1Extra: не в OneDrive и без знаков & % ! в пути.', '  2) Временно выключите сторонний антивирус. Если его нет: Безопасность Windows > Защита от вирусов и угроз > Управление защитой от программ-шантажистов > выключите «Контролируемый доступ к папкам».', '  3) Снова запустите START.bat и на запрос прав администратора нажмите «Да».')
         weapons = 'Собираю настройки оружия...'; weaponsFailed = 'не удалось собрать настройки оружия (см. строки выше)'
+        vehiclesBuild = 'Собираю настройки техники...'; vehiclesBuildFailed = 'не удалось собрать настройки техники (см. строки выше)'
         juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
         partial = 'профиль создан не полностью'
         reused = 'Не менялось, беру готовое:'
@@ -63,6 +64,7 @@ $texts = @{
         noLinks = 'Frosty could not create symbolic links in the game folder. Usually an antivirus blocks them.'
         linksHelp = @('What to do:', '  1) Unpack the archive into a simple folder, for example C:\BF1Extra: not in OneDrive and with no & % ! in the path.', '  2) Turn off a third-party antivirus for a while. If there is none: Windows Security > Virus & threat protection > Manage ransomware protection > turn off Controlled folder access.', '  3) Run START.bat again and press Yes when asked for administrator rights.')
         weapons = 'Building the weapon settings...'; weaponsFailed = 'could not build the weapon settings (see the lines above)'
+        vehiclesBuild = 'Building the vehicle settings...'; vehiclesBuildFailed = 'could not build the vehicle settings (see the lines above)'
         juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
         partial = 'the profile was not created completely'
         reused = 'Not changed, using the ready one:'
@@ -94,6 +96,7 @@ $texts = @{
         noLinks = 'Frosty no pudo crear los enlaces simbólicos en la carpeta del juego. Normalmente los bloquea un antivirus.'
         linksHelp = @('Qué hacer:', '  1) Descomprime el archivo en una carpeta sencilla, por ejemplo C:\BF1Extra: no en OneDrive y sin & % ! en la ruta.', '  2) Desactiva un rato el antivirus de terceros. Si no hay: Seguridad de Windows > Protección antivirus y contra amenazas > Administrar la protección contra ransomware > desactiva Acceso controlado a carpetas.', '  3) Vuelve a ejecutar START.bat y pulsa Sí cuando pida permisos de administrador.')
         weapons = 'Preparando los ajustes de armas...'; weaponsFailed = 'no se pudieron preparar los ajustes de armas (mira las líneas de arriba)'
+        vehiclesBuild = 'Preparando los ajustes de vehículos...'; vehiclesBuildFailed = 'no se pudieron preparar los ajustes de vehículos (mira las líneas de arriba)'
         juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
         partial = 'el perfil no se creó por completo'
         reused = 'Sin cambios, se usa el ya preparado:'
@@ -244,6 +247,14 @@ foreach ($trial in @($Extra -split ',' | Where-Object { $_ })) {
     if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$trial"))) { Stop-Install "$($t.missing) mods\$trial" }
     $mods += $trial
 }
+# Vehicle settings of the menu (vehicles.txt) become one mod built below with Vehicles.exe, after the weapon mod.
+$vehiclesFile = Join-Path $files 'vehicles.txt'
+$vehiclesMod = 'BF1-Bots-Extra-Vehicles.fbmod'
+$customVehicles = (Test-Path -LiteralPath $vehiclesFile) -and
+    @(Get-Content -LiteralPath $vehiclesFile -Encoding UTF8 | Where-Object { $_ -match '^[VGEP]\t' }).Count -gt 0
+# The old vehicle mod is removed when it is not needed; otherwise it is built again below.
+if (-not $customVehicles) { Remove-Item -LiteralPath (Join-Path $files "mods\$vehiclesMod") -ErrorAction SilentlyContinue }
+if ($customVehicles) { $mods += $vehiclesMod }
 # The Juggernaut is built below on top of the mods before it (it shares files with the elite bots and C96), so it comes after them.
 $juggernautMod = 'BF1-Juggernaut.fbmod'
 if ($Juggernaut -eq 'y' -and $mods -notcontains $juggernautMod) { $mods += $juggernautMod }
@@ -332,6 +343,31 @@ if ($mods.Count -gt 0) {
         }
         # Nothing differed from the game: no weapon mod.
         if (-not (Test-Path -LiteralPath $weaponsModPath)) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
+    }
+
+    if ($customVehicles) {
+        $vehiclesKey = Join-Path $work 'Vehicles.key'
+        $vehiclesModPath = Join-Path $files "mods\$vehiclesMod"
+        # Inputs of the vehicle mod: if none of them changed since the last build, the ready mod is kept.
+        $vehiclesInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Vehicles.cs'))", "settings $(Get-Sum $vehiclesFile)")
+        $vehiclesOld = if (Test-Path -LiteralPath $vehiclesKey) { [IO.File]::ReadAllText($vehiclesKey) } else { '' }
+        if (Get-Ready $vehiclesOld $vehiclesModPath $vehiclesInputs) {
+            Write-Information "`n$($t.reused) $vehiclesMod" -InformationAction Continue
+        } else {
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Vehicles.exe" $refs (Join-Path $files 'Vehicles.cs')
+            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            Write-Information "`n$($t.vehiclesBuild)" -InformationAction Continue
+            Remove-Item -LiteralPath $vehiclesKey, $vehiclesModPath -ErrorAction SilentlyContinue
+            Push-Location $work
+            & "$work\Vehicles.exe" $Frosty $Game $vehiclesFile $vehiclesModPath | Tee-Object -Variable vehiclesSaid
+            $code = $LASTEXITCODE
+            Pop-Location
+            if ($code -ne 0) { Stop-Install $t.vehiclesBuildFailed }
+            # A line starting with 'skipped' or 'error' means the build is incomplete: no key, so the next install builds again.
+            if (@($vehiclesSaid | Where-Object { "$_" -match '^(skipped|error)' }).Count -eq 0) { Save-Ready $vehiclesKey $vehiclesModPath $vehiclesInputs }
+        }
+        # Nothing differed from the game: no vehicle mod.
+        if (-not (Test-Path -LiteralPath $vehiclesModPath)) { $mods = @($mods | Where-Object { $_ -ne $vehiclesMod }) }
     }
 
     if ($Juggernaut -eq 'y') {

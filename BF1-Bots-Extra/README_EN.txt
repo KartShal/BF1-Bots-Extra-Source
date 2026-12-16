@@ -126,6 +126,11 @@ Score, all modes: as in the game / x0.5 / x2 / x3 / x5 / own number
 Weather: as in the game / sun / overcast / rain / fog / thick fog / storm
    The weather of the whole match, from the start. New, not tested in the game yet.
 
+Vehicle settings…
+   Health, engine power, top speed, steering, turret speed, self heal and boost of every vehicle;
+   reload, rate of fire, magazine, overheat, damage and blast radius of vehicle weapons; cooldown
+   and charges of abilities; handling of planes. Empty cell = as in the game. Press Save, then
+   Install. Not tested in the game yet. Reset: "Reset all" in the window.
 Weapon settings…
    For any gun, elite ones included: magazine, rate of fire, reload and bolt speed, bullet
    speed, recoil, spread, pellets of shotguns, overheating, fire mode (single, automatic, burst).

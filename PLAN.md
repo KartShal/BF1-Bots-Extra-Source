@@ -856,14 +856,14 @@ P	<файлы крыльев a;b>	turn=1.5
 - Проверка: та же строка `csc`, что в `START.bat`, но с `%DIR%` = `BF1-Bots-Extra\files` и `/out:$env:TEMP\bf1menu.exe` — без ошибок.
 - Готово, когда: компилируется.
 
-## [ ] Т4. Установщик и архив
+## [x] Т4. Установщик и архив
 - Файлы: `BF1-Bots-Extra/files/install.ps1`, `tools/scripts/makezip.py`, `.gitignore` (изменить)
 - Шаги: 1) `install.ps1`, в `$texts` во все три языка: `vehicles` / `vehiclesFailed` («Собираю настройки техники...» / «не удалось собрать настройки техники (см. строки выше)»; "Building the vehicle settings..." / "could not build the vehicle settings (see the lines above)"; "Preparando los ajustes de vehículos..." / "no se pudieron preparar los ajustes de vehículos (mira las líneas de arriba)"). 2) Перед комментарием `# The Juggernaut is built below`: `$vehiclesFile` = `files\vehicles.txt`, `$vehiclesMod = 'BF1-Bots-Extra-Vehicles.fbmod'`, `$customVehicles` = файл есть и в нём есть строка `^[VGEP]\t`; если да — `$mods += $vehiclesMod`, если нет — удалить старый `mods\$vehiclesMod` (`-ErrorAction SilentlyContinue`). 3) Сразу после блока `if ($customWeapons -or $freeTankRifle) { ... }` сборки оружия (внутри `if ($mods.Count -gt 0)`) такой же блок сборки техники: ключ `work\Vehicles.key`, входы `@($common) + @("source <сумма Vehicles.cs>", "settings <сумма vehicles.txt>")`, компиляция `work\Vehicles.exe`, аргументы `$Frosty $Game $vehiclesFile $vehiclesModPath`, те же `Get-Ready` / `Save-Ready` / проверка `^(skipped|error)` / выброс из `$mods`, если файла мода нет. Базового мода и `rifle` нет. 4) `makezip.py`: добавить в `names` `files/VehiclesMenu.cs`, `files/VehiclesCatalog.cs`, `files/Vehicles.cs`; в список исключённых модов — `BF1-Bots-Extra-Vehicles.fbmod`. 5) `.gitignore`: рядом с `weapons.txt` добавить `BF1-Bots-Extra/files/vehicles.txt`, рядом с модом оружия `BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Vehicles.fbmod`.
 - Не трогать: остальные моды и их порядок. `install.ps1` сохранён с BOM, кодировку не менять. Сам установщик не запускать.
 - Проверка: `powershell -NoProfile -Command "$e=$null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path BF1-Bots-Extra\files\install.ps1),[ref]$null,[ref]$e); $e.Count"` → `0`; `python -c "import ast,io; ast.parse(io.open('tools/scripts/makezip.py',encoding='utf-8').read())"` → пусто.
 - Готово, когда: обе проверки проходят.
 
-## [ ] Т5. Проверка целиком (главная сессия)
+## [x] Т5. Проверка целиком (главная сессия)
 - Мод со всеми строками каталога сразу: ни одного `skipped` / `slow search`, `StructDiff` без расхождений, значения перечитаны из мода.
 - Снимки четырёх вкладок окна и главного меню.
 - Пробная установка (`install.ps1 -DryRun`) в копии папки мода: `check ok`.

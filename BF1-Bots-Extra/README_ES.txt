@@ -132,6 +132,11 @@ Puntos, cada modo: como el juego / x0.5 / x2 / x3 / x5 / número propio
 Clima: como el juego / sol / nublado / lluvia / niebla / niebla densa / tormenta
    El clima de toda la partida, desde el inicio. Nuevo, aún sin probar en el juego.
 
+Ajustar vehículos…
+   Vida, potencia del motor, velocidad máxima, giro, torreta, autocura y turbo de cada vehículo;
+   recarga, cadencia, cargador, sobrecalentamiento, daño y radio de explosión de sus armas;
+   espera y cargas de las habilidades; manejo de los aviones. Celda vacía = como en el juego.
+   Pulsa Guardar y luego Instalar. Aún sin probar en el juego. Para deshacer: "Restablecer todo".
 Ajustar armas…
    Para cualquier arma, también las de élite: cargador, cadencia, velocidad de recarga y
    de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sobrecalentamiento, modo de fuego
