@@ -18,6 +18,8 @@ config.txt.*
 *.log
 *.dll
 *.exe
+# The 11 files of Frosty 1.0.6.3 that the installer needs (see LICENSES.txt there)
+!BF1-Bots-Extra/files/frosty/**/*.dll
 
 # Old copies, superseded by this repository
 BF1-перенос/

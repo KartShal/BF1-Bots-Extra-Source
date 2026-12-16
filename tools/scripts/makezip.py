@@ -8,6 +8,11 @@ out = os.path.join(work, 'BF1-Bots-Extra.zip')
 names = ['README_EN.txt', 'README_ES.txt', 'START.bat', 'UNINSTALL.bat',
          'files/Apply.cs', 'files/install.ps1', 'files/Ui.cs', 'files/Menu.cs', 'files/Servers.cs',
          'files/Behaviour.cs', 'files/WeaponsMenu.cs', 'files/Weapons.cs', 'files/Juggernaut.cs', 'files/uninstall.ps1', 'files/watchdog.ps1']
+# Frosty Mod Manager 1.0.6.3 files the installer uses (unchanged copies, see files/frosty/LICENSES.txt).
+names += ['files/frosty/LICENSES.txt', 'files/frosty/FrostyControls.dll', 'files/frosty/FrostyCore.dll', 'files/frosty/FrostyHash.dll',
+          'files/frosty/FrostyModSupport.dll', 'files/frosty/FrostySdk.dll', 'files/frosty/Plugins/FsLocalizationPlugin.dll',
+          'files/frosty/Profiles/BF1SDK.dll', 'files/frosty/ThirdParty/CryptBase.dll', 'files/frosty/ThirdParty/liblz4.so.1.8.0.dll',
+          'files/frosty/ThirdParty/Newtonsoft.Json.dll', 'files/frosty/ThirdParty/zlibwapi.dll']
 names += sorted('files/mods/' + f for f in os.listdir(os.path.join(src, 'files', 'mods')) if f.endswith('.fbmod') and f not in ('BF1-Bots-Extra-Weapons.fbmod', 'BF1-Bot-Elite-Deploy.fbmod', 'BF1-Juggernaut.fbmod',  # built on each PC: from weapons.txt / by the AI patch's own tool / from Juggernaut.cs by install.ps1
                                                                            'BF1-SuperTank.fbmod', 'BF1-Behemoth-Start.fbmod', 'BF1-Campaign-Variants.fbmod'))  # trials the menu does not offer (SuperTank crashes the game)
 

@@ -1,13 +1,15 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Frosty, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
 if ($Respawn -notin 'n', 'y', '5', '10') { $Respawn = 'n' }
 if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
 # Installs the add-on for the BF1 offline bot mod. Original game files are not changed: it creates
-# ModData\BF1_Extra and, if missing, adds CryptBase.dll from your Frosty. It never starts the game.
+# ModData\BF1_Extra and, if missing, adds CryptBase.dll from files\frosty. It never starts the game.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 $files = $PSScriptRoot
 $root = Split-Path $files
+# 11 unchanged files of Frosty Mod Manager 1.0.6.3, see frosty\LICENSES.txt.
+$Frosty = Join-Path $files 'frosty'
 # Only our own profile names: the folder of this name is deleted and built again.
 if ($Pack -notmatch '^BF1_Extra(_[a-z0-9]+)?$') { $Pack = 'BF1_Extra' }
 
@@ -21,8 +23,8 @@ $texts = @{
         game = 'Игра'; closeGame = 'сначала закройте игру'
         noLink = 'не удалось убрать ссылку, больше ничего не удалялось:'; noRemove = 'не удалось удалить старый профиль:'
         noEliteBots = 'для элитных ботов нужен ИИ-патч bf1_bot-Optimize v0.5.21 в папке игры и его BF1-Bot-Elite-Deploy.fbmod в папке files\mods'
-        pickFrosty = 'Выберите папку Frosty Mod Manager 1.0.6.3'
-        missing = 'в папке Frosty нет'; version = 'нужен Frosty 1.0.6.3, а выбран'
+        badFrosty = 'файл Frosty пропал или повреждён. Распакуйте архив заново целиком. Если файл снова пропадёт, посмотрите журнал защиты антивируса. Файл:'
+        missing = 'не найден файл'
         otherCrypt = 'в папке игры уже лежит другой CryptBase.dll; ничего не изменено'
         noBuild = 'не удалось собрать вспомогательную программу'
         working = 'Устанавливаю, это может занять несколько минут. Не закрывайте окно.'
@@ -52,8 +54,8 @@ $texts = @{
         v2 = '     2 - tanks and planes x2   (tested less)'
         askVehicles = '   Type 0, 1 or 2'; badVehicles = 'for vehicles type 0, 1 or 2'
         askRespawn = '3) Fast respawn for soldiers and vehicles?'
-        pickFrosty = 'Choose the Frosty Mod Manager 1.0.6.3 folder (the one with FrostyModManager.exe)'
-        missing = 'this folder has no'; version = 'Frosty 1.0.6.3 is needed, but this one is'
+        badFrosty = 'a Frosty file is missing or damaged. Unpack the whole archive again. If the file disappears again, look at the protection history of your antivirus. File:'
+        missing = 'file not found:'
         otherCrypt = 'the game folder already has a different CryptBase.dll; nothing was changed'
         noBuild = 'could not build the helper program'
         working = 'Installing, this can take a few minutes. Do not close this window.'
@@ -83,8 +85,8 @@ $texts = @{
         v2 = '     2 - tanques y aviones x2    (probado menos)'
         askVehicles = '   Escribe 0, 1 o 2'; badVehicles = 'para los vehículos escribe 0, 1 o 2'
         askRespawn = '3) ¿Reaparición rápida de soldados y vehículos?'
-        pickFrosty = 'Elige la carpeta de Frosty Mod Manager 1.0.6.3 (la que tiene FrostyModManager.exe)'
-        missing = 'en esta carpeta no está'; version = 'se necesita Frosty 1.0.6.3, pero este es'
+        badFrosty = 'falta un archivo de Frosty o está dañado. Descomprime otra vez todo el archivo. Si vuelve a desaparecer, mira el historial de protección del antivirus. Archivo:'
+        missing = 'no se encuentra el archivo:'
         otherCrypt = 'la carpeta del juego ya tiene otro CryptBase.dll; no se cambió nada'
         noBuild = 'no se pudo compilar el programa auxiliar'
         working = 'Instalando, puede tardar unos minutos. No cierres esta ventana.'
@@ -259,13 +261,25 @@ if (Test-Path -LiteralPath $settingsFile) {
 if (-not $DryRun -and $mods.Count -eq 0) { Remove-Profile $profileDir; Remove-Item -LiteralPath (Join-Path $files "work\Profile-$pack.key") -ErrorAction SilentlyContinue }
 
 if ($mods.Count -gt 0) {
-    if (-not $Frosty) { $Frosty = Select-Folder $t.pickFrosty }
-    $Frosty = $Frosty.TrimEnd('\')
-    foreach ($need in 'FrostyModManager.exe', 'FrostyModSupport.dll', 'FrostySdk.dll', 'ThirdParty\CryptBase.dll', 'Profiles\BF1SDK.dll') {
-        if (-not (Test-Path -LiteralPath "$Frosty\$need")) { Stop-Install "$($t.missing) $need" }
+    # SHA-256 of the 11 files of files\frosty (the copies of Frosty Mod Manager 1.0.6.3 that the mod is built with).
+    $frostySums = [ordered]@{
+        'FrostyControls.dll' = '289D7DAEF10E616D1AB977BDDC13440EB7126F90693B2B54C6237697E6E6F34E'
+        'FrostyCore.dll' = 'FFAF354582C6CCC3C8CFD6190F63E9916518E08479BDFDF583DF8A2EC1E877F8'
+        'FrostyHash.dll' = '0366DF964FD3C8571E4242A1F10478DD694C31388B24B80A6A8E2190E31C4B88'
+        'FrostyModSupport.dll' = '81C350FD7FC35919457F27818CC73D9C410F214C77EF64E1DDB83149EDBDF672'
+        'FrostySdk.dll' = '66B9C3D3D51E6133BCD69706AB4C2EB89756C3B4C97A175FDFCA9B26066C3008'
+        'Plugins\FsLocalizationPlugin.dll' = '34CF5CEB70FA5CF6EC3FB28CFA3C0025E1934822F9EB9906CDE430DB513D9E83'
+        'Profiles\BF1SDK.dll' = 'E14254DD1A8E39ABA9C4AE1022FD5A5EC817370DAF57249DAAC5BB818F025F1A'
+        'ThirdParty\CryptBase.dll' = '3E87682118E593F334BA665826E2A6AB85BA460F2E1FE95B173A7199863AD454'
+        'ThirdParty\liblz4.so.1.8.0.dll' = '22602628F070E9AB791CB555454C058D7798E89944F107E155E5972C441654A3'
+        'ThirdParty\Newtonsoft.Json.dll' = '7F912B28A07C226E0BE3ACFB2F57F050538ABA0100FA1F0BF2C39F1A1F1DA814'
+        'ThirdParty\zlibwapi.dll' = '8FE8A32BF055ED27A4615324C0058428D6E32565255F569DBA771D2525DB5448'
     }
-    $version = (Get-Item -LiteralPath "$Frosty\FrostyModManager.exe").VersionInfo.FileVersion
-    if ($version -ne '1.0.6.3') { Stop-Install "$($t.version) $version" }
+    foreach ($name in $frostySums.Keys) {
+        if ((Get-Sum "$Frosty\$name") -ne $frostySums[$name]) { Stop-Install "$($t.badFrosty) files\frosty\$name" }
+    }
+    # Windows marks files unpacked from a downloaded archive; .NET does not load such libraries. The files were just checked.
+    foreach ($name in $frostySums.Keys) { Unblock-File -LiteralPath "$Frosty\$name" }
     # Inputs shared by the weapon and Juggernaut builds: the game and Frosty files they are built from.
     $common = @("game $Game", "layout $(Get-Sum "$Game\Patch\layout.toc")", "frosty $(Get-Sum "$Frosty\FrostySdk.dll")")
 

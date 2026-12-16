@@ -63,7 +63,7 @@ internal sealed class SettingsWindow : DarkWindow {
     ComboBox languages, sinai, weather, respawn;
     ScorePicker score;
     CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, quick;
-    TextBox game, frosty;
+    TextBox game;
     Border statusBox;
     TextBlock status, weaponsNote;
     Button behaviour;
@@ -254,10 +254,8 @@ internal sealed class SettingsWindow : DarkWindow {
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
-        frosty = Ui.Field(Read("frosty", FindFrosty()), true);
         Border folders = Card(T("Папки", "Folders", "Carpetas"), Ui.Stack(
-            FolderRow(T("Игра", "Game", "Juego"), game, "bf1_no_drm.exe|BF1OFFLINE.exe"),
-            FolderRow(T("Frosty", "Frosty", "Frosty"), frosty, "FrostyModManager.exe")));
+            FolderRow(T("Игра", "Game", "Juego"), game, "bf1_no_drm.exe|BF1OFFLINE.exe")));
 
         Grid row1 = Ui.Columns(1, 1), row2 = Ui.Columns(1, 1);
         row1.Margin = new Thickness(12, 12, 12, 0);
@@ -380,7 +378,7 @@ internal sealed class SettingsWindow : DarkWindow {
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
         saved["weather"] = Weather;
-        saved["game"] = game.Text; saved["frosty"] = frosty.Text;
+        saved["game"] = game.Text; saved.Remove("frosty");
         File.WriteAllLines(store, saved.Select(p => p.Key + "=" + p.Value).ToArray(), Encoding.UTF8);
     }
 
@@ -411,28 +409,6 @@ internal sealed class SettingsWindow : DarkWindow {
         foreach (string dir in steam) {
             string candidate = Path.Combine(dir, @"steamapps\common\Battlefield 1");
             if (HasBotMod(candidate)) return candidate;
-        }
-        return "";
-    }
-
-    // Looks a few folders deep in the usual places for Frosty Mod Manager 1.0.6.3.
-    static string FindFrosty() {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var queue = new Queue<KeyValuePair<string, int>>();
-        foreach (string start in new[] { Path.Combine(home, "Downloads"), Environment.GetFolderPath(Environment.SpecialFolder.Desktop), @"C:\Games", @"C:\Frosty" })
-            queue.Enqueue(new KeyValuePair<string, int>(start, 0));
-        int visited = 0;
-        while (queue.Count > 0 && visited++ < 600) {
-            var next = queue.Dequeue();
-            try {
-                string exe = Path.Combine(next.Key, "FrostyModManager.exe");
-                if (File.Exists(exe) && FileVersionInfo.GetVersionInfo(exe).FileVersion == "1.0.6.3") return next.Key;
-                if (next.Value < 3 && Directory.Exists(next.Key))
-                    foreach (string child in Directory.GetDirectories(next.Key).Where(d => next.Value > 0 || d.IndexOf("frosty", StringComparison.OrdinalIgnoreCase) >= 0))
-                        queue.Enqueue(new KeyValuePair<string, int>(child, next.Value + 1));
-            }
-            catch (UnauthorizedAccessException) { }
-            catch (IOException) { }
         }
         return "";
     }
@@ -499,21 +475,15 @@ internal sealed class SettingsWindow : DarkWindow {
         finally { owner.IsEnabled = true; owner.Activate(); }
     }
 
-    bool FrostyOk(Options options, Window owner) {
-        if (!options.NeedsMods || File.Exists(Path.Combine(frosty.Text, "FrostyModManager.exe"))) return true;
-        Message(owner, T("Укажите папку Frosty Mod Manager 1.0.6.3.", "Choose the Frosty Mod Manager 1.0.6.3 folder.", "Elige la carpeta de Frosty Mod Manager 1.0.6.3."));
-        return false;
-    }
-
     int RunInstall(Options options, string pack, Window owner) {
         string arguments = " -Lang " + new[] { "ru", "en", "es" }[language] + " -Game " + Quote(game.Text)
-            + (options.NeedsMods ? " -Frosty " + Quote(frosty.Text) : "") + options.InstallFlags + " -Pack " + pack + " -Hold";
+            + options.InstallFlags + " -Pack " + pack + " -Hold";
         return Elevated("install.ps1", arguments, owner);
     }
 
     void Install() {
         Options options = CurrentOptions();
-        if (!GameOk() || !GameClosed() || !FrostyOk(options, this)) return;
+        if (!GameOk() || !GameClosed()) return;
         saved["installed"] = "";
         Save();
         if (RunInstall(options, Pack, this) == 0) saved["installed"] = options.Wanted;
@@ -577,7 +547,6 @@ internal sealed class SettingsWindow : DarkWindow {
         if (options.NeedsMods && !(Read("installed", "") == options.Wanted && Built(Pack))) {
             pack = Pack + "_" + options.Code;
             if (!(On("built." + pack, false) && Built(pack))) {
-                if (!FrostyOk(options, owner)) return false;
                 if (!Dialog.Show(owner, Say(T("Такой набор модов ставится в первый раз: это несколько минут и около 200 МБ на диске. Установить?",
                     "This set of mods is built for the first time: a few minutes and about 200 MB of disk space. Install?",
                     "Este conjunto de mods se crea por primera vez: unos minutos y unos 200 MB de disco. ¿Instalar?")), "BF1 Bots Extra", DialogKind.YesNo)) return false;

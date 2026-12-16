@@ -47,7 +47,7 @@ if (-not $fog) {
 
     if ($DryRun -or $Reinstall -or $stale -or -not (Test-Path -LiteralPath "$game\ModData\$pack\Patch\layout.toc")) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
-            '-Lang', 'ru', '-Game', $game, '-Frosty', $ini['frosty'], '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
+            '-Lang', 'ru', '-Game', $game, '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
             '-Kits', (Flag 'kits'), '-Respawn', $respawn, '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
             '-Armor', (Flag 'armor'), '-EliteBots', $(if ($newBot) { 'n' } else { Flag 'ebots' }), '-Custom', (Flag 'c96'), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
             '-Pack', $pack)

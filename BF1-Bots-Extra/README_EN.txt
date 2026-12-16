@@ -33,10 +33,6 @@ WHAT YOU NEED
   To keep Steam from updating by itself: Steam > Battlefield 1 > Properties > Updates >
   update only when you launch the game, and start the game with the "PLAY" button, not
   from Steam.
-- Frosty Mod Manager version 1.0.6.3.
-  Official page: https://github.com/CadeEvs/FrostyToolsuite/releases
-  Just unpack it into any folder. You do not need to run it, and do NOT press Launch
-  inside it: that starts the normal game with mods.
 - Administrator rights on the computer (asked only when installing or removing).
 
 
@@ -141,7 +137,7 @@ Weapon settings…
    be raised too, and so can the blast damage and radius of the Infiltrator's grenade launcher.
    Infiltrator artillery: more shells, faster refill, more flares, more strikes at once. Artillery is new and not
    tested in the game yet. Applies on every map, bots too. Press "Install" afterwards: the installer
-   builds the weapon mod with your Frosty (a few minutes the first time).
+   builds the weapon mod (a few minutes the first time).
 
 Bot behaviour…
    Settings of the AI patch bf1_bot-Optimize: damage, what bots may not do, bot classes,
@@ -182,5 +178,9 @@ IF SOMETHING GOES WRONG
 
 
 The installation does not change the original game files: it creates the folder
-ModData\BF1_Extra and adds the file CryptBase.dll from your Frosty. The source code of the
+ModData\BF1_Extra and adds the file CryptBase.dll (a Frosty file). The source code of the
 menu and the installer is open, in the "files" folder.
+
+Authorship: the mod uses 11 unchanged files of Frosty Toolsuite 1.0.6.3 (authors: CadeEvs and contributors,
+https://github.com/CadeEvs/FrostyToolsuite, license CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/).
+You do not need to download Frosty separately; details are in files\frosty\LICENSES.txt.
