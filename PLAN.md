@@ -750,3 +750,121 @@
 - Не трогать: файлы в `files/frosty`, `Apply.cs`, `Weapons.cs`, `Juggernaut.cs`, `.gitignore`, `PLAN.md`, `docs/`. Установщик, меню и игру не запускать, не коммитить.
 - Проверка: 1) меню собирается командой `csc` из `START.bat` с `/out:` во временную папку, вывод пустой; 2) `Invoke-ScriptAnalyzer -Severity Error,Warning` по `install.ps1` и `test-trial.ps1`: новых видов предупреждений против HEAD нет; 3) `grep -rn "pickFrosty\|FrostyOk\|FindFrosty\|FrostyModManager" BF1-Bots-Extra tools/scripts --include=*.cs --include=*.ps1` пуст; 4) `git diff --stat` без замены целых файлов.
 - Проверено 16 декабря: чистая распаковка архива с пометкой «скачано из интернета» на всех файлах и скобками в пути, `-DryRun` с 11 модами и настройками оружия `check ok` за 125 с; без `BF1SDK.dll` понятная ошибка; меню собирается, снимок верный; Защитник в архиве угроз не нашёл. Настоящая установка и игра не проверены.
+
+---
+
+# Редактор техники (просьба пользователя, 16 декабря)
+
+Как «Настройки оружия», но для техники: окно пишет `files/vehicles.txt`, установщик собирает из него `BF1-Bots-Extra-Vehicles.fbmod` программой `files/Vehicles.cs` (та же замена байт на месте, что в `Weapons.cs`). Список машин, стволов, способностей и крыльев уже готов: `files/VehiclesCatalog.cs` (сделан главной сессией по файлам игры, **не править**). Разбор полей: `docs/VEHICLES.md`. Ни один мод из `files/mods` файлы техники не меняет, базового мода нет.
+
+## Формат `files/vehicles.txt` (общий для всех задач)
+
+UTF-8 без BOM, поля через табуляцию, числа с точкой. Второе поле — файлы игры через `;`. Ключ, которого нет, значит «как в игре».
+
+```
+V	<чертежи a;b>	hp=2000	parts=2	repair=2	regen=25	power=1.5	gear=1.3	turn=1.2	turret=2	boost=2	boosttime=2	crash=0.5
+G	<файлы оружия a;b>	mag=12	rof=120	reload=2	bolt=2	heat=2	cool=2	penalty=0.5	damage=2	radius=1.5	speed=1.5
+E	<файл способности>	cooldown=10	charges=3
+P	<файлы крыльев a;b>	turn=1.5
+```
+
+## [x] Т1. Сборщик мода техники
+- Файл: `BF1-Bots-Extra/files/Vehicles.cs` (создать: скопировать `files/Weapons.cs` командой `cp` и править копию; сам `Weapons.cs` не менять)
+- Запуск: `Vehicles.exe <frostyDir> <gameDir> <vehicles.txt> <out.fbmod>` (базового мода нет).
+- Оставить без изменений: `Program`, `Logger`, `Ebx`, `Load`, `Parse`, `IndexOf`, `Replace`, `Floats`, `Walk`, `Offsets`, `FlagOffsets`, `QuickPlaces`, `Patched`, `Bytes`, `Num`, `Add`, `Values`.
+- Удалить всё про оружие пехоты: `FirstModeIs`, `FiringOf`, `GrowFireModes`, `Half55`, поле `Rule.OwnFirst`, строки `Z`/`F`/`A`/`W`, ключ `--free-tank-rifle`, `source`/базовый мод (исходные байты всегда из игры), правила `mag`-исключений не трогать (`mag` в `Wanted` остаётся).
+- Переименовать: namespace `BotsExtraVehicles`, класс `Weapon` → `Patch1`; в `ModSettings` Title `"BF1 Bots Extra Vehicles"`, Description `"Vehicle settings chosen in the menu. Bots too."`; последняя строка вывода `vehicle mod: N files`. Шапку-комментарий переписать под новый формат.
+- `Projectiles` оставить, но убрать из неё строку с `Console.WriteLine("no exploding projectile...")`.
+- В `Wanted(Rule, ...)` добавить два вида: `"boost"`: `want = 1 + (now - 1) * rule.Number`; `"setpos"`: `if (now <= 0) continue; want = rule.Number;`.
+- Новая `Translate`: для каждой строки разбить по `\t`, `assets = p[1].Split(';')` (пустые выкинуть), пары `key=value` из `p.Skip(2)`. Ниже `v` — число пары, «всем файлам» — цикл по `assets`, ×v = множитель.
+
+  | Строка | Ключ | Правила (путь-regex, How, Number) |
+  |---|---|---|
+  | V | `hp` | factor = v / текущее значение `VehicleEntityData#<i>.FrontHealthZone.MaxHealth` **первого** файла списка (через `Values(am, assets[0])`, первый ключ по regex `^VehicleEntityData#\d+\.FrontHealthZone\.MaxHealth$`); всем файлам: `^VehicleEntityData#\d+\.((Front|Rear|Left|Right|Top)HealthZone\.MaxHealth|DisabledDamageThreshold|ClearDisabledDamageThreshold|LowHealthThreshold)$` mul factor, и `^HorseHealthComponentData#\d+\.MaxHealth$` mul factor |
+  | V | `parts` | `^AngleDamageEntityData#\d+\.MaxHealth$` mul v |
+  | V | `repair` | `^VehicleEntityData#\d+\.RepairRateModifier$` mul v |
+  | V | `regen` | `^VehicleEntityData#\d+\.RegenerationRate$` set v |
+  | V | `crash` | `^VehicleEntityData#\d+\.VelocityDamageMagnifier$` mul v |
+  | V | `power` | `^CombustionEngineConfigData#\d+\.EnginePowerMultiplier$` mulpos; `^(JetEngineConfigData|PropellerEngineConfigData)#\d+\.ForceMagnitudeMultiplier$` mulpos |
+  | V | `gear` (v > 0) | `^GearboxConfigData#\d+\.(ForwardGearRatios|ReverseGearRatios)\[\d+\]$` mul 1/v; `^GearboxConfigData#\d+\.(ForwardGearSpeeds|ReverseGearSpeeds)\[\d+\]$` mulpos v; `^CombustionEngineConfigData#\d+\.MaxReverseSpeed$` mulpos v |
+  | V | `turn` (v > 0) | `^WheelConfig(Tracked)?Data#\d+\.SteeringSensitivity\[\d+\]\.SteeringSensitivity$` mul v; `^VehicleConfigData#\d+\.Input\.Yaw(InertiaInDuration|InertiaOutDuration)$` mulpos 1/v; `^TrackedSteeringConfig#\d+\.YawAsThrottleScale$` mul v |
+  | V | `turret` | `^AimingAngularSpeedConstraintDataProviderEntityData#\d+\.AimingAngularSpeedConstraints\.(YawSpeed|PitchSpeed)$` mulpos v |
+  | V | `boost` | `^JetEngineConfigData#\d+\.Boost\.ForwardStrength$` boost v |
+  | V | `boosttime` | `^JetEngineConfigData#\d+\.Boost\.DissipationTime$` mulpos v |
+  | G | `mag` | `\.MagazineCapacity$` mag v |
+  | G | `rof` | `^FiringFunctionData#\d+\.FireLogic\.(RateOfFire|RateOfFireForBurst)$` set v |
+  | G | `reload` (v > 0) | `^FiringFunctionData#\d+\..*\.(ReloadTime|ReloadTimeBulletsLeft|ReloadTimerArray\[\d+\])$` mulpos 1/v |
+  | G | `bolt` (v > 0) | `\.BoltAction\.(BoltActionTime|BoltActionDelay)$` mulpos 1/v |
+  | G | `heat` | v == 0: `\.OverHeat\.HeatPerBullet$` set 0; v > 0: то же mulpos 1/v |
+  | G | `cool` | `\.OverHeat\.HeatDropPerSecond$` mulpos v |
+  | G | `penalty` | `\.OverHeat\.OverHeatPenaltyTime$` mul v |
+  | G | `speed` (v > 0) | `\.InitialSpeed\.z$` mulpos v |
+  | G | `damage` | всем файлам строки **и** всем файлам из `Projectiles(am, asset)`: `^VeniceExplosionEntityData#\d+\.BlastDamage$` mul v; `^(BulletEntityData|MissileEntityData|GrenadeEntityData)#\d+\..*(StartDamage|EndDamage)$` mul v; `^(MissileEntityData|GrenadeEntityData)#\d+\.Damage$` mul v |
+  | G | `radius` (v > 0) | файлам строки и файлам из `Projectiles(am, asset)`: только объекты взрыва с уроном. Взять `Values(am, file)`, найти ключи `^VeniceExplosionEntityData#(\d+)\.BlastDamage$` со значением > 0 и для каждого номера N добавить `^VeniceExplosionEntityData#N\.(BlastRadius|InnerBlastRadius|ShockwaveRadius)$` mulpos v |
+  | E | `cooldown` | `^FiringFunctionData#\d+\..*\.ReloadTime$` setpos v |
+  | E | `charges` | `\.MagazineCapacity$` mag v |
+  | P | `turn` | `^WingPhysicsData#\d+\.FlapLift$` mul v |
+
+  Ошибка в строке — как сейчас: `skipped line: ...` и дальше.
+- Не трогать: `Weapons.cs`, `VehiclesCatalog.cs`, `install.ps1`, меню.
+- Проверка (PowerShell, из корня репозитория; `$g` — папка игры, её даст главная сессия):
+  ```powershell
+  $run="$env:USERPROFILE\Downloads\BF1-tools\run"; $fw="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $t="$env:TEMP\bf1veh"; New-Item -ItemType Directory -Force $t | Out-Null
+  $refs=@("$run\FrostyCore.dll","$run\FrostySdk.dll","$run\FrostyModSupport.dll","$run\FrostyControls.dll","$fw\System.Core.dll","$fw\Microsoft.CSharp.dll","$fw\WPF\WindowsBase.dll","$fw\WPF\PresentationCore.dll","$fw\WPF\PresentationFramework.dll","$fw\System.Xaml.dll") | % { "/reference:$_" }
+  & "$fw\csc.exe" /nologo /codepage:65001 /target:exe /platform:x64 "/out:$t\Vehicles.exe" $refs BF1-Bots-Extra\files\Vehicles.cs
+  "V`tGameplay/Vehicles/GBR_MarkV/GBR_MarkV`thp=2000`tpower=1.5`ngear=" | Out-Null
+  [IO.File]::WriteAllLines("$t\v.txt", [string[]]@("V`tGameplay/Vehicles/GBR_MarkV/GBR_MarkV`thp=2000`tpower=1.5","G`tGameplay/Vehicles/common/WeaponData/MarkV/GBR_MarkV_Sponson_Firing`treload=2`tdamage=2","E`tGameplay/Vehicles/common/EquipmentData/Vehicle_Equipment_1_TrackRepair_Trigger`tcooldown=5"))
+  Push-Location $run; & "$t\Vehicles.exe" $run $g "$t\v.txt" "$t\v.fbmod"; Pop-Location
+  ```
+  Ожидается: компиляция без ошибок; в выводе три файла с `N values`, строк `skipped`, `error`, `slow search` нет; последняя строка `vehicle mod: 3 files`.
+- Готово, когда: ожидаемый вывод получен.
+
+## [ ] Т2. Окно редактора
+- Файл: `BF1-Bots-Extra/files/VehiclesMenu.cs` (создать по образцу `files/WeaponsMenu.cs`: те же `DarkWindow`, `GrowStack`, `Ui.*`, `Dialog`, та же палитра, тот же стиль кода и проверки клеток). Данные брать из `VehicleCatalog` (`files/VehiclesCatalog.cs`).
+- `internal sealed class VehicleSettings`: `Load(string files)`, `Save(string files)`, `bool Empty`, `static string Signature(string files)` (как у `WeaponSettings`, по строкам `V G E P`), `int Count(string kind)` (сколько строк вида `"V"`, `"G"`, `"E"`, `"P"` с хотя бы одним значением). Хранит словарь `"V|<assets>"` → (ключ → значение), регистр ключей не важен. `Save` пишет строки в порядке каталога: Vehicles, Guns, Abilities, Wings; файл `vehicles.txt` в папке `files`, `UTF8Encoding(false)`.
+- `internal sealed class VehiclesWindow : DarkWindow`, конструктор `(string files, int language)`, метод `ShowTab(int index)`. Заголовок: «Настройки техники» / "Vehicle settings" / «Ajustes de vehículos». Ширина тела 1282, как у оружия. Четыре вкладки:
+  1. **Машины** / Vehicles / Vehículos. Сверху список «Класс:» (Все + `VehicleCatalog.Groups`), таблица `VehicleCatalog.Vehicles`. Колонки (ключ, заголовок ru / en / es, включена когда):
+     - имя
+     - `hp` ХП / Health / Vida — всегда
+     - `parts` Узлы × / Parts × / Piezas × — `Parts`
+     - `repair` Починка × / Repair × / Reparación × — всегда
+     - `regen` Самолечение, ХП/с / Self heal, HP/s / Autocura, PV/s — всегда
+     - `power` Мощность × / Power × / Potencia × — `Power`
+     - `gear` Максималка × / Top speed × / Vel. máx. × — `Gear`
+     - `turn` Поворот × / Steering × / Giro × — `Turn`
+     - `turret` Башня × / Turret × / Torreta × — `Turret`
+     - `boost` Форсаж: сила × / Boost power × / Turbo: fuerza × — `Boost`
+     - `boosttime` Форсаж: время × / Boost time × / Turbo: tiempo × — `Boost`
+     - `crash` Урон от ударов × / Crash damage × / Daño por choques × — `Crash`
+  2. **Оружие техники** / Vehicle weapons / Armas de vehículos. Тот же список классов, таблица `VehicleCatalog.Guns`. Колонки: имя (ширина 230) | У кого / Used by / Lo usan (текст `Users[language]`, обрезается многоточием, полный в ToolTip, ширина 160) | `mag` Магазин — `Magazine != ""` | `rof` Выстр./мин — всегда | `reload` Перезарядка × — `Reload != ""` | `bolt` Затвор × — `Bolt` | `heat` Перегрев × — `Shots != ""` | `cool` Остывание × — `Shots != ""` | `penalty` Штраф перегрева × — `Shots != ""` | `damage` Урон × — `Damage` | `radius` Радиус взрыва × — `Blast` | `speed` Скорость снаряда × — `Damage`. (en/es перевести самому так же коротко.)
+  3. **Способности** / Abilities / Habilidades. Без списка классов. `VehicleCatalog.Abilities`: имя (260) | У кого (600) | `cooldown` Кулдаун, с (130) | `charges` Зарядов (130).
+  4. **Маневренность самолётов** / Plane handling / Manejo de aviones. `VehicleCatalog.Wings`: имя (300) | `turn` Поворот × (130). Под таблицей подсказка: «Крылья у самолётов общие на класс: число действует сразу на все самолёты строки.»
+- Над таблицами подсказка `Ui.Note` (своя на вкладку 1 и 2):
+  - 1: «Пустая клетка — как в игре. ХП и самолечение пишутся числом, остальное множителем: ×2 — вдвое больше, ×0,5 — вдвое меньше. Башня: ×2 — вдвое быстрее. Урон от ударов: 0 — не бьётся.»
+  - 2: «Пустая клетка — как в игре. Перезарядка и затвор: ×2 — вдвое быстрее. Перегрев: ×2 — вдвое больше выстрелов до перегрева, 0 — без перегрева. Одно оружие может стоять на нескольких машинах: смотрите «У кого».»
+- Значения в игре — в ToolTip клетки («В игре: 1000»): hp → `Health`, regen → `Regen`, mag → `Magazine`, rof → `Rate`, reload → `Reload` + « с», heat → «≈ » + `Shots` + « выстрелов до перегрева», cool → `Cool`, penalty → `Penalty` + « с», cooldown → `Cooldown` + « с», charges → `Charges`; у остальных «×1».
+- Границы ввода (как `CheckValue`, запятая и точка): `hp` 1..10000000 целое; `regen` 0..100000; `mag` 1..1000 целое; `rof` 1..3000 целое; `charges` 1..100 целое; `cooldown` 0.5..600; `reload`, `bolt`, `cool` 0.1..10; `power`, `gear`, `turn`, `turret`, `boost`, `boosttime`, `speed`, `radius` 0.1..5; `parts`, `repair` 0.1..20; `heat`, `penalty`, `damage`, `crash` 0..10.
+- Кнопки внизу как у оружия: «Сбросить всё» (вопрос через `Dialog`), «Сохранить», «Отмена»; красная клетка не даёт сохранить. Переключение класса не теряет введённое.
+- Не трогать: остальные `.cs`, `START.bat`.
+- Проверка: `powershell -NoProfile -Command "& $env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:library /out:$env:TEMP\bf1vehui.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationFramework.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Xaml.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll BF1-Bots-Extra\files\Ui.cs BF1-Bots-Extra\files\Menu.cs BF1-Bots-Extra\files\Servers.cs BF1-Bots-Extra\files\Behaviour.cs BF1-Bots-Extra\files\WeaponsMenu.cs BF1-Bots-Extra\files\VehiclesCatalog.cs BF1-Bots-Extra\files\VehiclesMenu.cs"` — без ошибок (пустой вывод).
+- Готово, когда: компилируется.
+
+## [ ] Т3. Кнопка в меню
+- Файлы: `BF1-Bots-Extra/files/Menu.cs`, `BF1-Bots-Extra/START.bat` (изменить)
+- Шаги: 1) в `START.bat` в строку `csc` после `"%DIR%\WeaponsMenu.cs"` добавить `"%DIR%\VehiclesCatalog.cs" "%DIR%\VehiclesMenu.cs"` (концы строк файла CRLF сохранить). 2) В `Menu.cs` в карточку «Техника» (комментарий `// Vehicles` в конструкторе `SettingsWindow`) добавить последней строкой кнопку `T("Настроить технику…", "Vehicle settings…", "Ajustar vehículos…")` и под ней `vehiclesNote`, в точности как `weaponSettings`/`weaponsNote` в карточке «Оружие»; метод `Vehicles()` по образцу `Weapons()`, открывает `VehiclesWindow`. 3) В `Changed()` заполнить `vehiclesNote`: пусто в настройках — «всё как в игре», иначе «изменено: машин N, оружия N, способностей N, крыльев N» (нулевые части не показывать; en/es так же). 4) В `Options`: поле `public string Vehicles = "";` рядом с `Weapons`; в `Wanted` в конец добавить `+ (Vehicles.Length > 0 ? ",v" + Vehicles : "")`; в `CurrentOptions()` `Vehicles = VehicleSettings.Signature(files)`; в `PlayServer` рядом с `options.Weapons = ...` строку `options.Vehicles = VehicleSettings.Signature(files);`. 5) В `Program.Main` ветка `--screenshot-vehicles` по образцу `--screenshot-weapons`.
+- Не трогать: остальное поведение меню.
+- Проверка: та же строка `csc`, что в `START.bat`, но с `%DIR%` = `BF1-Bots-Extra\files` и `/out:$env:TEMP\bf1menu.exe` — без ошибок.
+- Готово, когда: компилируется.
+
+## [ ] Т4. Установщик и архив
+- Файлы: `BF1-Bots-Extra/files/install.ps1`, `tools/scripts/makezip.py`, `.gitignore` (изменить)
+- Шаги: 1) `install.ps1`, в `$texts` во все три языка: `vehicles` / `vehiclesFailed` («Собираю настройки техники...» / «не удалось собрать настройки техники (см. строки выше)»; "Building the vehicle settings..." / "could not build the vehicle settings (see the lines above)"; "Preparando los ajustes de vehículos..." / "no se pudieron preparar los ajustes de vehículos (mira las líneas de arriba)"). 2) Перед комментарием `# The Juggernaut is built below`: `$vehiclesFile` = `files\vehicles.txt`, `$vehiclesMod = 'BF1-Bots-Extra-Vehicles.fbmod'`, `$customVehicles` = файл есть и в нём есть строка `^[VGEP]\t`; если да — `$mods += $vehiclesMod`, если нет — удалить старый `mods\$vehiclesMod` (`-ErrorAction SilentlyContinue`). 3) Сразу после блока `if ($customWeapons -or $freeTankRifle) { ... }` сборки оружия (внутри `if ($mods.Count -gt 0)`) такой же блок сборки техники: ключ `work\Vehicles.key`, входы `@($common) + @("source <сумма Vehicles.cs>", "settings <сумма vehicles.txt>")`, компиляция `work\Vehicles.exe`, аргументы `$Frosty $Game $vehiclesFile $vehiclesModPath`, те же `Get-Ready` / `Save-Ready` / проверка `^(skipped|error)` / выброс из `$mods`, если файла мода нет. Базового мода и `rifle` нет. 4) `makezip.py`: добавить в `names` `files/VehiclesMenu.cs`, `files/VehiclesCatalog.cs`, `files/Vehicles.cs`; в список исключённых модов — `BF1-Bots-Extra-Vehicles.fbmod`. 5) `.gitignore`: рядом с `weapons.txt` добавить `BF1-Bots-Extra/files/vehicles.txt`, рядом с модом оружия `BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Vehicles.fbmod`.
+- Не трогать: остальные моды и их порядок. `install.ps1` сохранён с BOM, кодировку не менять. Сам установщик не запускать.
+- Проверка: `powershell -NoProfile -Command "$e=$null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path BF1-Bots-Extra\files\install.ps1),[ref]$null,[ref]$e); $e.Count"` → `0`; `python -c "import ast,io; ast.parse(io.open('tools/scripts/makezip.py',encoding='utf-8').read())"` → пусто.
+- Готово, когда: обе проверки проходят.
+
+## [ ] Т5. Проверка целиком (главная сессия)
+- Мод со всеми строками каталога сразу: ни одного `skipped` / `slow search`, `StructDiff` без расхождений, значения перечитаны из мода.
+- Снимки четырёх вкладок окна и главного меню.
+- Пробная установка (`install.ps1 -DryRun`) в копии папки мода: `check ok`.
+- В игре проверяет пользователь: пока не подтвердил — «не проверено в игре».
