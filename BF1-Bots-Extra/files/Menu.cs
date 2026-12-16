@@ -42,6 +42,11 @@ internal static class Program {
                 if (args.Length > 2) weapons.ShowTab(int.Parse(args[2]));
                 shot = weapons;
             }
+            if (args[0] == "--screenshot-vehicles") {
+                VehiclesWindow vehicles = new VehiclesWindow(files, 0);
+                if (args.Length > 2) vehicles.ShowTab(int.Parse(args[2]));
+                shot = vehicles;
+            }
             Ui.Snapshot(shot, args[1]);
             return;
         }
@@ -65,7 +70,7 @@ internal sealed class SettingsWindow : DarkWindow {
     CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, quick;
     TextBox game;
     Border statusBox;
-    TextBlock status, weaponsNote;
+    TextBlock status, weaponsNote, vehiclesNote;
     Button behaviour;
 
     // Russian, English, Spanish.
@@ -167,10 +172,16 @@ internal sealed class SettingsWindow : DarkWindow {
             loading = before;
         });
         sinai.SelectionChanged += (s, e) => Changed();
+        Button vehicleSettings = Press(T("Настроить технику…", "Vehicle settings…", "Ajustar vehículos…"), Vehicles);
+        vehicleSettings.HorizontalAlignment = HorizontalAlignment.Left;
+        vehicleSettings.Margin = new Thickness(0, 10, 0, 6);
+        vehicleSettings.MinWidth = 190;
+        vehiclesNote = Ui.Note("");
         Border vehicles = Card(T("Техника", "Vehicles", "Vehículos"), Ui.Stack(
             Ui.Margin(Caption(Ui.Label(""), T("Синай, Захват: больше техники", "Sinai Conquest: more vehicles", "Sinaí Conquista: más vehículos")), 0, 0, 0, 8),
             sinai,
-            Ui.Margin(Caption(Ui.Note(""), T("Только эта карта и режим. Другие карты как в игре.", "Only this map and mode. Other maps as in the game.", "Solo este mapa y modo. Otros mapas como el juego.")), 0, 10, 0, 0)));
+            Ui.Margin(Caption(Ui.Note(""), T("Только эта карта и режим. Другие карты как в игре.", "Only this map and mode. Other maps as in the game.", "Solo este mapa y modo. Otros mapas como el juego.")), 0, 10, 0, 0),
+            vehicleSettings, vehiclesNote));
 
         // Elite classes
         kits = Check("kits", true, T("Больше наборов, возвращаются через минуту", "More kits, they return after a minute", "Más equipos, vuelven al cabo de un minuto"));
@@ -326,7 +337,7 @@ internal sealed class SettingsWindow : DarkWindow {
     internal Options CurrentOptions() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Respawn, Score = Score, Weather = Weather,
-            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files)
+            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files), Vehicles = VehicleSettings.Signature(files)
         };
     }
 
@@ -359,6 +370,16 @@ internal sealed class SettingsWindow : DarkWindow {
             : Say(T("изменено: стволов ", "changed: guns ", "cambiado: armas ")) + chosen.Weapons.Count + Say(T(", прицелов ", ", sights ", ", miras ")) + chosen.Zooms.Count
               + (chosen.Flame.Length > 0 ? Say(T(", огнемёт", ", flamethrower", ", lanzallamas")) : "")
               + (chosen.Artillery.Any(a => a.Length > 0) ? Say(T(", артобстрел", ", artillery", ", artillería")) : "");
+        VehicleSettings vehicleChosen = VehicleSettings.Load(files);
+        if (vehicleChosen.Empty) vehiclesNote.Text = Say(T("всё как в игре", "all as in the game", "todo como el juego"));
+        else {
+            var parts = new List<string>();
+            if (vehicleChosen.Count("V") > 0) parts.Add(Say(T("машин ", "vehicles ", "vehículos ")) + vehicleChosen.Count("V"));
+            if (vehicleChosen.Count("G") > 0) parts.Add(Say(T("оружия ", "guns ", "armas ")) + vehicleChosen.Count("G"));
+            if (vehicleChosen.Count("E") > 0) parts.Add(Say(T("способностей ", "abilities ", "habilidades ")) + vehicleChosen.Count("E"));
+            if (vehicleChosen.Count("P") > 0) parts.Add(Say(T("крыльев ", "wings ", "alas ")) + vehicleChosen.Count("P"));
+            vehiclesNote.Text = Say(T("изменено: ", "changed: ", "cambiado: ")) + string.Join(", ", parts.ToArray());
+        }
         bool ready = Installed;
         status.Text = ready
             ? "✔  " + Say(T("Готово: можно играть.", "Ready: you can play.", "Listo: puedes jugar."))
@@ -543,6 +564,7 @@ internal sealed class SettingsWindow : DarkWindow {
         if (NewBotMod(game.Text)) options.EliteBots = false;
         // Weapon settings are the same for every server: they are part of what has to be built.
         options.Weapons = WeaponSettings.Signature(files);
+        options.Vehicles = VehicleSettings.Signature(files);
         string pack = Pack;
         if (options.NeedsMods && !(Read("installed", "") == options.Wanted && Built(Pack))) {
             pack = Pack + "_" + options.Code;
@@ -587,6 +609,11 @@ internal sealed class SettingsWindow : DarkWindow {
 
     void Weapons() {
         WeaponsWindow window = new WeaponsWindow(files, language) { Owner = this };
+        if (window.ShowDialog() == true) Changed();
+    }
+
+    void Vehicles() {
+        VehiclesWindow window = new VehiclesWindow(files, language) { Owner = this };
         if (window.ShowDialog() == true) Changed();
     }
 
@@ -733,11 +760,12 @@ internal sealed class Options {
     public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
     // Fingerprint of files\weapons.txt, "" when the weapons are as in the game. Not stored with a server.
     public string Weapons = "";
+    public string Vehicles = "";
 
     static string YN(bool on) { return on ? "y" : "n"; }
 
     // What has to be built into the game folder. Respawn, score and weather are not part of it: they are passed at start.
-    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : ""); } }
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : "") + (Vehicles.Length > 0 ? ",v" + Vehicles : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
     public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",jugg", "j").Replace(",", ""); } }

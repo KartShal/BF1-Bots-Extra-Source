@@ -819,7 +819,7 @@ P	<файлы крыльев a;b>	turn=1.5
   Ожидается: компиляция без ошибок; в выводе три файла с `N values`, строк `skipped`, `error`, `slow search` нет; последняя строка `vehicle mod: 3 files`.
 - Готово, когда: ожидаемый вывод получен.
 
-## [ ] Т2. Окно редактора
+## [x] Т2. Окно редактора
 - Файл: `BF1-Bots-Extra/files/VehiclesMenu.cs` (создать по образцу `files/WeaponsMenu.cs`: те же `DarkWindow`, `GrowStack`, `Ui.*`, `Dialog`, та же палитра, тот же стиль кода и проверки клеток). Данные брать из `VehicleCatalog` (`files/VehiclesCatalog.cs`).
 - `internal sealed class VehicleSettings`: `Load(string files)`, `Save(string files)`, `bool Empty`, `static string Signature(string files)` (как у `WeaponSettings`, по строкам `V G E P`), `int Count(string kind)` (сколько строк вида `"V"`, `"G"`, `"E"`, `"P"` с хотя бы одним значением). Хранит словарь `"V|<assets>"` → (ключ → значение), регистр ключей не важен. `Save` пишет строки в порядке каталога: Vehicles, Guns, Abilities, Wings; файл `vehicles.txt` в папке `files`, `UTF8Encoding(false)`.
 - `internal sealed class VehiclesWindow : DarkWindow`, конструктор `(string files, int language)`, метод `ShowTab(int index)`. Заголовок: «Настройки техники» / "Vehicle settings" / «Ajustes de vehículos». Ширина тела 1282, как у оружия. Четыре вкладки:
@@ -849,7 +849,7 @@ P	<файлы крыльев a;b>	turn=1.5
 - Проверка: `powershell -NoProfile -Command "& $env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:library /out:$env:TEMP\bf1vehui.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationFramework.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll /reference:$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Xaml.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll BF1-Bots-Extra\files\Ui.cs BF1-Bots-Extra\files\Menu.cs BF1-Bots-Extra\files\Servers.cs BF1-Bots-Extra\files\Behaviour.cs BF1-Bots-Extra\files\WeaponsMenu.cs BF1-Bots-Extra\files\VehiclesCatalog.cs BF1-Bots-Extra\files\VehiclesMenu.cs"` — без ошибок (пустой вывод).
 - Готово, когда: компилируется.
 
-## [ ] Т3. Кнопка в меню
+## [x] Т3. Кнопка в меню
 - Файлы: `BF1-Bots-Extra/files/Menu.cs`, `BF1-Bots-Extra/START.bat` (изменить)
 - Шаги: 1) в `START.bat` в строку `csc` после `"%DIR%\WeaponsMenu.cs"` добавить `"%DIR%\VehiclesCatalog.cs" "%DIR%\VehiclesMenu.cs"` (концы строк файла CRLF сохранить). 2) В `Menu.cs` в карточку «Техника» (комментарий `// Vehicles` в конструкторе `SettingsWindow`) добавить последней строкой кнопку `T("Настроить технику…", "Vehicle settings…", "Ajustar vehículos…")` и под ней `vehiclesNote`, в точности как `weaponSettings`/`weaponsNote` в карточке «Оружие»; метод `Vehicles()` по образцу `Weapons()`, открывает `VehiclesWindow`. 3) В `Changed()` заполнить `vehiclesNote`: пусто в настройках — «всё как в игре», иначе «изменено: машин N, оружия N, способностей N, крыльев N» (нулевые части не показывать; en/es так же). 4) В `Options`: поле `public string Vehicles = "";` рядом с `Weapons`; в `Wanted` в конец добавить `+ (Vehicles.Length > 0 ? ",v" + Vehicles : "")`; в `CurrentOptions()` `Vehicles = VehicleSettings.Signature(files)`; в `PlayServer` рядом с `options.Weapons = ...` строку `options.Vehicles = VehicleSettings.Signature(files);`. 5) В `Program.Main` ветка `--screenshot-vehicles` по образцу `--screenshot-weapons`.
 - Не трогать: остальное поведение меню.
