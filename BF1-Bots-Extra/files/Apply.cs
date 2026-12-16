@@ -3,15 +3,17 @@
 // "--check" only loads everything and writes nothing into the game folder.
 // Exit code 3 = Frosty could not create symbolic links ("symbolic links could not be created"); other failures are 1.
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Frosty.Core;
 using Frosty.Core.Mod;
@@ -63,25 +65,98 @@ internal sealed class Logger : ILogger {
     public void LogError(string text, params object[] args) { Console.WriteLine("error: " + text); }
 }
 
+// One link that Frosty should have made in ModData: Dest is the new link, Source is what it points to.
+internal sealed class MissingLink {
+    public string Dest;
+    public string Source;
+    public bool Folder;
+}
+
 internal static class Tool {
     static bool linksFailed;
 
-    // Collects the text of all TextBlock and TextBox controls in the dialog, in visual-tree order.
-    static string DialogText(DependencyObject node) {
-        StringBuilder sb = new StringBuilder();
-        CollectText(node, sb);
-        return sb.ToString().Trim();
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    static extern bool CreateSymbolicLinkW(string link, string target, int flags);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    static extern bool CreateHardLinkW(string link, string target, IntPtr security);
+
+    // Text of the Frosty dialog (its Text property, not the title).
+    static string DialogText(Window w) {
+        return ((w.GetValue(Frosty.Controls.FrostyMessageBox.TextProperty) as string) ?? "").Replace("\r\n", " ").Trim();
     }
 
-    static void CollectText(DependencyObject node, StringBuilder sb) {
-        string text = null;
-        TextBlock block = node as TextBlock;
-        TextBox box = node as TextBox;
-        if (block != null) text = block.Text;
-        else if (box != null) text = box.Text;
-        if (!string.IsNullOrEmpty(text)) sb.Append(text).Append(' ');
-        int count = VisualTreeHelper.GetChildrenCount(node);
-        for (int i = 0; i < count; i++) CollectText(VisualTreeHelper.GetChild(node, i), sb);
+    // Links that Frosty should have made in ModData\<pack>: Data, Update and the unchanged .cas files of Patch.
+    // Update is listed even when the game has none: Frosty makes that link too and checks it.
+    internal static List<MissingLink> MissingBase(string game, string data) {
+        List<MissingLink> list = new List<MissingLink>();
+        foreach (string folder in new[] { "Data", "Update" }) {
+            string dest = Path.Combine(data, folder);
+            if (!Directory.Exists(dest)) list.Add(new MissingLink { Dest = dest, Source = game + folder, Folder = true });
+        }
+        string patch = game + "Patch";
+        if (Directory.Exists(patch)) {
+            foreach (string cas in Directory.GetFiles(patch, "*.cas", SearchOption.AllDirectories)) {
+                string dest = Path.Combine(data, "Patch", cas.Substring(patch.Length).TrimStart('\\'));
+                if (!File.Exists(dest)) list.Add(new MissingLink { Dest = dest, Source = cas, Folder = false });
+            }
+        }
+        return list;
+    }
+
+    // Superbundle .toc and .sb files that Frosty should have linked into ModData\<pack>\Patch.
+    internal static List<MissingLink> MissingBundles(FileSystem files, string data) {
+        List<MissingLink> list = new List<MissingLink>();
+        foreach (string name in files.SuperBundles) {
+            foreach (string ext in new[] { ".toc", ".sb" }) {
+                string source = files.ResolvePath(name + ext);
+                if (string.IsNullOrEmpty(source) || !File.Exists(source)) continue;
+                string dest = Path.Combine(data, "Patch", name.Replace('/', '\\') + ext);
+                if (!File.Exists(dest)) list.Add(new MissingLink { Dest = dest, Source = source, Folder = false });
+            }
+        }
+        return list;
+    }
+
+    static bool Exists(MissingLink link) {
+        return link.Folder ? Directory.Exists(link.Dest) : File.Exists(link.Dest);
+    }
+
+    // Hard link (file) and junction (folder) need no administrator rights and point to the same files of the game.
+    static void MakeJunction(string dest, string source) {
+        ProcessStartInfo info = new ProcessStartInfo("cmd.exe", "/D /S /C \"mklink /J \"" + dest + "\" \"" + source + "\"\"");
+        info.UseShellExecute = false;
+        info.CreateNoWindow = true;
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardError = true;
+        using (Process p = Process.Start(info)) {
+            p.StandardOutput.ReadToEnd();
+            p.StandardError.ReadToEnd();
+            p.WaitForExit();
+        }
+    }
+
+    // Makes the links; returns false at the first link that could not be made by either way.
+    internal static bool MakeLinks(List<MissingLink> links) {
+        int fallback = 0;
+        foreach (MissingLink link in links) {
+            Directory.CreateDirectory(Path.GetDirectoryName(link.Dest));
+            CreateSymbolicLinkW(link.Dest, link.Source, link.Folder ? 1 : 0);
+            int error = Marshal.GetLastWin32Error();
+            if (!Exists(link)) {
+                if (link.Folder) MakeJunction(link.Dest, link.Source);
+                else CreateHardLinkW(link.Dest, link.Source, IntPtr.Zero);
+                if (!Exists(link)) {
+                    Console.WriteLine("link failed: {0} (symbolic link error {1}, {2})", link.Dest, error, new Win32Exception(error).Message);
+                    return false;
+                }
+                fallback++;
+            }
+        }
+        Console.WriteLine("links made by the installer: {0} ({1} without symbolic links)", links.Count, fallback);
+        return true;
     }
 
     internal static int Run(string[] args) {
@@ -99,6 +174,11 @@ internal static class Tool {
                 string said = DialogText(w);
                 Console.WriteLine("Frosty dialog: " + (said.Length > 0 ? said : w.Title));
                 if (said.IndexOf("symbolic links could not be created", StringComparison.OrdinalIgnoreCase) >= 0) linksFailed = true;
+                // First attempt of Frosty failed: make the links here, Frosty tries again and checks them.
+                if (said.IndexOf("needs to generate symbolic links", StringComparison.OrdinalIgnoreCase) >= 0) {
+                    try { MakeLinks(MissingBase(game, Path.Combine(game, "ModData", pack))); }
+                    catch (Exception ex) { Console.WriteLine("link failed: " + ex.Message); }
+                }
                 w.Close();
             }
         };
@@ -143,7 +223,7 @@ internal static class Tool {
             // Compile the executor methods now, so a missing dependency shows up before anything is written.
             foreach (MethodInfo m in typeof(FrostyModExecutor).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 if (!m.IsGenericMethodDefinition && !m.IsAbstract) RuntimeHelpers.PrepareMethod(m.MethodHandle);
-            Frosty.Controls.FrostyMessageBox.Show("check", "check");
+            Frosty.Controls.FrostyMessageBox.Show("check of the dialog text", "check");
             Console.WriteLine("check ok");
             return 0;
         }
@@ -159,6 +239,9 @@ internal static class Tool {
         }
 
         string data = Path.Combine(game, "ModData", pack);
+        // Frosty makes the superbundle links last and does not check them: make the missing ones here.
+        List<MissingLink> bundles = MissingBundles(App.FileSystem, data);
+        if (bundles.Count > 0 && !MakeLinks(bundles)) return 3;
         if (!Directory.Exists(data) || !File.Exists(Path.Combine(data, "Patch", "layout.toc"))) throw new InvalidDataException("ModData is incomplete: " + data);
         Console.WriteLine("ModData ready: " + data);
         return 0;
