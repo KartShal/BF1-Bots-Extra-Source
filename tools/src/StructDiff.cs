@@ -124,6 +124,8 @@ internal static class Tool {
             // A file the mod adds has no game original; a handler resource (added text) holds no EBX.
             if (entry == null) { Note("file added by the mod (no game original)", file.Name); continue; }
             if (file.HasHandler) { Note("handler resource (not EBX)", file.Name); continue; }
+            // A game asset the mod only adds to a bundle holds no data of its own.
+            if (file.ResourceIndex < 0) { Note("bundle reference only (no data)", file.Name); continue; }
             byte[] original, changed;
             using (Stream s = App.AssetManager.GetEbxStream(entry))
             using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); original = copy.ToArray(); }

@@ -13,6 +13,10 @@ BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Weapons.fbmod
 BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Vehicles.fbmod
 BF1-Bots-Extra/files/mods/BF1-Bot-Elite-Deploy.fbmod
 BF1-Bots-Extra/files/mods/BF1-Juggernaut.fbmod
+# Someone else's weapon, cut out for a trial (extract-port.py): never in git or archives
+BF1-Bots-Extra/files/mods/BF1-ZK383-Ribeyrolles.fbmod
+BF1-Bots-Extra/files/mods/BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod
+BF1-Bots-Extra/files/mods/BF1-SW-AmiensOnly.fbmod
 
 # Never here: the bot mod, game files, EA login (config.txt), game logs
 config.txt
@@ -29,3 +33,6 @@ _FUCK_EA_App.reg
 
 # This PC's paths, read by Claude Code next to CLAUDE.md
 CLAUDE.local.md
+
+# Animations taken from someone else's mod (made by AntMaps @pack)
+*.anim
