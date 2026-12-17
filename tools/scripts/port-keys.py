@@ -2,6 +2,7 @@
 
 Usage: python -I port-keys.py <src.fbmod without the maps> <port-weapons.txt> <out.fbmod> <title> <liblz4.dll>
   port-weapons.txt   the same file as for ant-slots.py: in each blueprint the donor's animation keys become the new ones
+                     and the parts tied to the donor's unlock (the optic in first person) are tied to the new unlock
 The changed game unlocks are left out, so the original weapons stay as they are. The new unlocks come from ExportPortWeapon.exe.
 Everything else is copied byte for byte. The file format: extract-port.py, docs/PORTED-WEAPONS.md.
 """
@@ -70,19 +71,31 @@ def pack(plain):
     return b''.join(out)
 
 
+def root_guid(plain):
+    """The root object's guid: the first 16 bytes of the data, right after the strings."""
+    at = struct.unpack_from('<I', plain, 4)[0] + struct.unpack_from('<I', plain, 28)[0]
+    return plain[at:at + 16]
+
+
 def main():
     src, spec, target, title, dll = sys.argv[1:6]
     lz4 = ctypes.CDLL(dll)
-    blueprints, unlocks = {}, set()
+    blueprints, unlocks, owners, parts = {}, {}, {}, {}
     for line in open(spec, encoding='utf-8'):
         f = line.split('#')[0].split()
         if f:
             blueprints[f[7].lower()] = [uuid.UUID(k + '-0000-000000000000').bytes_le for k in f[2:6]]
-            unlocks.add(f[8].lower())
+            # The same guid as in ExportPortWeapon.cs (UnlockRoot).
+            unlocks[f[8].lower()] = (f[6], uuid.UUID(hashlib.md5(('bf1-extra/%s/unlock-root' % f[6]).encode()).hexdigest()).bytes_le)
     d = open(src, 'rb').read()
     table, count = struct.unpack_from('<q', d, 12)[0], struct.unpack_from('<i', d, 20)[0]
     data_at = table + 16 * count
     body, blobs, n, dropped, changed = bytearray(), [], 0, 0, 0
+    for t, idx, name, rec, _sha in records(d[:table]):
+        if t == 1 and name.lower() in unlocks:
+            off, size = struct.unpack_from('<qq', d, table + 16 * idx)
+            owners[root_guid(unpack(lz4, d[data_at + off:data_at + off + size]))] = unlocks[name.lower()]
+    assert len(owners) == len(unlocks)
     for t, idx, name, rec, sha_at in records(d[:table]):
         if t == 1 and name.lower() in unlocks:
             dropped += 1
@@ -91,17 +104,22 @@ def main():
         if idx != -1:
             off, size = struct.unpack_from('<qq', d, table + 16 * idx)
             blob = d[data_at + off:data_at + off + size]
+            before = plain = unpack(lz4, blob) if t == 1 else b''
+            for old, (gun, new) in owners.items():
+                if old in plain:
+                    parts.setdefault(gun, []).append((name, plain.count(old)))
+                    plain = plain.replace(old, new)
             if t == 1 and name.lower() in blueprints:
-                plain = unpack(lz4, blob)
                 old1, old3, new1, new3 = blueprints[name.lower()]
                 for old, new in ((old1, new1), (old3, new3)):
                     assert plain.count(old) == 1 and plain.count(new) == 0
                     plain = plain.replace(old, new)
+                changed += 1
+            if plain != before:
                 blob = pack(plain)
                 assert unpack(lz4, blob) == plain
                 assert struct.unpack_from('<q', rec, sha_at + 20)[0] == len(plain)
                 rec[sha_at:sha_at + 20] = hashlib.sha1(blob).digest()
-                changed += 1
             struct.pack_into('<i', rec, 1, len(blobs))
             blobs.append(blob)
         body += rec
@@ -124,6 +142,8 @@ def main():
         for b in blobs:
             o.write(b)
     records(bytes(head))
+    for gun, _new in unlocks.values():
+        print('tied to the new unlock:', gun, ', '.join('%s x%d' % x for x in parts.get(gun, [])) or 'nothing')
     print('written', target, 'records', n, 'blobs', len(blobs))
 
 
