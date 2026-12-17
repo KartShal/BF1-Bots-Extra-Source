@@ -35,6 +35,7 @@ $texts = @{
         vehiclesBuild = 'Собираю настройки техники...'; vehiclesBuildFailed = 'не удалось собрать настройки техники (см. строки выше)'
         juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
         anim = 'Добавляю анимации оружия на карты...'; animFailed = 'не удалось добавить анимации оружия на карты (см. строки выше)'
+        compress = 'Сжимаю профиль, чтобы он занимал меньше места...'; compressFailed = 'профиль не удалось сжать полностью: он займёт больше места, на игру это не влияет'
         partial = 'профиль создан не полностью'
         reused = 'Не менялось, беру готовое:'
         profileReused = 'Моды и игра не менялись, оставляю прежнюю установку.'
@@ -68,6 +69,7 @@ $texts = @{
         vehiclesBuild = 'Building the vehicle settings...'; vehiclesBuildFailed = 'could not build the vehicle settings (see the lines above)'
         juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
         anim = 'Adding the weapon animations to the maps...'; animFailed = 'could not add the weapon animations to the maps (see the lines above)'
+        compress = 'Compressing the profile to save disk space...'; compressFailed = 'the profile could not be fully compressed: it takes more space, the game is not affected'
         partial = 'the profile was not created completely'
         reused = 'Not changed, using the ready one:'
         profileReused = 'Mods and game not changed, keeping the previous install.'
@@ -101,6 +103,7 @@ $texts = @{
         vehiclesBuild = 'Preparando los ajustes de vehículos...'; vehiclesBuildFailed = 'no se pudieron preparar los ajustes de vehículos (mira las líneas de arriba)'
         juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
         anim = 'Añadiendo las animaciones de armas a los mapas...'; animFailed = 'no se pudieron añadir las animaciones de armas a los mapas (mira las líneas de arriba)'
+        compress = 'Comprimiendo el perfil para ahorrar espacio...'; compressFailed = 'no se pudo comprimir todo el perfil: ocupa más espacio, el juego no se ve afectado'
         partial = 'el perfil no se creó por completo'
         reused = 'Sin cambios, se usa el ya preparado:'
         profileReused = 'Mods y juego sin cambios, se mantiene la instalación anterior.'
@@ -148,6 +151,27 @@ function Remove-Profile($path) {
     if (Test-Path -LiteralPath "$path\Data") { Stop-Install "$($t.noLink) $path\Data" }
     cmd /c "rmdir /s /q `"$path`""
     if (Test-Path -LiteralPath $path) { Stop-Install "$($t.noRemove) $path" }
+}
+
+# Files of a profile that are its own (not links to the game files): they can be compressed. Hard and symbolic links are skipped.
+function Get-OwnFile($path) {
+    if (-not (Test-Path -LiteralPath "$path\Patch")) { return @() }
+    Get-ChildItem -LiteralPath "$path\Patch" -Recurse -File -Force | Where-Object {
+        (($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) -and ($_.LinkType -ne 'HardLink')
+    }
+}
+
+# Compresses the own files of a profile with the Windows compact.exe (LZX), 20 files per call. Returns $false if a call failed.
+function Compress-Profile($path) {
+    $paths = @(Get-OwnFile $path | ForEach-Object { $_.FullName })
+    $ok = $true
+    for ($i = 0; $i -lt $paths.Count; $i += 20) {
+        $last = [Math]::Min($i + 19, $paths.Count - 1)
+        $batch = @($paths[$i..$last])
+        & "$env:WINDIR\System32\compact.exe" /c /exe:lzx /i /q @batch | Out-Null
+        if ($LASTEXITCODE -ne 0) { $ok = $false }
+    }
+    return $ok
 }
 
 # SHA256 of a file, empty text if the file is not there.
@@ -460,6 +484,11 @@ if ($mods.Count -gt 0) {
 
     if (-not $DryRun) {
         if (-not (Test-Path -LiteralPath "$profileDir\Patch\layout.toc")) { Stop-Install $t.partial }
+        # A profile with weapon animations is compressed (also one that was kept). Failing to compress does not stop the install.
+        if (@($mods | Where-Object { Test-Path -LiteralPath ([IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim')) }).Count -gt 0) {
+            Write-Host $t.compress -ForegroundColor Cyan
+            if (-not (Compress-Profile $profileDir)) { Write-Host $t.compressFailed -ForegroundColor Yellow }
+        }
         if (-not $keep) { Save-Ready $profileKey "$profileDir\Patch\layout.toc" $profileInputs }
         if (-not (Test-Path -LiteralPath $crypt)) {
             Copy-Item -LiteralPath $frostyCrypt $crypt
