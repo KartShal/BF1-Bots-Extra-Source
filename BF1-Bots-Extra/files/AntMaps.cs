@@ -120,7 +120,9 @@ internal static class Tool {
         App.FileSystem.Initialize();
     }
 
+    // The maps, and the main menu: new weapons need their animation keys there too.
     static bool IsMapName(string name) {
+        if (name == "animations/antanimations/levels/frontend/frontend_win32_antstate") return true;
         return name.IndexOf("/levels/", StringComparison.Ordinal) >= 0
             && name.EndsWith("_win32_antstate", StringComparison.Ordinal)
             && name.IndexOf("mp_", StringComparison.Ordinal) >= 0;

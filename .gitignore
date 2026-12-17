@@ -19,6 +19,8 @@ BF1-Bots-Extra/files/mods/BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod
 BF1-Bots-Extra/files/mods/BF1-SW-AmiensOnly.fbmod
 BF1-Bots-Extra/files/mods/BF1-SevenWeapons-Small.fbmod
 BF1-Bots-Extra/files/mods/BF1-ZK383-Small.fbmod
+BF1-Bots-Extra/files/mods/BF1-ZK383-New.fbmod
+BF1-Bots-Extra/files/mods/BF1-ZK383-Menu.fbmod
 
 # Never here: the bot mod, game files, EA login (config.txt), game logs
 config.txt

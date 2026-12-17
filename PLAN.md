@@ -991,15 +991,35 @@ P	<файлы крыльев a;b>	turn=1.5
 
 Основание: `docs/PORTED-WEAPONS.md`, «Можно ли добавить эти пушки как новые». Сначала одна ZK-383, остальные шесть и меню после подтверждения в игре.
 
-## [ ] Н1. Анимации ZK-383 под своим номером (делает главная сессия: разбор формата)
-- Файл: `BF1-Bots-Extra/files/AntMaps.cs` или отдельный `tools/src/AntSlots.cs` (создать): из игрового `antstate` и мода собрать файл карты, где ZK-383 живёт под номером 104, а Ribeyrolles (84) полностью игровой.
-- Проверка: все 32 карты; номер 84 в 209 выборщиках равен игровому; номер 104 равен тому, что мод ставил в 84; записи разбираются до конца файла; таблица ключей по возрастанию; затем `AntMaps @pack` и `@test` (`32 of 32`).
+## [x] Н1. Анимации ZK-383 под своим номером (главная сессия)
+- `tools/scripts/ant-slots.py` + `tools/recipes/ant-zk383.txt`: ZK-383 под номером 104, Ribeyrolles (84) и остальные доноры полностью игровые, два новых ключа в таблице. Ключи добавлены и в файл главного меню (`frontend`), там они ведут на записи Ribeyrolles. `AntMaps.cs` теперь понимает и `frontend`.
+- Проверено: `verified 33 of 33`, `identical 33 of 33, deltas 633 MB`, `maps ready: 33 of 33`; `.anim` 5,9 МБ. В игре не проверено.
 
-## [ ] Н2. Мод ZK-383 как новое оружие
-- Файл: `tools/src/ExportPortWeapon.cs` (создать по образцу `ExportCustomWeapon.cs`): чертёж `ports/zk383/weapon` с двумя новыми ключами, новый `U_ZK383` со своим `Identifier`, 2 реестра, описание и название, автоматы штурмовика 12 сторон. `U_Ribeyrolles` не трогать.
-- Проверка: `verified`, `StructDiff`, `ModList` (нет `u_ribeyrolles`).
+## [x] Н2а. Файлы пушки с новыми ключами (главная сессия)
+- `tools/scripts/port-keys.py`: `BF1-ZK383-Small.fbmod` → `BF1-ZK383-New.fbmod` (в чертеже два новых ключа, `u_ribeyrolles` убран).
+
+## [x] Н2б. Новое оружие в меню, наборах и реестрах: `tools/src/ExportPortWeapon.cs`
+- Файл: `tools/src/ExportPortWeapon.cs` (создать копией `tools/src/ExportCustomWeapon.cs`, `namespace ExportPortWeapon`). Делает `BF1-ZK383-Menu.fbmod`: новый `U_*`, 2 реестра, 12 наборов штурмовика, описание в меню, название. Чертёж пушки НЕ создаёт: он лежит в `BF1-ZK383-New.fbmod`.
+- Запуск: `ExportPortWeapon.exe <run> <игра> <out.fbmod> <мод с изменённым U_Ribeyrolles> [earlier.fbmod ...]`; четвёртый аргумент это `BF1-ZK383-Small.fbmod`.
+- Постоянные (вместо постоянных C96):
+  - `SourceUnlock = "Xpack1/Gameplay/Weapons/Ribeyrolles/U_Ribeyrolles"`, `NewUnlock = "Xpack1/Gameplay/Weapons/Ribeyrolles/U_Port_ZK_383"` (та же длина), короткие имена `U_Ribeyrolles` → `U_Port_ZK_383`;
+  - `UnlockFile = 1d98502c-c81d-a9e3-f620-a0e6b05776ed`, `UnlockRoot = 939479ad-c3bb-0e2d-de98-0e9e627f10f0`, `NewIdentifier = 910644255u`, `NewWeaponIdentifier = 3343449226u`;
+  - `Magazine = 30`, `Magazines = 6`, `Rate = 720f`, `NameId = "ID_P_WNAME_PORT_ZK_383"`, `NameText = "ZK-383"`.
+- Изменения против образца:
+  1) убрать `Blueprint`, `PatchPart`, `Blocks`, `Signature`, `Find`, `Slot` и всё, что осталось без вызовов;
+  2) `Unlock`: исходные байты взять не из игры, а из четвёртого аргумента (`Current(entry, new List<FrostyMod>{ source }, ...)`; имя в моде строчными, сравнение там уже без регистра). `ReplaceImports` не нужен: ссылка на чертёж `ports/zk383/weapon` уже стоит. Корневой id, `Identifier`, `WeaponIdentifier`, две строки и `FileGuid` меняются как в образце. `Before` для сверки это файл из четвёртого аргумента; ожидаемые отличия только `Name`, `DebugUnlockId`, `Identifier`, `WeaponIdentifier`;
+  3) проверить, что `NonStreamedBlueprint` нового файла не ведёт ни на один файл игры (`am.GetEbxEntry(guid) == null`), и напечатать этот GUID;
+  4) `Registries`, `Kits`, `CheckAppended`: те же, с новыми постоянными. Ожидание для наборов: ровно 12, все `*Assault`, строка `ID_M_SOLDIER_PRIMARY`; иначе ошибка;
+  5) `Metadata`: образец это описание с `Identifier` игрового `U_Ribeyrolles` (2725309252; их должно быть ровно одно). У копии сменить `Name` и `UnlockName` (оба на `NameId`), `ItemIds`, `MagazineCapacity`, `NumberOfMagazines`, `RateOfFire`, `StatFireRate` (= `Rate`); у `UnlockName`, `NumberOfMagazines`, `StatFireRate` сверить смещения с тем, что читает Frosty, так же, как сделано для `MagazineCapacity`;
+  6) `Text`: строку проверки `ID_P_WNAME_C96` оставить;
+  7) `Run`: `AddEbx` только для `U_*` (в пакеты игрового `U_Ribeyrolles`), в моде должно быть `files.Count + 1` ресурсов; название мода `BF1 ZK-383 (menu)`, категория `Weapons`.
+- Не трогать: `ExportCustomWeapon.cs` и остальные файлы.
+- Проверка: 1) сборка строкой `csc` из `tools/build.ps1` (папка run: `CLAUDE.local.md`; собрать только этот файл); 2) запуск из папки run с выводом в свою временную папку, ожидается `verified BF1-ZK383-Menu.fbmod: 16 files, text, ... bytes` (1 + 2 + 12 + 1); 3) `StructDiff.exe` и `ModList.exe` на результат.
+- Готово, когда: все три проверки прошли, файл мода лежит в `BF1-Bots-Extra/files/mods/BF1-ZK383-Menu.fbmod`.
 
 ## [ ] Н3. Проба в игре: `test-trial.ps1 -Trial zk383new`
+- Подготовлено 17 декабря: `verified BF1-ZK383-Menu.fbmod: 16 files`, повторная сборка даёт тот же файл; анимации на копии профиля `profile verified 33 of 33`; `-DryRun`: `check ok`. Проба идёт без настроек меню: C96 и Джаггернаут правят те же наборы и описания (собирать вместе: Н5).
+- Картинка в меню и имя в сообщении об убийстве пока от Ribeyrolles.
 - Карта загружается; в меню штурмовика есть и Ribeyrolles, и ZK-383; у каждого своя модель, хват и перезарядка.
 - Если игра не примет новые ключи: остановиться и показать пользователю выбор (оставить замену настоящих).
 
