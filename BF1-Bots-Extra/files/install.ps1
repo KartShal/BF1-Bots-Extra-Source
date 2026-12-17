@@ -34,6 +34,7 @@ $texts = @{
         weapons = 'Собираю настройки оружия...'; weaponsFailed = 'не удалось собрать настройки оружия (см. строки выше)'
         vehiclesBuild = 'Собираю настройки техники...'; vehiclesBuildFailed = 'не удалось собрать настройки техники (см. строки выше)'
         juggernaut = 'Собираю класс «Джаггернаут»...'; juggernautFailed = 'не удалось собрать класс «Джаггернаут» (см. строки выше)'
+        anim = 'Добавляю анимации оружия на карты...'; animFailed = 'не удалось добавить анимации оружия на карты (см. строки выше)'
         partial = 'профиль создан не полностью'
         reused = 'Не менялось, беру готовое:'
         profileReused = 'Моды и игра не менялись, оставляю прежнюю установку.'
@@ -66,6 +67,7 @@ $texts = @{
         weapons = 'Building the weapon settings...'; weaponsFailed = 'could not build the weapon settings (see the lines above)'
         vehiclesBuild = 'Building the vehicle settings...'; vehiclesBuildFailed = 'could not build the vehicle settings (see the lines above)'
         juggernaut = 'Building the Juggernaut class...'; juggernautFailed = 'could not build the Juggernaut class (see the lines above)'
+        anim = 'Adding the weapon animations to the maps...'; animFailed = 'could not add the weapon animations to the maps (see the lines above)'
         partial = 'the profile was not created completely'
         reused = 'Not changed, using the ready one:'
         profileReused = 'Mods and game not changed, keeping the previous install.'
@@ -98,6 +100,7 @@ $texts = @{
         weapons = 'Preparando los ajustes de armas...'; weaponsFailed = 'no se pudieron preparar los ajustes de armas (mira las líneas de arriba)'
         vehiclesBuild = 'Preparando los ajustes de vehículos...'; vehiclesBuildFailed = 'no se pudieron preparar los ajustes de vehículos (mira las líneas de arriba)'
         juggernaut = 'Preparando la clase Juggernaut...'; juggernautFailed = 'no se pudo preparar la clase Juggernaut (mira las líneas de arriba)'
+        anim = 'Añadiendo las animaciones de armas a los mapas...'; animFailed = 'no se pudieron añadir las animaciones de armas a los mapas (mira las líneas de arriba)'
         partial = 'el perfil no se creó por completo'
         reused = 'Sin cambios, se usa el ya preparado:'
         profileReused = 'Mods y juego sin cambios, se mantiene la instalación anterior.'
@@ -178,7 +181,14 @@ function Save-Ready($keyFile, $mod, [string[]]$inputs) {
 # update), the Apply tool and the mods in their order. If one of them changed, the profile is made again; otherwise it is kept.
 function Get-ProfileInput($game, $frosty, $files, $pack, [string[]]$mods) {
     $inputs = @("game $game", "pack $pack", "layout $(Get-Sum "$game\Patch\layout.toc")", "frosty $frosty $(Get-Sum "$frosty\FrostySdk.dll")", "apply $(Get-Sum (Join-Path $files 'Apply.cs'))")
-    foreach ($m in $mods) { $inputs += "mod $m $(Get-Sum (Join-Path $files "mods\$m"))" }
+    # A mod with an .anim next to it (weapon animations for the maps) adds its own inputs; mods without one add nothing new.
+    $hasAnim = $false
+    foreach ($m in $mods) {
+        $inputs += "mod $m $(Get-Sum (Join-Path $files "mods\$m"))"
+        $animPath = [IO.Path]::ChangeExtension((Join-Path $files "mods\$m"), '.anim')
+        if (Test-Path -LiteralPath $animPath) { $inputs += "anim $m $(Get-Sum $animPath)"; $hasAnim = $true }
+    }
+    if ($hasAnim) { $inputs += "antmaps $(Get-Sum (Join-Path $files 'AntMaps.cs'))" }
     return $inputs
 }
 
@@ -412,6 +422,19 @@ if ($mods.Count -gt 0) {
         Write-Host ""
         Write-Host $t.profileReused -ForegroundColor Cyan
     } else {
+        # The .anim files of the mods (weapon animations for the maps). Checked against the game before the old profile is removed.
+        $anims = @($mods | ForEach-Object { [IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim') } | Where-Object { Test-Path -LiteralPath $_ })
+        if ($anims.Count -gt 0) {
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\AntMaps.exe" $refs "/reference:$fw\System.IO.Compression.dll" (Join-Path $files 'AntMaps.cs')
+            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            Push-Location $work
+            foreach ($anim in $anims) {
+                & "$work\AntMaps.exe" $Frosty $Game '@ready' $anim
+                $code = $LASTEXITCODE
+                if ($code -ne 0) { Pop-Location; Stop-Install $t.animFailed }
+            }
+            Pop-Location
+        }
         if (-not $DryRun) { Remove-Item -LiteralPath $profileKey -ErrorAction SilentlyContinue; Remove-Profile $profileDir }
         Write-Host ""
         Write-Host $t.working -ForegroundColor Cyan
@@ -422,6 +445,17 @@ if ($mods.Count -gt 0) {
         Pop-Location
         if ($code -eq 3) { Stop-Install ($t.noLinks + "`n" + ($t.linksHelp -join "`n")) }
         if ($code -ne 0) { Stop-Install $t.failed }
+        if (-not $DryRun -and $anims.Count -gt 0) {
+            Write-Host $t.anim -ForegroundColor Cyan
+            Push-Location $work
+            foreach ($anim in $anims) {
+                & "$work\AntMaps.exe" $Frosty $Game '@apply' $profileDir $anim
+                $code = $LASTEXITCODE
+                # A half-made profile is not kept: the test would start it.
+                if ($code -ne 0) { Pop-Location; Remove-Profile $profileDir; Stop-Install $t.animFailed }
+            }
+            Pop-Location
+        }
     }
 
     if (-not $DryRun) {

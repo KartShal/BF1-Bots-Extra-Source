@@ -938,13 +938,29 @@ P	<файлы крыльев a;b>	turn=1.5
 - На копии профиля `BF1_Extra` без ссылок на игру: `applied 32 of 32 maps`, `profile verified 32 of 32`, повторный запуск ничего не меняет, чужая папка получает отказ. Отдельная сверка на Python: старые записи каталогов на месте, 18 новых `cas`, 31 связь (`mp_alps` и `mp_london` общая), 32 места в `.sb`, файлы `<игра>\Patch` прежние.
 - К сборке нужен `/r:System.IO.Compression.dll`. На диске профиля нужен свободный 1 ГБ, в памяти около 2 ГБ.
 
-## [ ] В4. Установщик и проба
-- Файлы: `BF1-Bots-Extra/files/install.ps1`, `tools/scripts/test-trial.ps1` (изменить).
-- Если рядом с модом из списка есть `.anim`: собрать `AntMaps.exe` и запустить после `Apply.exe`; сумму `.anim` и `AntMaps.cs` добавить в ключ профиля. Код не 0: установка не удалась.
-- Новые пробы: `sevensmall` (весь набор) и `zk383small` (одна пушка, все карты).
-- Проверка: `test-trial.ps1 -Trial sevensmall -DryRun` → `check ok`.
+## [x] В4. Установщик и проба
+Имена: мод `X.fbmod` и анимации `X.anim` лежат рядом в `files/mods`. Пробные моды (делает главная сессия, в git не идут): `BF1-SevenWeapons-Small`, `BF1-ZK383-Small`.
+1. `BF1-Bots-Extra/files/AntMaps.cs`: новый режим `@ready <файл.anim>` (только чтение). Загрузить каталоги и `FindMaps`, как в `Apply`; для каждой карты `.anim`: sha1 файла игры тот же, связь есть, исходник и отличия есть в каталогах и их `.cas` существуют. Не так: строка `skipped <карта>: the game file is different`. В конце `maps ready: N of M`; если N меньше M, код выхода 2. Строку добавить в шапку файла и в `usage`.
+2. `BF1-Bots-Extra/files/install.ps1`:
+   - тексты `ru`, `en`, `es` (после `juggernautFailed`): `anim` («Добавляю анимации оружия на карты...» / «Adding the weapon animations to the maps...» / «Añadiendo las animaciones de armas a los mapas...») и `animFailed` («не удалось добавить анимации оружия на карты (см. строки выше)» / «could not add the weapon animations to the maps (see the lines above)» / «no se pudieron añadir las animaciones de armas a los mapas (mira las líneas de arriba)»);
+   - `Get-ProfileInput`: для каждого мода, рядом с которым есть `.anim`, строка `anim <имя> <сумма>`; если такие есть, ещё одна строка `antmaps <сумма AntMaps.cs>`. Без `.anim` список прежний до символа (ключи уже стоящих профилей не должны устареть);
+   - ветка `else` (профиль собирается заново), **до** удаления старого профиля: собрать список `$anims` (полные пути `.anim` модов из `$mods` по порядку). Если он не пуст: собрать `AntMaps.exe` в `$work` той же строкой `csc`, что `Apply.exe`, плюс `/reference:$fw\System.IO.Compression.dll` (ошибка: `noBuild`), и для каждого файла из папки `$work` выполнить `AntMaps.exe $Frosty $Game '@ready' <файл>`; код не 0: `Stop-Install $t.animFailed`. Это делать и при `-DryRun`;
+   - после успешного `Apply.exe`, только без `-DryRun`: строка `$t.anim` цветом Cyan, для каждого файла `AntMaps.exe $Frosty $Game '@apply' $profileDir <файл>` из папки `$work`; код не 0: `Remove-Profile $profileDir`, затем `Stop-Install $t.animFailed` (недоделанный профиль не оставлять: проба иначе запустит его).
+3. `tools/scripts/test-trial.ps1`: пробы `sevensmall` (`BF1-SevenWeapons-Small.fbmod`, чистая, как `sevenweapons`) и `zk383small` (`BF1-ZK383-Small.fbmod`, с настройками меню, как `zk383`): строки в шапке, `ValidateSet`, таблица `$mods`, список чистых проб. В `$sources` добавить `.anim` этих модов, если файл есть, и тогда же `AntMaps.cs`.
+4. `tools/scripts/makezip.py`: чужие моды в архив не класть: пропускать имена, где есть `SevenWeapons`, `BF1-SW-` или `ZK383`. `files/AntMaps.cs` добавить в `names` (установщик без него с `.anim` не работает).
+- Не трогать: остальные режимы `AntMaps.cs`, `Apply.cs`, меню.
+- Проверка: 1) `Invoke-ScriptAnalyzer` на оба `.ps1`: новых предупреждений против `git stash`-версии нет (сравнить с `git show HEAD:<файл>` во временном файле, сам `git stash` не делать); 2) `AntMaps @ready` → `maps ready: 32 of 32`; 3) `python -m py_compile tools/scripts/makezip.py`; архив не собирать.
+- Пробу `-DryRun`, `-Reinstall` и установщик целиком исполнителю не запускать, это делает главная сессия.
+
+### Итог В4 (17 декабря; в игре не проверено)
+- `sevensmall` и `zk383small` с `-DryRun`: `maps ready: 32 of 32`, `check ok`; старая проба `behemoth` тоже `check ok`.
+- Запись сборкой установщика (`files/work`, `files/frosty`) на свежую копию профиля: 71 с, до 1,9 ГБ памяти, `applied 32 of 32 maps`, `profile verified 32 of 32`. `<игра>\Patch` прежний.
+- Моды: весь набор 219,5 + 5,9 МБ, ZK-383 45,9 + 5,9 МБ.
+- `makezip.py` раньше положил бы в архив чужие моды из `files/mods`; теперь пропускает.
+- Проба `sevensmall` не совсем чистая: настройки оружия и техники из меню (`weapons.txt`, `vehicles.txt`) ставятся и в ней, как в `sevenweapons`.
 
 ## [ ] В5. Проба в игре (делает пользователь, после согласия на установку)
+- Начать с `sevensmall` (сравнивать с `sevenweapons`, который работал правильно), потом `zk383small`.
 - Карты: Amiens (обычная), Ballroom Blitz или Albion (перестроенные), Fort Vaux (большие игровые отличия).
 - Смотреть: карта загружается, хват и перезарядка каждой пушки как в полном моде.
 - Готово, когда пользователь подтвердил. После этого предложить удалить полный мод и старые пробные профили.

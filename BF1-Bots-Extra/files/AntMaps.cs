@@ -4,6 +4,7 @@
 //   @test  <full.fbmod> <file.anim>    builds the base + delta records in memory, compares what Frosty reads from them with the mod
 //   @apply <profileDir> <file.anim>    after Frosty: adds the records to a profile in ModData (new cas file, cas.cat, .sb)
 //   @check <profileDir> <full.fbmod>   reads the maps back from the profile and compares them with the mod
+//   @ready <file.anim>                 reads only the game folder: each map's game file is the one the .anim was made for and its records are there
 // The game folder is only read. Files of a profile may be links to the game's own files, so an existing file is never
 // opened for writing: the new one is written next to it and takes its place. Exit code 2: some maps were skipped.
 // Formats: docs/PORTED-WEAPONS.md.
@@ -96,7 +97,8 @@ internal static class Tool {
     internal static int ExitCode { get { return exitCode; } }
 
     internal static void Run(string[] args) {
-        if (args.Length < 5) throw new ArgumentException("usage: AntMaps.exe <run> <game> @pack <full.fbmod> <out.anim> | @test <full.fbmod> <file.anim>");
+        if (args.Length == 4 && args[2] == "@ready") { Ready(args[1], args[3]); return; }
+        if (args.Length < 5) throw new ArgumentException("usage: AntMaps.exe <run> <game> @pack <full.fbmod> <out.anim> | @test <full.fbmod> <file.anim> | @ready <file.anim>");
         if (args[2] == "@pack") { Pack(args[1], args[3], args[4]); return; }
         if (args[2] == "@test") { Test(args[1], args[3], args[4]); return; }
         if (args[2] == "@apply") { Apply(args[1], args[3], args[4]); return; }
@@ -1351,6 +1353,44 @@ internal static class Tool {
             else Console.WriteLine("DIFFERENT {0}: sha ok {1}, bytes ok {2}", shortName, shaOk, same);
         }
         Console.WriteLine("profile verified {0} of {1}", ok, maps.Count);
+    }
+
+    // ---- B4: checks an .anim against the game folder only (nothing is written) ----
+
+    // Each map: the game's file must be the one the .anim was made for, and its base and delta must be in the game.
+    static void Ready(string game, string animPath) {
+        Load(game);
+        string gPatch = Path.Combine(game, "Patch");
+        LoadCats(gPatch, places, links);
+        LoadCats(Path.Combine(game, "Data"), places, links);
+        AnimFile anim = ReadAnim(animPath);
+        Dictionary<string, string> gameSha = FindMaps(gPatch);
+        int ready = 0;
+        foreach (AnimMap m in anim.Maps) {
+            string shortName = m.Name.Split('/').Last();
+            string gs;
+            if (!gameSha.TryGetValue(m.Name, out gs) || gs != m.GameSha1) {
+                Console.WriteLine("skipped {0}: the game file is different", shortName);
+                continue;
+            }
+            Link l;
+            if (!links.TryGetValue(m.GameSha1, out l)) {
+                Console.WriteLine("skipped {0}: no patch link in the game", shortName);
+                continue;
+            }
+            CasPlace b, d;
+            if (!places.TryGetValue(l.Base, out b) || !places.TryGetValue(l.Delta, out d)) {
+                Console.WriteLine("skipped {0}: base or delta missing in the game", shortName);
+                continue;
+            }
+            if (!File.Exists(b.Cas) || !File.Exists(d.Cas)) {
+                Console.WriteLine("skipped {0}: cas file missing in the game", shortName);
+                continue;
+            }
+            ready++;
+        }
+        Console.WriteLine("maps ready: {0} of {1}", ready, anim.Maps.Count);
+        if (ready < anim.Maps.Count) exitCode = 2;
     }
 }
 }

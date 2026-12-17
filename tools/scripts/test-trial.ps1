@@ -7,16 +7,18 @@
 #   -Trial zk383      the ZK-383 in the Ribeyrolles slot, cut out of Seven Weapons (BF1-ZK383-Ribeyrolles.fbmod, not in git; tools\scripts\extract-port.py)
 #   -Trial sevenweapons  the whole Seven Weapons mod by Resbeaconbot as it is, alone, without the menu's settings (the file is not in git)
 #   -Trial swamiens      the same, cut down to the Amiens animations only (BF1-SW-AmiensOnly.fbmod, made by tools\scripts\extract-port.py --all; for bisecting)
+#   -Trial sevensmall    the Seven Weapons mod with small map animations (BF1-SevenWeapons-Small.fbmod + .anim), alone, as sevenweapons (not in git)
+#   -Trial zk383small    the ZK-383 with small map animations (BF1-ZK383-Small.fbmod + .anim), with the menu's settings, as zk383 (not in git)
 #   -Trial fog        weather type 4 (storm or thick fog) all round: launch argument -BFServer.EnableAlwaysFog true, the menu's profile BF1_Extra as it is, nothing built (BF1_test_fog.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 # The menu's watchdog starts with the game, as with the menu's Play.
-param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'juggernaut', 'zk383', 'sevenweapons', 'swamiens')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
+param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'juggernaut', 'zk383', 'sevenweapons', 'swamiens', 'sevensmall', 'zk383small')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @(); zk383 = @('BF1-ZK383-Ribeyrolles.fbmod'); sevenweapons = @('BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod'); swamiens = @('BF1-SW-AmiensOnly.fbmod'); fog = @() }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @(); zk383 = @('BF1-ZK383-Ribeyrolles.fbmod'); sevenweapons = @('BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod'); swamiens = @('BF1-SW-AmiensOnly.fbmod'); fog = @(); sevensmall = @('BF1-SevenWeapons-Small.fbmod'); zk383small = @('BF1-ZK383-Small.fbmod') }[$Trial]
 $pack = "BF1_Extra_$Trial"
 # The fog trial builds nothing: it starts the menu's own profile with one more launch argument.
 $fog = $Trial -eq 'fog'
@@ -27,7 +29,7 @@ foreach ($line in Get-Content -LiteralPath (Join-Path $files 'menu.ini') -Encodi
     if ($line -match '^([\w.]+)=(.*)$') { $ini[$matches[1]] = $matches[2] }
 }
 # The Seven Weapons trial is clean: none of the menu's mods, only the game folder and the language are taken from menu.ini.
-if ($Trial -in 'sevenweapons', 'swamiens') { foreach ($k in @($ini.Keys)) { if ($k -ne 'game' -and $k -ne 'language') { $ini.Remove($k) } }; $ini['sinai'] = '0'; $ini['score'] = '1'; $ini['weather'] = '-1'; $ini['respawn'] = 'n' }
+if ($Trial -in 'sevenweapons', 'swamiens', 'sevensmall') { foreach ($k in @($ini.Keys)) { if ($k -ne 'game' -and $k -ne 'language') { $ini.Remove($k) } }; $ini['sinai'] = '0'; $ini['score'] = '1'; $ini['weather'] = '-1'; $ini['respawn'] = 'n' }
 function Flag($name) { if ($ini[$name] -eq 'y') { 'y' } else { 'n' } }
 $game = $ini['game']
 $score = $ini['score']
@@ -44,6 +46,9 @@ if (-not $fog) {
     # Built again when a trial mod is newer than the profile (the Juggernaut is built by the installer from its source, so its source counts).
     $built = "$game\ModData\$pack\patch\mods.json"
     $sources = @($mods | ForEach-Object { Join-Path $files "mods\$_" })
+    # A mod's weapon animations (.anim next to it) and AntMaps.cs, which writes them into the profile, count as sources too.
+    $anims = @($mods | ForEach-Object { [IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim') } | Where-Object { Test-Path -LiteralPath $_ })
+    if ($anims.Count -gt 0) { $sources += $anims; $sources += Join-Path $files 'AntMaps.cs' }
     if ($Trial -eq 'juggernaut') { $sources = @(Join-Path $files 'Juggernaut.cs') }
     # The game's own layout file newer than the profile (the game was updated) makes the profile stale too.
     $stale = -not (Test-Path -LiteralPath $built) -or
