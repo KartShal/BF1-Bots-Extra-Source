@@ -143,6 +143,7 @@
 
 Установка не меняет исходные файлы игры: она создаёт папку ModData\BF1_Extra и добавляет файл
 CryptBase.dll (файл Frosty). Исходный код меню и установщика открыт, он лежит в папке "files".
+Весь проект (инструменты, заметки, история): https://github.com/KartShal/BF1-Bots-Extra-Source . Его можно менять и продолжать самостоятельно.
 
 Авторство: мод использует 11 неизменённых файлов Frosty Toolsuite 1.0.6.3 (авторы: CadeEvs и участники,
 https://github.com/CadeEvs/FrostyToolsuite, лицензия CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/).

@@ -36,8 +36,8 @@ internal sealed class ZoomInfo {
 }
 
 internal static class WeaponCatalog {
-    // Kinds: elite, lmg, smg, semi, bolt, shotgun, pistol, vehicle (tanker and pilot guns).
-    public static readonly string[] Kinds = { "elite", "lmg", "smg", "semi", "bolt", "shotgun", "pistol", "vehicle" };
+    // Kinds: elite, lmg, smg, semi, bolt, shotgun, pistol, vehicle (tanker and pilot guns), ported (the seven new guns, last).
+    public static readonly string[] Kinds = { "elite", "lmg", "smg", "semi", "bolt", "shotgun", "pistol", "vehicle", "ported" };
     public static readonly string[][] KindNames = {
         new[] { "Элитные классы", "Elite classes", "Clases de élite" },
         new[] { "Пулемёты", "Light machine guns", "Ametralladoras ligeras" },
@@ -47,6 +47,7 @@ internal static class WeaponCatalog {
         new[] { "Дробовики", "Shotguns", "Escopetas" },
         new[] { "Пистолеты", "Sidearms", "Pistolas" },
         new[] { "Оружие танкиста и пилота", "Tanker and pilot guns", "Armas de tanquista y piloto" },
+        new[] { "Новые пушки", "New weapons", "Armas nuevas" },
     };
 
     public static readonly WeaponInfo[] Weapons = {
@@ -140,6 +141,14 @@ internal static class WeaponCatalog {
         new WeaponInfo("vehicle", "Pieper M1893", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine_GunSway", "9", "224", 1, false, "420", fire: "0|"),
         new WeaponInfo("vehicle", "Sawn Off (и инфильтратор)", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun_GunSway", "2", "299", 12, false, "333", fire: "0|3"),
         new WeaponInfo("vehicle", "Repetierpistole M1912/P.16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16_Gunsway", "16", "900", 1, false, "350", fire: "3|0"),
+        // Seven new guns: one bullet, no bolt, no blast. Listed only when their files are there (see WeaponsWindow.sevenReady).
+        new WeaponInfo("ported", "ZK-383", "gameplay/weapons/ports/zk383/weapon", "gameplay/weapons/ports/zk383/gunsway", "30", "720", 1, false, "495", fire: "2|0"),
+        new WeaponInfo("ported", "Suomi KP/-31", "gameplay/weapons/ports/suomi/weapon", "gameplay/weapons/ports/suomi/gunsway", "50", "770", 1, false, "330", fire: "2|"),
+        new WeaponInfo("ported", "MP 28", "gameplay/weapons/smg/mp28_bfv/mp28", "gameplay/weapons/smg/mp28_bfv/mp28_gunsway", "30", "670", 1, false, "345", fire: "2|"),
+        new WeaponInfo("ported", "M1928A1", "gameplay/weapons/ports/m1928/weapon", "gameplay/weapons/ports/m1928/gunsway", "50", "720", 1, false, "330", fire: "2|"),
+        new WeaponInfo("ported", "Type 2A", "gameplay/weapons/ports/type2a/weapon", "gameplay/weapons/ports/type2a/gunsway", "50", "1028", 1, false, "315", fire: "2|"),
+        new WeaponInfo("ported", "AEK-971", "gameplay/weapons/ports/aek/weapon", "gameplay/weapons/ports/aek/gunsway", "31", "900", 1, false, "580", fire: "2|0"),
+        new WeaponInfo("ported", "MG 42", "gameplay/weapons/ports/mg42/weapon", "gameplay/weapons/ports/mg42/gunsway", "250", "981", 1, true, "740", fire: "2|"),
     };
 
     const string Z = "Gameplay/Weapons/Common/ZoomLevels/";
@@ -238,6 +247,8 @@ internal sealed class WeaponsWindow : DarkWindow {
     static readonly Brush BandA = Ui.Hex("#18191C"), BandB = Ui.Hex("#1C1E22"), HeadStrip = Ui.Hex("#24272C");
 
     private readonly string files;
+    // The seven new guns are listed only when their mods are in files\mods.
+    private readonly bool sevenReady;
     private readonly int language;
     private readonly string title;
     private readonly WeaponSettings settings;
@@ -257,6 +268,7 @@ internal sealed class WeaponsWindow : DarkWindow {
 
     public WeaponsWindow(string files, int language) : base(false, true) {
         this.files = files;
+        sevenReady = Options.SevenReady(files);
         this.language = language;
         settings = WeaponSettings.Load(files);
         title = Say("Настройки оружия", "Weapon settings", "Ajustes de armas");
@@ -282,7 +294,10 @@ internal sealed class WeaponsWindow : DarkWindow {
 
     private GrowStack BuildWeapons() {
         List<string> kinds = new List<string> { Say("Все", "All", "Todas") };
-        for (int i = 0; i < WeaponCatalog.Kinds.Length; i++) kinds.Add(WeaponCatalog.KindNames[i][language]);
+        for (int i = 0; i < WeaponCatalog.Kinds.Length; i++) {
+            if (WeaponCatalog.Kinds[i] == "ported" && !sevenReady) continue;
+            kinds.Add(WeaponCatalog.KindNames[i][language]);
+        }
         kindBox = Ui.Combo(kinds, 0);
         kindBox.Width = 260;
         TextBlock kindLabel = Ui.Label(Say("Класс:", "Class:", "Clase:"));
@@ -405,6 +420,7 @@ internal sealed class WeaponsWindow : DarkWindow {
             rows.Children.Clear();
             int kind = kindBox.SelectedIndex;
             foreach (WeaponInfo w in WeaponCatalog.Weapons) {
+                if (w.Kind == "ported" && !sevenReady) continue;
                 if (kind > 0 && w.Kind != WeaponCatalog.Kinds[kind - 1]) continue;
                 if (first == null) first = w;
                 Brush band = rows.Children.Count % 2 == 0 ? BandA : BandB;

@@ -1053,7 +1053,7 @@ P	<файлы крыльев a;b>	turn=1.5
 - 17 декабря, в игре: пользователь подтвердил, коллиматоры работают.
 
 ## [x] Н5. Меню: одна галочка на все семь пушек
-- Сделано 17 декабря: меню собирается без ошибок; `install.ps1 -Seven y -DryRun` с настройками пользователя и Джаггернаутом, без C96 и с ним: `check ok`. Установка из меню в игре не проверена.
+- Сделано 17 декабря: меню собирается без ошибок; `install.ps1 -Seven y -DryRun` с настройками пользователя и Джаггернаутом, без C96 и с ним: `check ok`. 17 декабря пользователь подтвердил: всё работает.
 Решения: галочка одна (общие таблицы мешей). Общие файлы с другими модами меню только у C96 (наборы санитара, реестры, описания) и у Джаггернаута (реестр; он собирается поверх модов до него). Поэтому два готовых мода меню: `BF1-SevenWeapons-Menu.fbmod` и `BF1-SevenWeapons-Menu-C96.fbmod` (сделан главной сессией: `ExportPortWeapon.exe` с `BF1-Custom-C96.fbmod` последним аргументом, `verified c96.fbmod: 46 files`). Моды чужие, есть только на этом ПК: без файлов галочки не видно.
 
 - Файлы: `BF1-Bots-Extra/files/install.ps1`, `Menu.cs`, `Servers.cs`, `tools/scripts/test-trial.ps1` (изменить). Ключ в `menu.ini` и сохранении: `seven`; параметр установщика: `-Seven y|n`.
@@ -1068,3 +1068,43 @@ P	<файлы крыльев a;b>	turn=1.5
 - Не трогать: `menu.ini`, файлы в `files/mods`, `makezip.py`, остальные файлы; ничего не коммитить, установщик без `-DryRun` не запускать.
 - Проверка: 1) сборка меню строкой `csc` из `START.bat` с выводом во временную папку, без запуска: 0 ошибок; 2) `Invoke-ScriptAnalyzer` для `install.ps1` и `test-trial.ps1`: новых предупреждений нет (сравнить с `git stash`-копией во временной папке, сам stash не делать); 3) `tools/scripts/test-trial.ps1 -Trial sevennew -DryRun`: `check ok`.
 - Готово, когда: все проверки прошли.
+
+## [x] Н6. Семь пушек: бесконечный запас и настройки редактора при установке
+Решение: файлов этих пушек нет в игре, они в `BF1-SevenWeapons-New.fbmod`. Второй мод с теми же новыми файлами не делаем (не проверено, как Frosty их сложит), а собираем при установке копию `New` с изменёнными чертежами: `BF1-SevenWeapons-Set.fbmod` и рядом `BF1-SevenWeapons-Set.anim` (копия `New.anim`). Остальные записи копии те же байт в байт.
+
+- Файлы: `BF1-Bots-Extra/files/Weapons.cs`, `BF1-Bots-Extra/files/install.ps1` (изменить).
+- `Weapons.cs`, новый запуск: `Weapons.exe <frosty> <игра> <weapons.txt> <out.fbmod> --ported <New.fbmod> [--unlimited]` (в шапке файла дописать). Без `--ported` всё как раньше.
+  1) `static bool IsPorted(string asset)`: имя начинается с `gameplay/weapons/ports/` или `gameplay/weapons/smg/mp28_bfv/` (без учёта регистра).
+  2) `Translate(am, file, bool ported)`: строки `W`, у которых `IsPorted(p[1]) != ported`, пропускать молча; при `ported` строки `Z`, `A`, `F` тоже пропускать. Обычный запуск передаёт `false`.
+  3) Часть цикла в `Run`, которая из исходных байтов и правил одного файла делает `patched` и `result`, вынести без изменений в `static byte[] Change(string name, byte[] original, IEnumerable<Rule> rules, out EbxAsset result)`; `null`, если менять нечего. Строки вывода те же.
+  4) Новое значение `How`: `"endless"`: в `Wanted` только значения больше 0, новое число -1. В `Change` ограничение `Math.Max(0, ...)` для этого правила не применять (иначе -1 станет 0). Сочетание с `mag` на других путях должно работать.
+  5) `static int RunPorted(...)`: `FrostyMod` из `--ported`; при `--unlimited` для семи чертежей (постоянный массив: `gameplay/weapons/ports/{zk383,suomi,aek,mg42,m1928,type2a}/weapon`, `gameplay/weapons/smg/mp28_bfv/mp28`) правило `\.NumberOfMagazines$`, `endless`. Для каждого файла с правилами взять ресурс типа Ebx с этим именем (`Need`, что он есть), байты через `CasReader`, `Change`. Нет изменений ни в одном файле: `nothing to change`, файла нет, код 0.
+  6) Запись: прочитать исходный `.fbmod` целиком. Шапка: длина таблицы записей @12 (int64), число блоков @20 (int32), потом по 16 байт на блок (смещение, размер), потом данные. Запись ресурса в шапке: тип 1 байт, номер блока int32, имя и нулевой байт, SHA-1 20 байт, размер распакованного int64. Место SHA-1 изменяемого файла найти поиском его текущей SHA-1 (`resource.Sha1`) в шапке (`Need`: место одно), проверить, что перед ним стоит имя ресурса с нулевым байтом, перед именем номер блока, а перед номером тип 1. В этот блок положить `Utils.CompressFile(patched)`, в шапку новую SHA-1 и длину `patched`; смещения всех блоков пересчитать. Остальные байты не менять.
+  7) Проверка результата: открыть `FrostyMod`, число ресурсов прежнее; изменённые распаковываются точно в `patched`; у всех остальных имя и SHA-1 те же и блоки те же байт в байт. Печать `ported weapons: N files, verified`.
+- `install.ps1`:
+  1) В блоке `$Seven`: если `$Ammo -eq 'y'` или в `weapons.txt` есть строка `^W\t(gameplay/weapons/ports/|gameplay/weapons/smg/mp28_bfv/)`, то в `$mods` вместо `BF1-SevenWeapons-New.fbmod` идёт `BF1-SevenWeapons-Set.fbmod` (переменная `$sevenSet = $true`). Проверка наличия файлов `New.*` остаётся. Если `Set` не нужен, старые `Set.fbmod` и `Set.anim` удалить (`-ErrorAction SilentlyContinue`).
+  2) После сборки мода оружия, до `$customVehicles`: если `$sevenSet`, собрать по образцу мода оружия: ключ `work\SevenWeapons.key`; входы: `$common`, сумма `Weapons.cs`, строки `weapons.txt` этих пушек (каждая отдельным входом `line ...`), сумма `New.fbmod`, `unlimited y|n`. Готово, значит «Не менялось, беру готовое». Иначе собрать `Weapons.exe` (та же строка `csc`), удалить старые, запустить, сохранить ключ по тому же правилу (`skipped|error`). Если `Set.fbmod` не появился, в `$mods` вернуть имя `New`. Если появился, скопировать `New.anim` в `Set.anim`, когда суммы разные.
+  3) Надпись о сборке взять готовую (`$t.weapons`), ошибка `$t.weaponsFailed`.
+- Не трогать: `Menu.cs`, `WeaponsMenu.cs`, `menu.ini`, `weapons.txt` пользователя (для проб своя копия во временной папке).
+- Проверка: 1) сборка `Weapons.cs` строкой из `install.ps1` во временную папку; 2) обычный запуск с `weapons.txt` пользователя и базой `BF1-Unlimited-Reserve-Ammo.fbmod`: результат побайтно тот же, что даёт старая версия `Weapons.cs` из git; 3) запуск `--ported ... --unlimited` с пустым `weapons.txt`: 7 файлов, `verified`; 4) то же со строкой `W` для ZK-383 (`mag=60 rof=900 recoil=0.5 fire2=0`, sway `gameplay/weapons/ports/zk383/gunsway`) и MG42 (`heat=0 fire2=0`, sway `gameplay/weapons/ports/mg42/gunsway`): изменённые файлы содержат эти значения; 5) `install.ps1 ... -Ammo y -Seven y -DryRun`: `check ok`, повторный запуск берёт готовое; 6) PSScriptAnalyzer без новых предупреждений.
+- Готово, когда: все проверки прошли.
+
+## [x] Н7. Семь пушек в редакторе оружия
+- Файлы: `BF1-Bots-Extra/files/WeaponsMenu.cs`, `Menu.cs` (изменить).
+- `WeaponCatalog`: новый вид `ported` последним в `Kinds`, название «Новые пушки» / `New weapons` / `Armas nuevas`; семь строк в конце `Weapons`:
+
+| Имя | Asset | Sway | Магазин | Темп | Скорость | Прочее |
+|---|---|---|---|---|---|---|
+| ZK-383 | `gameplay/weapons/ports/zk383/weapon` | `gameplay/weapons/ports/zk383/gunsway` | 30 | 720 | 495 | fire `2\|0` |
+| Suomi KP/-31 | `gameplay/weapons/ports/suomi/weapon` | `.../suomi/gunsway` | 50 | 770 | 330 | fire `2\|` |
+| MP 28 | `gameplay/weapons/smg/mp28_bfv/mp28` | `gameplay/weapons/smg/mp28_bfv/mp28_gunsway` | 30 | 670 | 345 | fire `2\|` |
+| M1928A1 | `gameplay/weapons/ports/m1928/weapon` | `.../m1928/gunsway` | 50 | 720 | 330 | fire `2\|` |
+| Type 2A | `gameplay/weapons/ports/type2a/weapon` | `.../type2a/gunsway` | 50 | 1028 | 315 | fire `2\|` |
+| AEK-971 | `gameplay/weapons/ports/aek/weapon` | `.../aek/gunsway` | 31 | 900 | 580 | fire `2\|0` |
+| MG 42 | `gameplay/weapons/ports/mg42/weapon` | `.../mg42/gunsway` | 250 | 981 | 740 | heat, fire `2\|` |
+
+  Пуля одна, затвора и взрыва нет.
+- Окно: если `!Options.SevenReady(files)`, вид и строки `ported` не показывать (ни в списке классов, ни в «Все»); `Save` их настройки сохраняет как есть.
+- `Menu.cs`: в `Wanted` и `Code` `,ported` заменить на `,ported2` (старая установка без бесконечных патронов должна попросить «Установить»). Подсказка галочки: вместо «Бесконечные патроны и настройки оружия на них не действуют.» написать «Бесконечные патроны и настройки оружия действуют и на них (в настройках: класс «Новые пушки»).» и то же на EN и ES.
+- Проверка: сборка меню строкой `csc` из `START.bat` во временную папку, 0 ошибок.
+- Проверено 18 декабря: копия папки с настройками пользователя и строками ZK-383, MG 42, MP 28, бесконечные патроны, Джаггернаут: `ported weapons: 8 files, verified`, `check ok`, второй запуск берёт готовое. **В игре не проверено.**

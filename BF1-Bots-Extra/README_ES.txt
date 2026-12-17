@@ -1,6 +1,6 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Versión 1.1. Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
+Versión 1.9. Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
 modo Conquista.
 
 
@@ -195,7 +195,8 @@ SI ALGO FALLA
 
 La instalación no cambia los archivos originales del juego: crea la carpeta
 ModData\BF1_Extra y añade el archivo CryptBase.dll (archivo de Frosty). El código del menú y del
-instalador es abierto y está en la carpeta "files".
+instalador es abierto y está en la carpeta "files". Todo el proyecto (herramientas, notas, historial):
+https://github.com/KartShal/BF1-Bots-Extra-Source . Puedes cambiarlo y continuarlo por tu cuenta.
 
 Autoría: el mod usa 11 archivos sin cambios de Frosty Toolsuite 1.0.6.3 (autores: CadeEvs y colaboradores,
 https://github.com/CadeEvs/FrostyToolsuite, licencia CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/).

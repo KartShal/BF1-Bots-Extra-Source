@@ -19,6 +19,7 @@ BF1-Bots-Extra/files/mods/BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod
 BF1-Bots-Extra/files/mods/BF1-SW-AmiensOnly.fbmod
 BF1-Bots-Extra/files/mods/BF1-SevenWeapons-Small.fbmod
 BF1-Bots-Extra/files/mods/BF1-SevenWeapons-New.fbmod
+BF1-Bots-Extra/files/mods/BF1-SevenWeapons-Set.fbmod
 BF1-Bots-Extra/files/mods/BF1-SevenWeapons-Menu.fbmod
 BF1-Bots-Extra/files/mods/BF1-SevenWeapons-Menu-C96.fbmod
 BF1-Bots-Extra/files/mods/BF1-ZK383-Small.fbmod
@@ -43,3 +44,6 @@ CLAUDE.local.md
 
 # Animations taken from someone else's mod (made by AntMaps @pack)
 *.anim
+
+# Words that must not be in the public copy of the history (tools/scripts/public-source.py)
+*.local.txt

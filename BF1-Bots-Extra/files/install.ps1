@@ -274,13 +274,23 @@ if ($EliteBots -eq 'y') {
 if ($Custom -eq 'y') { $mods += 'BF1-Custom-C96.fbmod' }
 # Seven new weapons: one menu checkbox. Their menu mod comes in two versions: the C96 mod changes the same Medic kits,
 # registries and menu data, so with it the C96 version of the menu mod is used. Both are a third party mod, not in the archive.
+# The seven guns are not in the game, so their ammo and their weapons.txt lines change a copy of the mod (Set), built below.
+$sevenSetMod = 'BF1-SevenWeapons-Set.fbmod'
+$sevenSet = $false
+$sevenPorts = @()
 if ($Seven -eq 'y') {
     $sevenMenu = if ($Custom -eq 'y') { 'BF1-SevenWeapons-Menu-C96.fbmod' } else { 'BF1-SevenWeapons-Menu.fbmod' }
     foreach ($m in @('BF1-SevenWeapons-New.fbmod', $sevenMenu, 'BF1-SevenWeapons-New.anim')) {
         if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$m"))) { Stop-Install "$($t.missing) mods\$m" }
     }
-    $mods += 'BF1-SevenWeapons-New.fbmod'; $mods += $sevenMenu
+    if (Test-Path -LiteralPath $weaponsFile) {
+        $sevenPorts = @(Get-Content -LiteralPath $weaponsFile -Encoding UTF8 | Where-Object { $_ -match '^W\t(gameplay/weapons/ports/|gameplay/weapons/smg/mp28_bfv/)' })
+    }
+    $sevenSet = ($Ammo -eq 'y') -or ($sevenPorts.Count -gt 0)
+    $mods += $(if ($sevenSet) { $sevenSetMod } else { 'BF1-SevenWeapons-New.fbmod' }); $mods += $sevenMenu
 }
+# Without Set the old copy is removed (the mod is then New itself).
+if (-not $sevenSet) { Remove-Item -LiteralPath (Join-Path $files "mods\$sevenSetMod"), (Join-Path $files 'mods\BF1-SevenWeapons-Set.anim') -ErrorAction SilentlyContinue }
 
 # 8 seconds instead of 33 between the last point and the results screen.
 if ($Quick -eq 'y') { $mods += 'BF1-Next-Match.fbmod' }
@@ -386,6 +396,45 @@ if ($mods.Count -gt 0) {
         }
         # Nothing differed from the game: no weapon mod.
         if (-not (Test-Path -LiteralPath $weaponsModPath)) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
+    }
+
+    # Set: New with the chosen settings of the seven guns (Weapons.exe --ported, --unlimited with unlimited ammo).
+    if ($sevenSet) {
+        $sevenKey = Join-Path $work 'SevenWeapons.key'
+        $sevenModPath = Join-Path $files "mods\$sevenSetMod"
+        $sevenNew = Join-Path $files 'mods\BF1-SevenWeapons-New.fbmod'
+        $sevenUnlimited = if ($Ammo -eq 'y') { 'y' } else { 'n' }
+        # Inputs of Set: if none of them changed since the last build, the ready mod is kept.
+        $sevenInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Weapons.cs'))", "new $(Get-Sum $sevenNew)", "unlimited $sevenUnlimited")
+        $sevenInputs += @($sevenPorts | ForEach-Object { "line $_" })
+        $sevenOld = if (Test-Path -LiteralPath $sevenKey) { [IO.File]::ReadAllText($sevenKey) } else { '' }
+        if (Get-Ready $sevenOld $sevenModPath $sevenInputs) {
+            Write-Information "`n$($t.reused) $sevenSetMod" -InformationAction Continue
+        } else {
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
+            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            Write-Information "`n$($t.weapons)" -InformationAction Continue
+            Remove-Item -LiteralPath $sevenKey, $sevenModPath -ErrorAction SilentlyContinue
+            $sevenArgs = @($Frosty, $Game, $weaponsFile, $sevenModPath, '--ported', $sevenNew)
+            if ($sevenUnlimited -eq 'y') { $sevenArgs += '--unlimited' }
+            Push-Location $work
+            & "$work\Weapons.exe" @sevenArgs | Tee-Object -Variable sevenSaid
+            $code = $LASTEXITCODE
+            Pop-Location
+            if ($code -ne 0) { Stop-Install $t.weaponsFailed }
+            # A line starting with 'skipped' or 'error' means the build is incomplete: no key, so the next install builds again.
+            if (@($sevenSaid | Where-Object { "$_" -match '^(skipped|error)' }).Count -eq 0) { Save-Ready $sevenKey $sevenModPath $sevenInputs }
+        }
+        if (Test-Path -LiteralPath $sevenModPath) {
+            # Set takes the animations of New; the copy is made again only when the two differ.
+            $sevenAnim = [IO.Path]::ChangeExtension($sevenModPath, '.anim')
+            $newAnim = [IO.Path]::ChangeExtension($sevenNew, '.anim')
+            if (-not (Test-Path -LiteralPath $sevenAnim) -or (Get-Sum $sevenAnim) -ne (Get-Sum $newAnim)) { Copy-Item -LiteralPath $newAnim -Destination $sevenAnim -Force }
+        } else {
+            # Nothing of those guns differed from the game: the mod is New itself.
+            Remove-Item -LiteralPath (Join-Path $files 'mods\BF1-SevenWeapons-Set.anim') -ErrorAction SilentlyContinue
+            $mods = @($mods | ForEach-Object { if ($_ -eq $sevenSetMod) { 'BF1-SevenWeapons-New.fbmod' } else { $_ } })
+        }
     }
 
     if ($customVehicles) {

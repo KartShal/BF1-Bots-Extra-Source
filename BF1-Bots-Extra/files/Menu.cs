@@ -157,9 +157,9 @@ internal sealed class SettingsWindow : DarkWindow {
             "A new pistol in the Medic's choice next to the usual C96: 20 rounds, 600 rounds a minute. Looks and sounds like the C96. Unlimited ammo and the weapon settings do not apply to it. Its name shows only in the Russian game.",
             "Una pistola nueva en la elección del Médico junto a la C96 normal: cargador de 20, 600 disparos por minuto. Se ve y suena como la C96. La munición ilimitada y los ajustes de armas no se aplican a ella. Su nombre solo se ve con el juego en ruso."));
         seven = Check("seven", false, T("Семь новых пушек (ZK-383, MG 42 и другие)", "Seven new weapons (ZK-383, MG 42 and more)", "Siete armas nuevas (ZK-383, MG 42 y más)"));
-        Tip(seven, T("Новые пушки рядом с обычными, обычные не меняются. Штурмовик: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Санитар: AEK-971. Боец поддержки: MG 42. Бесконечные патроны и настройки оружия на них не действуют. Картинки в меню и имена в сообщениях об убийстве от других пушек. Названия видны только в русской игре.",
-            "New weapons next to the usual ones, the usual ones do not change. Assault: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Medic: AEK-971. Support: MG 42. Unlimited ammo and the weapon settings do not apply to them. Pictures in the menu and kill feed names come from other weapons. Names show only in the Russian game.",
-            "Armas nuevas junto a las normales, las normales no cambian. Asalto: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Médico: AEK-971. Apoyo: MG 42. La munición ilimitada y los ajustes de armas no se aplican a ellas. Las imágenes del menú y los nombres en los mensajes de baja vienen de otras armas. Los nombres solo se ven con el juego en ruso."));
+        Tip(seven, T("Новые пушки рядом с обычными, обычные не меняются. Штурмовик: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Санитар: AEK-971. Боец поддержки: MG 42. Бесконечные патроны и настройки оружия действуют и на них (в настройках: класс «Новые пушки»). Картинки в меню и имена в сообщениях об убийстве от других пушек. Названия видны только в русской игре.",
+            "New weapons next to the usual ones, the usual ones do not change. Assault: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Medic: AEK-971. Support: MG 42. Unlimited ammo and the weapon settings apply to them too (in the settings: class «New weapons»). Pictures in the menu and kill feed names come from other weapons. Names show only in the Russian game.",
+            "Armas nuevas junto a las normales, las normales no cambian. Asalto: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Médico: AEK-971. Apoyo: MG 42. La munición ilimitada y los ajustes de armas también se aplican a ellas (en los ajustes: clase «Armas nuevas»). Las imágenes del menú y los nombres en los mensajes de baja vienen de otras armas. Los nombres solo se ven con el juego en ruso."));
         Border weapons = Card(T("Оружие", "Weapons", "Armas"), Ui.Stack(ammo, cooldown, custom, seven, weaponSettings, weaponsNote));
 
         // Vehicles
@@ -779,10 +779,10 @@ internal sealed class Options {
     static string YN(bool on) { return on ? "y" : "n"; }
 
     // What has to be built into the game folder. Respawn, score and weather are not part of it: they are passed at start.
-    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Seven ? ",ported" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : "") + (Vehicles.Length > 0 ? ",v" + Vehicles : ""); } }
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Seven ? ",ported2" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : "") + (Vehicles.Length > 0 ? ",v" + Vehicles : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
-    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",ported", "p").Replace(",jugg", "j").Replace(",", ""); } }
+    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",ported2", "p").Replace(",jugg", "j").Replace(",", ""); } }
 
     public string InstallFlags {
         get {

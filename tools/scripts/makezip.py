@@ -1,4 +1,4 @@
-import sys, os, zipfile
+import getpass, sys, os, zipfile
 
 work = sys.argv[1]
 src = os.path.join(work, 'BF1-Bots-Extra')
@@ -27,7 +27,7 @@ z = zipfile.ZipFile(out)
 print('entries', len(z.namelist()), 'mods', sum(n.endswith('.fbmod') for n in z.namelist()),
       'bytes', os.path.getsize(out), 'test', z.testzip())
 
-words = ['user', 'Users\\User', 'Users/User', 'Работа с документами', 'Downloads\\']
+words = [getpass.getuser(), 'Users\\User', 'Users/User', 'Работа с документами', 'Downloads\\']
 found = []
 for n in z.namelist():
     data = z.read(n)

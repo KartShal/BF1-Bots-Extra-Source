@@ -2,6 +2,9 @@
 // It changes chosen values inside the game's ORIGINAL file bytes (nothing is re-serialized) and writes one .fbmod.
 // Usage: Weapons.exe <frostyDir> <gameDir> <weapons.txt> <out.fbmod> [base.fbmod]
 //   --free-tank-rifle (anywhere after weapons.txt): the elite Tank Hunter rifle needs no support (bipod) to shoot or zoom.
+//   --ported <New.fbmod> (anywhere after weapons.txt): the seven ported guns, whose files are in that mod and not in the game.
+//                        The mod is built from those files (no base mod then); only the weapons.txt lines of those guns count.
+//   --unlimited (with --ported): endless reserve ammo for the seven ported guns.
 //   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
 //                        (blast and radius change the gun's explosive projectile, found through its firing data)
 //                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode; a gun with one mode gets it added; fire2 without fire keeps the gun's own first mode)
@@ -504,7 +507,13 @@ internal static class Tool {
     }
 
     // The menu's choices -> exact value rules.
-    static List<Rule> Translate(AssetManager am, string file) {
+    // The seven ported guns: their files are in New.fbmod, not in the game.
+    static bool IsPorted(string asset) {
+        return asset.StartsWith("gameplay/weapons/ports/", StringComparison.OrdinalIgnoreCase) || asset.StartsWith("gameplay/weapons/smg/mp28_bfv/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ported: the lines of the ported guns; otherwise the lines of the game's own guns.
+    static List<Rule> Translate(AssetManager am, string file, bool ported) {
         var rules = new List<Rule>();
         if (!File.Exists(file)) return rules;
         const string Fire = @"^FiringFunctionData#\d+\.";
@@ -513,6 +522,8 @@ internal static class Tool {
             if (line.Length == 0 || line.StartsWith("#")) continue;
             string[] p = line.Split('\t');
             try {
+                // The other kind of line is skipped without a word; Z, A and F belong to the game's own guns only.
+                if (p[0] == "W" ? IsPorted(p[1]) != ported : ported) continue;
                 if (p[0] == "W") {
                     string asset = p[1];
                     string[] sways = p[2].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
@@ -629,11 +640,13 @@ internal static class Tool {
             chosen = matched.Any(x => x.Value > 1) ? matched.Where(x => x.Value > 1) : matched.Where(x => x.Value == 1);
         }
         if (rule.How == "pellets") chosen = matched.Any(x => x.Value > 1) ? matched.Where(x => x.Value > 1) : matched;
+        if (rule.How == "endless") chosen = matched.Where(x => x.Value > 0);
         foreach (var x in chosen) {
             if (!double.IsNaN(rule.Only) && x.Value != rule.Only) continue;
             double now = x.Value, want;
             switch (rule.How) {
                 case "mag": case "pellets": case "set": want = rule.Number; break;
+                case "endless": want = -1; break;
                 case "mul": want = now * rule.Number; break;
                 case "mulpos": if (now <= 0) continue; want = now * rule.Number; break;
                 case "atleast": if (now >= rule.Number) continue; want = rule.Number; break;
@@ -681,17 +694,75 @@ internal static class Tool {
         return grown;
     }
 
+    // The new bytes of one file: the rules applied to its original bytes. Null when nothing changes.
+    // Prints one line for the file. The file as it reads back comes in result.
+    static byte[] Change(string name, byte[] original, IEnumerable<Rule> rules, out EbxAsset result) {
+        result = null;
+        // A gun with one firing mode gets the second one too: the original bytes are grown first.
+        bool grown = false;
+        Rule grow = rules.FirstOrDefault(r => r.How == "grow");
+        if (grow != null) {
+            byte[] more = GrowFireModes(original, (int)grow.Number, grow.OwnFirst);
+            grown = !object.ReferenceEquals(more, original);
+            original = more;
+        }
+        IList a, b;
+        Dictionary<string, object> before = Floats(Parse(original, out a, out b));
+        var target = new Dictionary<string, object>();
+        foreach (Rule rule in rules) {
+            if (rule.How == "grow") continue;
+            var matched = before.Where(x => rule.Path.IsMatch(x.Key)).Select(x => new KeyValuePair<string, double>(x.Key, Convert.ToDouble(x.Value))).ToList();
+            // OwnFirst: a list whose gun already has this mode as its first one is left alone.
+            if (rule.OwnFirst) matched.RemoveAll(x => x.Key.Contains(".FireLogic.FireLogicTypeArray[") && FirstModeIs(before, x.Key.Substring(0, x.Key.IndexOf(".FireLogic.FireLogicTypeArray[")), rule.Number));
+            foreach (var pair in Wanted(rule, matched)) {
+                object old = before[pair.Key];
+                double want = pair.Value;
+                // Endless ammo is -1, so the clamp at 0 is left out for it.
+                if (!(old is float) && rule.How != "endless") want = Math.Max(0, Math.Round(want));
+                object value = old is bool ? (object)(want != 0) : old is int ? (object)(int)want : old is uint ? (object)(uint)want : (object)(float)want;
+                if (!value.Equals(old)) target[pair.Key] = value; else target.Remove(pair.Key);
+            }
+        }
+        if (target.Count == 0 && !grown) return null;
+        // The places come from the file's own field tables; if that fails, the values are searched for.
+        Dictionary<string, int> quick = QuickPlaces(original, before, target.Keys);
+        byte[] patched = null;
+        if (quick != null) {
+            try { patched = Patched(original, before, target, quick, out result); }
+            catch (Exception) { quick = null; }
+        }
+        if (quick == null) {
+            Console.WriteLine("slow search: {0}", name.Split('/').Last());
+            // Numbers are found by their values, bools (one byte each) by flipping bytes.
+            var numbers = new HashSet<string>(target.Keys.Where(k => !(target[k] is bool)));
+            var flags = new HashSet<string>(target.Keys.Where(k => target[k] is bool));
+            Dictionary<string, int> places = Offsets(original, before, numbers);
+            foreach (var kv in FlagOffsets(original, before, flags)) places[kv.Key] = kv.Value;
+            patched = Patched(original, before, target, places, out result);
+        }
+        Console.WriteLine("{0}: {1} values", name.Split('/').Last(), target.Count);
+        return patched;
+    }
+
     internal static int Run(string[] args) {
-        // --free-tank-rifle may come anywhere after weapons.txt; it is taken out, so args[4] stays the base mod.
-        bool freeTankRifle = false;
+        // --free-tank-rifle, --ported <New.fbmod> and --unlimited may come anywhere after weapons.txt; they are taken out, so args[4] stays the base mod.
+        bool freeTankRifle = false, unlimited = false;
+        string ported = null;
         var kept = args.Take(3).ToList();
-        foreach (string arg in args.Skip(3)) { if (arg == "--free-tank-rifle") freeTankRifle = true; else kept.Add(arg); }
+        for (int i = 3; i < args.Length; i++) {
+            if (args[i] == "--free-tank-rifle") freeTankRifle = true;
+            else if (args[i] == "--unlimited") unlimited = true;
+            else if (args[i] == "--ported") { Need(i + 1 < args.Length, "--ported needs the mod"); ported = args[++i]; }
+            else kept.Add(args[i]);
+        }
         args = kept.ToArray();
+        Need(ported != null || !unlimited, "--unlimited needs --ported");
         Load(args[1]);
         AssetManager am = App.AssetManager;
         string path = Path.GetFullPath(args[3]);
         if (File.Exists(path)) File.Delete(path);
-        var rules = Translate(am, args[2]);
+        if (ported != null) return RunPorted(am, args[2], path, Path.GetFullPath(ported), unlimited);
+        var rules = Translate(am, args[2], false);
         if (freeTankRifle) Add(rules, "Gameplay/Weapons/FieldKits/TankGewehr/TankGewehr", @"^SoldierWeaponData#\d+\.SupportIsRequiredFor(Shooting|Zooming)$", "set", 0);
         var files = new List<Weapon>();
         FrostyMod source = args.Length > 4 && File.Exists(args[4]) ? new FrostyMod(Path.GetFullPath(args[4])) : null;
@@ -707,49 +778,9 @@ internal static class Tool {
                     using (Stream s = am.GetEbxStream(entry))
                     using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); original = copy.ToArray(); }
                 }
-                // A gun with one firing mode gets the second one too: the original bytes are grown first.
-                bool grown = false;
-                Rule grow = byAsset.FirstOrDefault(r => r.How == "grow");
-                if (grow != null) {
-                    byte[] more = GrowFireModes(original, (int)grow.Number, grow.OwnFirst);
-                    grown = !object.ReferenceEquals(more, original);
-                    original = more;
-                }
-                IList a, b;
-                Dictionary<string, object> before = Floats(Parse(original, out a, out b));
-                var target = new Dictionary<string, object>();
-                foreach (Rule rule in byAsset) {
-                    if (rule.How == "grow") continue;
-                    var matched = before.Where(x => rule.Path.IsMatch(x.Key)).Select(x => new KeyValuePair<string, double>(x.Key, Convert.ToDouble(x.Value))).ToList();
-                    // OwnFirst: a list whose gun already has this mode as its first one is left alone.
-                    if (rule.OwnFirst) matched.RemoveAll(x => x.Key.Contains(".FireLogic.FireLogicTypeArray[") && FirstModeIs(before, x.Key.Substring(0, x.Key.IndexOf(".FireLogic.FireLogicTypeArray[")), rule.Number));
-                    foreach (var pair in Wanted(rule, matched)) {
-                        object old = before[pair.Key];
-                        double want = pair.Value;
-                        if (!(old is float)) want = Math.Max(0, Math.Round(want));
-                        object value = old is bool ? (object)(want != 0) : old is int ? (object)(int)want : old is uint ? (object)(uint)want : (object)(float)want;
-                        if (!value.Equals(old)) target[pair.Key] = value; else target.Remove(pair.Key);
-                    }
-                }
-                if (target.Count == 0 && !grown) continue;
-                // The places come from the file's own field tables; if that fails, the values are searched for.
-                Dictionary<string, int> quick = QuickPlaces(original, before, target.Keys);
-                byte[] patched = null;
-                EbxAsset result = null;
-                if (quick != null) {
-                    try { patched = Patched(original, before, target, quick, out result); }
-                    catch (Exception) { quick = null; }
-                }
-                if (quick == null) {
-                    Console.WriteLine("slow search: {0}", entry.Name.Split('/').Last());
-                    // Numbers are found by their values, bools (one byte each) by flipping bytes.
-                    var numbers = new HashSet<string>(target.Keys.Where(k => !(target[k] is bool)));
-                    var flags = new HashSet<string>(target.Keys.Where(k => target[k] is bool));
-                    Dictionary<string, int> places = Offsets(original, before, numbers);
-                    foreach (var kv in FlagOffsets(original, before, flags)) places[kv.Key] = kv.Value;
-                    patched = Patched(original, before, target, places, out result);
-                }
-                Console.WriteLine("{0}: {1} values", entry.Name.Split('/').Last(), target.Count);
+                EbxAsset result;
+                byte[] patched = Change(entry.Name, original, byAsset, out result);
+                if (patched == null) continue;
                 files.Add(new Weapon { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid });
             }
             catch (Exception problem) { Console.WriteLine("skipped {0}: {1}", byAsset.Key.Split('/').Last(), problem.Message); }
@@ -773,6 +804,117 @@ internal static class Tool {
         }
         Console.WriteLine("weapon mod: {0} files", stored.Count);
         return 0;
+    }
+
+    // The seven ported guns (the endless ammo list of --unlimited).
+    static readonly string[] EndlessGuns = {
+        "gameplay/weapons/ports/zk383/weapon", "gameplay/weapons/ports/suomi/weapon", "gameplay/weapons/ports/aek/weapon",
+        "gameplay/weapons/ports/mg42/weapon", "gameplay/weapons/ports/m1928/weapon", "gameplay/weapons/ports/type2a/weapon",
+        "gameplay/weapons/smg/mp28_bfv/mp28" };
+
+    sealed class PortedFile { public string Name; public byte[] Patched; }
+
+    // The ported guns are not in the game: their files are read from their own mod (New.fbmod) and the mod is written
+    // again with only those files changed. The rules are the same as for the game's guns.
+    static int RunPorted(AssetManager am, string weaponsFile, string path, string source, bool unlimited) {
+        var rules = Translate(am, weaponsFile, true);
+        if (unlimited) foreach (string asset in EndlessGuns) rules.Add(new Rule { Asset = asset, Path = new Regex(@"\.NumberOfMagazines$"), How = "endless" });
+        FrostyMod mod = new FrostyMod(source);
+        var files = new List<PortedFile>();
+        foreach (var byAsset in rules.GroupBy(r => r.Asset, StringComparer.OrdinalIgnoreCase)) {
+            try {
+                var held = mod.Resources.SingleOrDefault(r => r.Type != ModResourceType.Embedded && String.Equals(r.Name, byAsset.Key, StringComparison.OrdinalIgnoreCase));
+                Need(held != null, "no such file in " + Path.GetFileName(source));
+                byte[] original;
+                using (CasReader cas = new CasReader(new MemoryStream(mod.GetResourceData(held)))) original = cas.Read();
+                EbxAsset result;
+                byte[] patched = Change(held.Name, original, byAsset, out result);
+                if (patched == null) continue;
+                files.Add(new PortedFile { Name = held.Name, Patched = patched });
+            }
+            catch (Exception problem) { Console.WriteLine("skipped {0}: {1}", byAsset.Key.Split('/').Last(), problem.Message); }
+        }
+        if (files.Count == 0) { Console.WriteLine("nothing to change"); return 0; }
+        WritePorted(source, path, files);
+
+        // Read back: the same resources; the changed ones hold the new bytes, the others the same bytes and hashes.
+        FrostyMod made = new FrostyMod(path);
+        // The records are copied as they were, so they are compared by their place (a name can be in the mod twice).
+        var olds = mod.Resources.ToList();
+        var news = made.Resources.ToList();
+        Need(news.Count == olds.Count, "resource count changed");
+        for (int i = 0; i < olds.Count; i++) {
+            var r = olds[i];
+            var now = news[i];
+            Need(now.Name == r.Name && now.Type == r.Type, "record moved: " + r.Name);
+            byte[] was = mod.GetResourceData(r), is_ = made.GetResourceData(now);
+            PortedFile changed = files.SingleOrDefault(f => String.Equals(f.Name, r.Name, StringComparison.OrdinalIgnoreCase));
+            if (changed == null) {
+                Need(SameBytes(is_, was) && now.Sha1 == r.Sha1 && now.Size == r.Size, "unexpected change of " + r.Name);
+            } else {
+                byte[] plain;
+                using (CasReader cas = new CasReader(new MemoryStream(is_))) plain = cas.Read();
+                Need(plain.SequenceEqual(changed.Patched), "stored bytes differ for " + r.Name);
+                Need(now.Sha1 == Utils.GenerateSha1(is_) && now.Size == changed.Patched.Length, "resource record is wrong for " + r.Name);
+            }
+        }
+        Console.WriteLine("ported weapons: {0} files, verified", files.Count);
+        return 0;
+    }
+
+    // Embedded resources have no block to read: null on both sides counts as the same.
+    static bool SameBytes(byte[] a, byte[] b) {
+        return a == null || b == null ? a == b : a.SequenceEqual(b);
+    }
+
+    // Copies the mod with the given files replaced: only their blocks and their records (SHA-1, size) change, the other bytes stay.
+    static void WritePorted(string source, string path, List<PortedFile> files) {
+        byte[] mod = File.ReadAllBytes(source);
+        int table = (int)BitConverter.ToInt64(mod, 12), count = BitConverter.ToInt32(mod, 20);
+        int start = table + 16 * count;
+        byte[] header = new byte[table];
+        Array.Copy(mod, header, table);
+        var blobs = new List<byte[]>();
+        for (int i = 0; i < count; i++) {
+            int offset = (int)BitConverter.ToInt64(mod, table + 16 * i), size = (int)BitConverter.ToInt64(mod, table + 16 * i + 8);
+            byte[] blob = new byte[size];
+            Array.Copy(mod, start + offset, blob, 0, size);
+            blobs.Add(blob);
+        }
+        FrostyMod read = new FrostyMod(source);
+        foreach (PortedFile f in files) {
+            var res = read.Resources.Single(r => r.Type != ModResourceType.Embedded && String.Equals(r.Name, f.Name, StringComparison.OrdinalIgnoreCase));
+            byte[] old = read.GetResourceData(res);
+            byte[] sha = Utils.GenerateSha1(old).ToByteArray();
+            Need(res.Sha1 == Utils.GenerateSha1(old), "stored hash differs for " + f.Name);
+            // The record of the file in the header: type (1 byte), block number (int32), name, zero byte, SHA-1 (20 bytes), size (int64).
+            var hits = new List<int>();
+            for (int p = 0; p + 20 <= table; p++) {
+                int k = 0;
+                while (k < 20 && header[p + k] == sha[k]) k++;
+                if (k == 20) hits.Add(p);
+            }
+            Need(hits.Count == 1, "record found " + hits.Count + " times for " + f.Name);
+            int at = hits[0];
+            byte[] name = Encoding.UTF8.GetBytes(f.Name);
+            int nameAt = at - 1 - name.Length;
+            Need(nameAt >= 5 && header[at - 1] == 0 && header.Skip(nameAt).Take(name.Length).SequenceEqual(name), "record name does not match " + f.Name);
+            int block = BitConverter.ToInt32(header, nameAt - 4);
+            Need(header[nameAt - 5] == 1 && block >= 0 && block < count, "record of " + f.Name + " is not a block of its own");
+            byte[] plain;
+            using (CasReader cas = new CasReader(new MemoryStream(old))) plain = cas.Read();
+            Need(BitConverter.ToInt64(header, at + 20) == plain.Length, "record size differs for " + f.Name);
+
+            blobs[block] = Utils.CompressFile(f.Patched);
+            Utils.GenerateSha1(blobs[block]).ToByteArray().CopyTo(header, at);
+            BitConverter.GetBytes((long)f.Patched.Length).CopyTo(header, at + 20);
+        }
+        using (BinaryWriter w = new BinaryWriter(File.Create(path))) {
+            w.Write(header);
+            long offset = 0;
+            foreach (byte[] blob in blobs) { w.Write(offset); w.Write((long)blob.Length); offset += blob.Length; }
+            foreach (byte[] blob in blobs) w.Write(blob);
+        }
     }
 }
 }

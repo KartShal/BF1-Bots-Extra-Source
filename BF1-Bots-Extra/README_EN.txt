@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-Version 1.1. This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
+Version 1.9. This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -184,7 +184,8 @@ IF SOMETHING GOES WRONG
 
 The installation does not change the original game files: it creates the folder
 ModData\BF1_Extra and adds the file CryptBase.dll (a Frosty file). The source code of the
-menu and the installer is open, in the "files" folder.
+menu and the installer is open, in the "files" folder. All of the project (tools, notes, history):
+https://github.com/KartShal/BF1-Bots-Extra-Source . You may change it and continue it on your own.
 
 Authorship: the mod uses 11 unchanged files of Frosty Toolsuite 1.0.6.3 (authors: CadeEvs and contributors,
 https://github.com/CadeEvs/FrostyToolsuite, license CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/).
