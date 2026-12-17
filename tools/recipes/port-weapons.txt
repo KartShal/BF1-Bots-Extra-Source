@@ -1,0 +1,12 @@
+# The seven ported weapons as weapons of their own. Read by ant-slots.py and port-keys.py (the first columns) and by ExportPortWeapon.exe.
+# 1 name in the animations  2 number  3-4 animation keys of the weapon it replaced (1p, 3p)  5-6 its own keys (1p, 3p)
+# 7 id (the new guids and identifiers are made from it)  8 blueprint in the mod  9 unlock that the mod changes (stays the game's own)
+# 10 name of the new unlock (as long as the old one)  11 class  12 magazine  13 magazines  14 rounds a minute  15 name in the menu (to the end of the line)
+# Numbers: free places of the animation tables. Free: 0 3 8 10 11 13 14 15 16 26 104 113 (9 and 12 hold a template state of the game).
+Port_ZK_383 104 fe4362c5-37d8-ea9e cec9f3be-334e-ecc6 0e758ba2-b11e-26af a017edba-5ac5-5aa4 zk383 gameplay/weapons/ports/zk383/weapon Xpack1/Gameplay/Weapons/Ribeyrolles/U_Ribeyrolles U_Port_ZK_383 Assault 30 6 720 ZK-383
+Port_Suomi 11 772a1e0f-a4d8-624b 75c89a8b-0402-9e1b 7c2913c4-deaf-4d0d ee4065aa-de0f-d282 suomi gameplay/weapons/ports/suomi/weapon Gameplay/Weapons/SMG/Hellriegel1915/U_Hellriegel1915 U_Port_Suomi_K31 Assault 50 4 770 Suomi KP/-31
+MP28 10 72c320b1-34e8-9279 2639114d-2eb8-0f10 50bb1e54-b0ff-4012 4882a409-05eb-6ffe mp28 gameplay/weapons/smg/mp28_bfv/mp28 Gameplay/Weapons/SMG/MP18/U_MP18_Wep_Trench U_Port_BFV_MP28_T Assault 30 6 670 MP 28
+Port_AEK971 15 fd9c25ca-92d0-c9a6 65197e6a-bec1-1dd0 301e56f7-7dfe-e6a3 175ff54c-abf4-a90f aek971 gameplay/weapons/ports/aek/weapon Xpack2/Gameplay/Weapons/FedorovAvtomat/U_FedorovAvtomat_Wep_Trench U_Port_AEK971_Assault_Rifle Medic 31 5 900 AEK-971
+Port_MG42 8 42a46063-4ec1-e2c9 a9e78ca9-adea-413a a19ebdcd-e28d-bf74 e205c2ea-7cc4-335b mg42 gameplay/weapons/ports/mg42/weapon Xpack2/Gameplay/Weapons/ParabellumLMG/U_ParabellumLMG U_Port_MG42_LMG Support 250 2 981 MG 42
+Port_M1928 16 cf322f98-0c11-23bf e7ecd6c6-4a20-981b 6d4cb8be-6c97-8695 f264474c-5edb-b2bf m1928 gameplay/weapons/ports/m1928/weapon Y201/Gameplay/Weapons/M1919Thompson/U_M1919Thompson_Wep_Stability U_Port_M1928A1_Thompson_SMG_A Assault 50 4 720 M1928A1
+Port_Type2A 14 13ad45f1-5c3e-72b7 e6f84670-5473-f783 5ecbfe46-4f8a-8201 f7705f1c-ab23-075e type2a gameplay/weapons/ports/type2a/weapon Y201/Gameplay/Weapons/M1919Thompson/U_M1919Thompson_Wep_Trench U_Port_Type2A_Experimental Assault 50 5 1028 Type 2A

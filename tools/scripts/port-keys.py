@@ -1,8 +1,8 @@
-"""Turns a ported weapon cut out of the mod (it replaces a game weapon) into the files of a separate new weapon.
+"""Turns the ported weapons of the mod (they replace game weapons) into the files of separate new weapons.
 
-Usage: python -I port-keys.py <src.fbmod> <spec.txt> <blueprint name> <unlock to leave out> <out.fbmod> <title> <liblz4.dll>
-  spec.txt   the same file as for ant-slots.py, with one weapon: its donor's animation keys in the blueprint become the new ones
-The changed game unlock is left out, so the original weapon stays as it is. The new unlock comes from ExportPortWeapon.exe.
+Usage: python -I port-keys.py <src.fbmod without the maps> <port-weapons.txt> <out.fbmod> <title> <liblz4.dll>
+  port-weapons.txt   the same file as for ant-slots.py: in each blueprint the donor's animation keys become the new ones
+The changed game unlocks are left out, so the original weapons stay as they are. The new unlocks come from ExportPortWeapon.exe.
 Everything else is copied byte for byte. The file format: extract-port.py, docs/PORTED-WEAPONS.md.
 """
 import ctypes, hashlib, struct, sys, uuid
@@ -71,26 +71,29 @@ def pack(plain):
 
 
 def main():
-    src, spec, blueprint, unlock, target, title, dll = sys.argv[1:8]
+    src, spec, target, title, dll = sys.argv[1:6]
     lz4 = ctypes.CDLL(dll)
-    lines = [x.split('#')[0].split() for x in open(spec, encoding='utf-8')]
-    lines = [x for x in lines if x]
-    assert len(lines) == 1
-    old1, old3, new1, new3 = [uuid.UUID(k + '-0000-000000000000').bytes_le for k in lines[0][2:6]]
+    blueprints, unlocks = {}, set()
+    for line in open(spec, encoding='utf-8'):
+        f = line.split('#')[0].split()
+        if f:
+            blueprints[f[7].lower()] = [uuid.UUID(k + '-0000-000000000000').bytes_le for k in f[2:6]]
+            unlocks.add(f[8].lower())
     d = open(src, 'rb').read()
     table, count = struct.unpack_from('<q', d, 12)[0], struct.unpack_from('<i', d, 20)[0]
     data_at = table + 16 * count
     body, blobs, n, dropped, changed = bytearray(), [], 0, 0, 0
     for t, idx, name, rec, sha_at in records(d[:table]):
-        if t == 1 and name.lower() == unlock.lower():
+        if t == 1 and name.lower() in unlocks:
             dropped += 1
             continue
         rec = bytearray(rec)
         if idx != -1:
             off, size = struct.unpack_from('<qq', d, table + 16 * idx)
             blob = d[data_at + off:data_at + off + size]
-            if t == 1 and name.lower() == blueprint.lower():
+            if t == 1 and name.lower() in blueprints:
                 plain = unpack(lz4, blob)
+                old1, old3, new1, new3 = blueprints[name.lower()]
                 for old, new in ((old1, new1), (old3, new3)):
                     assert plain.count(old) == 1 and plain.count(new) == 0
                     plain = plain.replace(old, new)
@@ -103,11 +106,11 @@ def main():
             blobs.append(blob)
         body += rec
         n += 1
-    assert dropped == changed == 1, (dropped, changed)
+    assert dropped == len(unlocks) and changed == len(blueprints), (dropped, changed)
     p = 24
     p += 1 + d[p] + 4
     head = bytearray(d[:p])
-    for s in (title, 'Local BF1 offline project', 'Weapons', '0.1', "Files of the Seven Weapons mod by Resbeaconbot, as a separate weapon. Not for distribution."):
+    for s in (title, 'Local BF1 offline project', 'Weapons', '0.1', "Files of the Seven Weapons mod by Resbeaconbot, as separate weapons. Not for distribution."):
         head += s.encode() + b'\0'
     head += b'\0' + struct.pack('<i', n) + body
     struct.pack_into('<q', head, 12, len(head))

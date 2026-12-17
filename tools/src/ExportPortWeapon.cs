@@ -1,6 +1,7 @@
-// Menu entry for the ZK-383: a new weapon next to the Ribeyrolles, not a replacement of it. Usage:
-//   ExportPortWeapon.exe <frostyEditorDir> <gameDir> <out.fbmod> <mod with the changed U_Ribeyrolles> [earlier.fbmod ...]
-// Makes: the new unlock U_Port_ZK_383 (bytes of the source mod), 2 network registries, 12 assault class kits and the menu description.
+// Menu entries for the ported weapons: each one a new weapon next to its source weapon, not a replacement of it. Usage:
+//   ExportPortWeapon.exe <frostyEditorDir> <gameDir> <out.fbmod> <port-weapons.txt> <mod with the changed U_* unlocks> [earlier.fbmod ...]
+// For every row of the table makes: the new unlock (bytes of the source mod), 2 network registries, 12 class kits
+// (the class of the row) and the menu description. Files changed by several rows are written once, in their last version.
 // The blueprint is not made here: the source mod already holds it (its reference is kept as it is).
 using System;
 using System.Collections;
@@ -327,8 +328,17 @@ internal static class Tool {
     }
 
 
+    // The files changed by the rows before the current one, in their last version (plain Ebx bytes, by resource name).
+    static readonly Dictionary<string, byte[]> working = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+
     // Bytes of an asset as the mods before this one leave it: the last of them that holds it, else the game's.
-    static byte[] Current(EbxAssetEntry entry, List<FrostyMod> bases, List<string> names) {
+    // With useWorking, the files changed by the earlier rows come first.
+    static byte[] Current(EbxAssetEntry entry, List<FrostyMod> bases, List<string> names, bool useWorking) {
+        byte[] done;
+        if (useWorking && working.TryGetValue(entry.Name, out done)) {
+            Console.WriteLine("  {0}: starting from the earlier rows", entry.Filename);
+            return (byte[])done.Clone();
+        }
         for (int i = bases.Count - 1; i >= 0; i--) {
             var held = bases[i].Resources.SingleOrDefault(r => r.Type != ModResourceType.Embedded && String.Equals(r.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
             if (held == null) continue;
@@ -370,16 +380,81 @@ internal static class Tool {
     // Only the Assault kits, and only their primary weapon list.
     static readonly string[] Slots = { "ID_M_SOLDIER_PRIMARY" };
 
-    // The unlock of the ZK-383 is the Ribeyrolles unlock, copied: the new name, ids and file guid; the bytes come from the source mod.
-    const string SourceUnlock = "Xpack1/Gameplay/Weapons/Ribeyrolles/U_Ribeyrolles";
-    const string NewUnlock = "Xpack1/Gameplay/Weapons/Ribeyrolles/U_Port_ZK_383";
-    static readonly Guid UnlockFile = new Guid("1d98502c-c81d-a9e3-f620-a0e6b05776ed");
-    static readonly Guid UnlockRoot = new Guid("939479ad-c3bb-0e2d-de98-0e9e627f10f0");
-    const uint NewIdentifier = 910644255u, NewWeaponIdentifier = 3343449226u;
-    const uint SourceIdentifier = 2725309252u;   // Identifier of the game's U_Ribeyrolles, the description it is copied from
-    const int Magazine = 30, Magazines = 6;
-    const float Rate = 720f;
-    const string NameId = "ID_P_WNAME_PORT_ZK_383", NameText = "ZK-383";
+    // One row of the table (see tools/recipes/port-weapons.txt for the columns).
+    internal sealed class Weapon {
+        public string Animation;      // column 1
+        public string Id;             // column 7: the ids and guids are made from it
+        public string SourceUnlock;   // column 9: the game's unlock the row copies
+        public string NewUnlockName;  // column 10: the name of the new unlock in the folder of the source
+        public string Class;          // column 11: Assault, Medic or Support
+        public int Magazine, Magazines;   // columns 12, 13
+        public float Rate;            // column 14
+        public string MenuName;       // column 15: to the end of the line
+        public string NameId;         // the text id of the menu name
+        public Guid UnlockFile, UnlockRoot;
+        public uint Identifier, WeaponIdentifier;
+    }
+
+    static string Md5Hex(string text) {
+        using (var md5 = System.Security.Cryptography.MD5.Create()) return BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
+    }
+
+    // The rows of the table, in their order. Columns are separated by spaces; '#' starts a comment; the menu name may hold spaces.
+    static List<Weapon> ReadTable(string path) {
+        var list = new List<Weapon>();
+        foreach (string raw in File.ReadAllLines(path, Encoding.UTF8)) {
+            string line = raw;
+            int hash = line.IndexOf('#');
+            if (hash >= 0) line = line.Substring(0, hash);
+            line = line.Trim();
+            if (line.Length == 0) continue;
+            string[] f = line.Split(new[] { ' ' }, 15);
+            Need(f.Length == 15, "table row has " + f.Length + " columns, not 15: " + line);
+            var w = new Weapon {
+                Animation = f[0], Id = f[6], SourceUnlock = f[8], NewUnlockName = f[9], Class = f[10],
+                Magazine = int.Parse(f[11], CultureInfo.InvariantCulture), Magazines = int.Parse(f[12], CultureInfo.InvariantCulture),
+                Rate = float.Parse(f[13], CultureInfo.InvariantCulture), MenuName = f[14],
+            };
+            Need(System.Text.RegularExpressions.Regex.IsMatch(w.Id, "^[a-z0-9]+$"), "bad id in row " + w.Animation + ": " + w.Id);
+            Need(w.Class == "Assault" || w.Class == "Medic" || w.Class == "Support", "bad class in row " + w.Animation + ": " + w.Class);
+            w.NameId = "ID_P_WNAME_PORT_" + System.Text.RegularExpressions.Regex.Replace(w.Id.ToUpperInvariant(), "([A-Z])(\\d)", "$1_$2");
+            w.UnlockFile = new Guid(Md5Hex("bf1-extra/" + w.Id + "/unlock-file"));
+            w.UnlockRoot = new Guid(Md5Hex("bf1-extra/" + w.Id + "/unlock-root"));
+            w.Identifier = uint.Parse(Md5Hex("bf1-extra/" + w.Id + "/identifier").Substring(0, 8), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            w.WeaponIdentifier = uint.Parse(Md5Hex("bf1-extra/" + w.Id + "/weapon-identifier").Substring(0, 8), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            list.Add(w);
+        }
+        Need(list.Count > 0, "the table has no rows: " + path);
+        return list;
+    }
+
+    // The values of the row being made. Every step below reads them.
+    static string SourceUnlock, NewUnlock, ShortSource, ShortNew, KitClass, NameId, NameText;
+    static Guid UnlockFile, UnlockRoot;
+    static uint NewIdentifier, NewWeaponIdentifier;
+    static Guid BlueprintFile;   // the NonStreamedBlueprint of the last unlock made (printed per row)
+    static int Magazine, Magazines;
+    static float Rate;
+
+    static void Use(Weapon w) {
+        SourceUnlock = w.SourceUnlock;
+        int slash = SourceUnlock.LastIndexOf('/');
+        ShortSource = SourceUnlock.Substring(slash + 1);
+        ShortNew = w.NewUnlockName;
+        Need(ShortSource.Length == ShortNew.Length, "the new unlock name is not as long as the old one: " + ShortNew + " / " + ShortSource);
+        NewUnlock = SourceUnlock.Substring(0, slash + 1) + ShortNew;
+        UnlockFile = w.UnlockFile;
+        UnlockRoot = w.UnlockRoot;
+        NewIdentifier = w.Identifier;
+        NewWeaponIdentifier = w.WeaponIdentifier;
+        KitClass = w.Class;
+        Magazine = w.Magazine;
+        Magazines = w.Magazines;
+        Rate = w.Rate;
+        NameId = w.NameId;
+        NameText = w.MenuName;
+    }
+
     static EbxAsset Parse(byte[] data, out IList classes, out IList fields) {
         using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystem)) {
             EbxAsset asset = reader.ReadAsset<EbxAsset>();
@@ -407,7 +482,8 @@ internal static class Tool {
         }
         Console.WriteLine("unlocks checked: {0}", checkedCount);
 
-        byte[] original = Current(entry, new List<FrostyMod> { source }, new List<string> { sourceName });
+        // the bytes come from the changed U_* mod only, not from the earlier rows
+        byte[] original = Current(entry, new List<FrostyMod> { source }, new List<string> { sourceName }, false);
         EbxAsset before = Read(original);
         uint oldId = Convert.ToUInt32(Get(before.RootObject, "Identifier"));
         uint oldWeapon = Convert.ToUInt32(Get(before.RootObject, "WeaponIdentifier"));
@@ -416,7 +492,7 @@ internal static class Tool {
         file.ReplaceInData(BitConverter.GetBytes(oldId), BitConverter.GetBytes(NewIdentifier));
         file.ReplaceInData(BitConverter.GetBytes(oldWeapon), BitConverter.GetBytes(NewWeaponIdentifier));
         file.ReplaceString(SourceUnlock, NewUnlock);
-        file.ReplaceString("U_Ribeyrolles", "U_Port_ZK_383");
+        file.ReplaceString(ShortSource, ShortNew);
         file.FileGuid = UnlockFile;
         byte[] result = file.Save();
 
@@ -426,7 +502,7 @@ internal static class Tool {
         Dictionary<string, string> was = Values(before), now = Values(after);
         var expected = new Dictionary<string, string> {
             { "o0.Name", NewUnlock },
-            { "o0.DebugUnlockId", "U_Port_ZK_383" },
+            { "o0.DebugUnlockId", ShortNew },
             { "o0.Identifier", NewIdentifier.ToString(CultureInfo.InvariantCulture) },
             { "o0.WeaponIdentifier", NewWeaponIdentifier.ToString(CultureInfo.InvariantCulture) },
         };
@@ -449,6 +525,7 @@ internal static class Tool {
         Need(blueprint.Type == PointerRefType.External, "NonStreamedBlueprint is not an external reference");
         Console.WriteLine("  NonStreamedBlueprint file: {0}", blueprint.External.FileGuid);
         Need(am.GetEbxEntry(blueprint.External.FileGuid) == null, "NonStreamedBlueprint points to a game file");
+        BlueprintFile = blueprint.External.FileGuid;
         return new Built { Entry = entry, Patched = result, Asset = after, File = UnlockFile };
     }
 
@@ -478,7 +555,7 @@ internal static class Tool {
 
         var files = new List<Built>();
         foreach (EbxAssetEntry reg in targets) {
-            byte[] original = Current(reg, bases, names);
+            byte[] original = Current(reg, bases, names, true);
             EbxAsset before = Read(original);
             Ebx file = new Ebx(original);
             List<object> objects = before.Objects.ToList();
@@ -510,7 +587,7 @@ internal static class Tool {
             Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, reg.Name + ": root object moved");
             string prefix = "o" + rootIndex + ".Objects[";
             CheckAppended(reg.Name, new List<string> { prefix }, Values(before), Values(result));
-            Console.WriteLine("  {0}: +U_Port_ZK_383 (Objects)", reg.Filename);
+            Console.WriteLine("  {0}: +{1} (Objects)", reg.Filename, ShortNew);
             files.Add(new Built { Entry = reg, Patched = patched, Asset = result, File = result.FileGuid });
         }
         return files;
@@ -518,13 +595,13 @@ internal static class Tool {
 
     // Adds the new unlock to the end of the primary weapon lists of the assault class kits that hold the source unlock.
     static List<Built> Kits(AssetManager am, List<FrostyMod> bases, List<string> names, Guid sourceUnlockFile) {
-        var kitRule = new System.Text.RegularExpressions.Regex("^Gameplay/Kits/(USA|UK|UKM|UKG|RUS|OTT|OTM|ITA|GER|FRA|BOL|AHU)Assault$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var kitRule = new System.Text.RegularExpressions.Regex("^Gameplay/Kits/(USA|UK|UKM|UKG|RUS|OTT|OTM|ITA|GER|FRA|BOL|AHU)" + KitClass + "$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         var kits = am.EnumerateEbx().Where(e => e.Type == "VeniceSoldierCustomizationAsset" && kitRule.IsMatch(e.Name)).OrderBy(e => e.Name).ToList();
         Need(kits.Count == 12, "expected 12 assault class kits, found " + kits.Count);
 
         var files = new List<Built>();
         foreach (EbxAssetEntry kit in kits) {
-            byte[] original = Current(kit, bases, names);
+            byte[] original = Current(kit, bases, names, true);
             EbxAsset before = Read(original);
             Ebx file = new Ebx(original);
             List<object> objects = before.Objects.ToList();
@@ -564,10 +641,10 @@ internal static class Tool {
             Need(after.Count == objects.Count, kit.Name + ": object count changed");
             var prefixes = planned.Keys.Select(i => "o" + i + ".SelectableUnlocks[").ToList();
             CheckAppended(kit.Name, prefixes, Values(before), Values(result));
-            foreach (var kv in planned) Console.WriteLine("  {0}: +U_Port_ZK_383 ({1})", kit.Filename, kv.Value);
+            foreach (var kv in planned) Console.WriteLine("  {0}: +{1} ({2})", kit.Filename, ShortNew, kv.Value);
             files.Add(new Built { Entry = kit, Patched = patched, Asset = result, File = result.FileGuid });
         }
-        Need(files.Count == 12, "expected 12 assault class kits to change, got " + files.Count);
+        Need(files.Count == 12, "expected 12 class kits to change, got " + files.Count);
         return files;
     }
 
@@ -591,10 +668,9 @@ internal static class Tool {
     // The new weapon's description in the menu: a copy of the Ribeyrolles description (the object with the game's identifier) with its own name, id,
     // magazine, rate and the number of magazines; it is added to the end of the Items list of the root.
     static Built Metadata(AssetManager am, List<FrostyMod> bases, List<string> names, uint sourceIdentifier) {
-        Need(sourceIdentifier == SourceIdentifier, "the Ribeyrolles identifier is " + sourceIdentifier + ", not " + SourceIdentifier);
         EbxAssetEntry entry = am.GetEbxEntry("UI/Metadata/UIWeaponMetaData");
         Need(entry != null, "UI/Metadata/UIWeaponMetaData not found");
-        byte[] original = Current(entry, bases, names);
+        byte[] original = Current(entry, bases, names, true);
         IList classes, fields;
         EbxAsset before = Parse(original, out classes, out fields);
         List<object> objects = before.Objects.ToList();
@@ -607,6 +683,7 @@ internal static class Tool {
         int ribeyrolles = objects.FindIndex(o => Object.ReferenceEquals(o, source));
         Console.WriteLine("  source description: object {0} {1}", ribeyrolles, Convert.ToString(Get(source, "Name")));
         Need(objects.All(o => o.GetType().Name != "UIWeaponDescription" || !ItemIdsOf(o).Contains(NewIdentifier)), "the new identifier is already in the menu");
+        Console.WriteLine("  source identifier {0}, new identifier {1}", sourceIdentifier, NewIdentifier);
 
         object type = classes.Cast<object>().FirstOrDefault(c => (string)((dynamic)c).Name == "UIWeaponDescription");
         Need(type != null, "no type description for UIWeaponDescription");
@@ -710,8 +787,8 @@ internal static class Tool {
         return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid };
     }
 
-    // The name of the new weapon in Russian: the localization plugin registers its text handler (the same way as in Apply.cs), then the string is added.
-    static void Text(string frosty, string game) {
+    // The names of the new weapons in Russian: the localization plugin registers its text handler (the same way as in Apply.cs), then the strings are added.
+    static void Text(string frosty, string game, List<Weapon> weapons) {
         try { Config.AddGame(ProfilesLibrary.ProfileName, game); } catch (Exception) { }
         foreach (object scope in Enum.GetValues(typeof(ConfigScope)))
             try { Config.Add("Language", "Russian", (ConfigScope)scope, ProfilesLibrary.ProfileName); } catch (Exception) { }
@@ -724,41 +801,66 @@ internal static class Tool {
         Need(App.PluginManager.GetCustomHandler("FsUITextDatabase") != null, "text handler is not registered");
         dynamic db = Activator.CreateInstance(plugin.GetType("FsLocalizationPlugin.FsLocalizationStringDatabase"));
         db.Initialize();
-        uint id = db.AddString(NameId, NameText);
-        Need((string)db.GetString(id) == NameText, "the new name does not read back");
+        foreach (Weapon w in weapons) {
+            uint id = db.AddString(w.NameId, w.MenuName);
+            Need((string)db.GetString(id) == w.MenuName, "the new name " + w.MenuName + " does not read back");
+            Console.WriteLine("text: {0:x8} = {1} ({2})", id, w.MenuName, w.NameId);
+        }
         Need((string)db.GetString("ID_P_WNAME_C96") == "C96", "the Russian language did not load");
-        Console.WriteLine("text: {0:x8} = {1}", id, NameText);
     }
 
     internal static void Run(string[] args) {
         Load(args[1]);
         Console.WriteLine("loaded");
-        Text(args[0], args[1]);
+        List<Weapon> weapons = ReadTable(args[3]);
+        Console.WriteLine("rows: {0}", weapons.Count);
+        Text(args[0], args[1], weapons);
         AssetManager am = App.AssetManager;
-        var names = args.Skip(3).Select(Path.GetFileName).ToList();
-        var bases = args.Skip(3).Select(f => new FrostyMod(Path.GetFullPath(f))).ToList();
-        Need(bases.Count > 0, "the mod with the changed U_Ribeyrolles is the fourth argument");
-        Built unlock = Unlock(am, bases[0], names[0]);
-        Console.WriteLine("unlock ok");
-        var registries = Registries(am, bases, names, unlock.Entry.Guid);
-        var kits = Kits(am, bases, names, unlock.Entry.Guid);
-        Console.WriteLine("registries: {0}", registries.Count);
-        Console.WriteLine("kits: {0}", kits.Count);
-        Built metadata = Metadata(am, bases, names, Convert.ToUInt32(Get(am.GetEbx(am.GetEbxEntry(SourceUnlock)).RootObject, "Identifier")));
-        Console.WriteLine("metadata ok");
+        var names = args.Skip(4).Select(Path.GetFileName).ToList();
+        var bases = args.Skip(4).Select(f => new FrostyMod(Path.GetFullPath(f))).ToList();
+        Need(bases.Count > 0, "the mod with the changed U_* unlocks is the fifth argument");
 
-        // the new unlock is added to the game's list of assets; the changed ones are modified
-        unlock.Entry = am.AddEbx(NewUnlock, unlock.Asset, unlock.Entry.Bundles.ToArray());
-        var changed = registries.Concat(kits).Concat(new[] { metadata }).ToList();
-        foreach (Built b in changed) am.ModifyEbx(b.Entry.Name, b.Asset);
-        var files = new List<Built> { unlock };
-        files.AddRange(changed);
-        Need(files.Count == 16, "expected 16 files (1 unlock, 2 registries, 12 kits, 1 metadata), got " + files.Count);
+        // the new unlocks (added to the game's list of assets at the end) and, per file, the last version of each changed file
+        var unlocks = new List<Tuple<string, Built>>();
+        var changedFiles = new Dictionary<string, Built>(StringComparer.OrdinalIgnoreCase);
+        foreach (Weapon w in weapons) {
+            Use(w);
+            Console.WriteLine("== {0} ({1}) \"{2}\"", w.Animation, w.Id, w.MenuName);
+            Built unlock = Unlock(am, bases[0], names[0]);
+            Console.WriteLine("unlock ok");
+            var registries = Registries(am, bases, names, unlock.Entry.Guid);
+            var kits = Kits(am, bases, names, unlock.Entry.Guid);
+            Console.WriteLine("registries: {0}", registries.Count);
+            Console.WriteLine("kits: {0}", kits.Count);
+            Built metadata = Metadata(am, bases, names, Convert.ToUInt32(Get(am.GetEbx(am.GetEbxEntry(SourceUnlock)).RootObject, "Identifier")));
+            Console.WriteLine("metadata ok");
+
+            // the next row starts from these versions
+            var changed = registries.Concat(kits).Concat(new[] { metadata }).ToList();
+            foreach (Built b in changed) {
+                working[b.Entry.Name] = b.Patched;
+                changedFiles[b.Entry.Name] = b;
+            }
+            unlocks.Add(Tuple.Create(NewUnlock, unlock));
+            Console.WriteLine("row {0}: unlock {1}, file {2}, identifier {3}, weapon identifier {4}, NonStreamedBlueprint {5}, kits {6}, menu name {7} ({8}) magazine={9} magazines={10} rate={11}",
+                w.Animation, NewUnlock, unlock.File, NewIdentifier, NewWeaponIdentifier, BlueprintFile, kits.Count, NameText, NameId, Magazine, Magazines, Rate);
+        }
+
+        // the new unlocks are added to the game's list of assets; the changed files are modified (last versions only)
+        var files = new List<Built>();
+        foreach (var u in unlocks) {
+            u.Item2.Entry = am.AddEbx(u.Item1, u.Item2.Asset, u.Item2.Entry.Bundles.ToArray());
+            files.Add(u.Item2);
+        }
+        foreach (Built b in changedFiles.Values) am.ModifyEbx(b.Entry.Name, b.Asset);
+        files.AddRange(changedFiles.Values);
+        int distinctClasses = weapons.Select(w => w.Class).Distinct().Count();
+        Need(files.Count == weapons.Count + 2 + 12 * distinctClasses + 1, "expected " + (weapons.Count + 2 + 12 * distinctClasses + 1) + " files, got " + files.Count);
 
         string path = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        ModSettings settings = new ModSettings { Title = "BF1 ZK-383 (menu)", Author = "local", Category = "Weapons", Version = "0.1",
-            Description = "Menu entry: the ZK-383 as a new weapon next to the Ribeyrolles (unlock, 2 registries, 12 assault kits, menu description). Needs the ZK-383 Small mod." };
+        ModSettings settings = new ModSettings { Title = "BF1 seven ported weapons (menu)", Author = "local", Category = "Weapons", Version = "0.1",
+            Description = "Menu entries for the seven ported weapons: each a new weapon next to its source (unlock, 2 registries, assault/medic/support kits, menu description). Needs the Small mod of the ported weapons." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);
 
@@ -772,9 +874,9 @@ internal static class Tool {
             using (CasReader cas = new CasReader(new MemoryStream(blob))) Need(cas.Read().SequenceEqual(b.Patched), "stored bytes differ for " + b.Entry.Name);
             Need(held.Sha1 == Utils.GenerateSha1(blob) && held.Size == b.Patched.Length, "resource record is wrong for " + b.Entry.Name);
         }
-        {
-            var held = stored.Single(r => String.Equals(r.Name, unlock.Entry.Name, StringComparison.OrdinalIgnoreCase));
-            Need(held.IsAdded && held.AddedBundles.Any(), "a new file is not added: " + unlock.Entry.Name);
+        foreach (var u in unlocks) {
+            var held = stored.Single(r => String.Equals(r.Name, u.Item2.Entry.Name, StringComparison.OrdinalIgnoreCase));
+            Need(held.IsAdded && held.AddedBundles.Any(), "a new file is not added: " + u.Item2.Entry.Name);
         }
         Console.WriteLine("verified {0}: {1} files, text, {2} bytes", Path.GetFileName(path), files.Count, new FileInfo(path).Length);
     }
