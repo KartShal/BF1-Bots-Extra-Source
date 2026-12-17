@@ -35,6 +35,8 @@ git -C <та же папка>/public.git push https://github.com/<аккаунт
 
 `public-words.local.txt` (в git не попадает): слова, которых не должно быть в открытой копии, по одному в строке, сейчас имя пользователя Windows. Отправлять только при ответе `personal data: none`. Список слов на всех ПК должен быть один и тот же, иначе история разойдётся. Чужие изменения из открытой копии переносить сюда заплаткой (`git format-patch` / `git am`).
 
+**Репозиторий для скачивания** (`BF1-Bots-Extra-Download`): 18 декабря из его истории убрана почта (записи с 14 декабря и метки v1.6–v1.9 получили новые номера, файлы и выпуски те же). Правки его README через `gh api` делать с `author` и `committer` на адрес `186728016+KartShal@users.noreply.github.com`, иначе GitHub подставит настоящую почту.
+
 ## Через GitHub (основной способ)
 
 Нужны Git и GitHub CLI (`winget install --id GitHub.cli -e`) и вход в свой аккаунт: `gh auth login` (GitHub.com → HTTPS → Login with a web browser).
