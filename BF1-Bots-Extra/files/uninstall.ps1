@@ -1,5 +1,6 @@
-﻿param([string]$Game, [switch]$Hold)
+﻿param([string]$Game, [string]$Only = '', [switch]$Hold)
 # Removes what the installer added: the ModData\BF1_Extra and BF1_Extra_<code> profiles and CryptBase.dll (only if the installer added it).
+# -Only name,name removes just these profiles (for old trials) and leaves everything else, the settings and CryptBase.dll included.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 $files = $PSScriptRoot
@@ -28,6 +29,12 @@ $profiles = @()
 if (Test-Path -LiteralPath "$Game\ModData") {
     $profiles = @(Get-ChildItem -LiteralPath "$Game\ModData" -Directory -Force | Where-Object { $_.Name -match '^BF1_Extra(_[a-z0-9]+)?$' })
 }
+if ($Only) {
+    $names = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $missing = @($names | Where-Object { @($profiles | ForEach-Object { $_.Name }) -notcontains $_ })
+    if ($names.Count -eq 0 -or $missing.Count -gt 0) { Stop-Uninstall "no such profile, nothing was deleted: $missing" "no existe ese perfil, no se borró nada: $missing" "нет такого профиля, ничего не удалено: $missing" }
+    $profiles = @($profiles | Where-Object { $names -contains $_.Name })
+}
 foreach ($folder in $profiles) {
     $path = $folder.FullName
     cmd /c "rmdir `"$path\Data`" 2>nul"
@@ -35,6 +42,12 @@ foreach ($folder in $profiles) {
     if (Test-Path -LiteralPath "$path\Data") { Stop-Uninstall "could not remove the link $path\Data, nothing else was deleted" "no se pudo quitar el enlace $path\Data, no se borró nada más" "не удалось убрать ссылку $path\Data, больше ничего не удалялось" }
     cmd /c "rmdir /s /q `"$path`""
     if (Test-Path -LiteralPath $path) { Stop-Uninstall "could not delete $path" "no se pudo borrar $path" "не удалось удалить $path" }
+}
+if ($Only) {
+    foreach ($folder in $profiles) { Write-Host $folder.Name }
+    Say 'Removed.' 'Eliminado.' 'Удалено.' Green
+    Wait-Close
+    exit 0
 }
 if ((Test-Path -LiteralPath "$Game\ModData") -and -not (Get-ChildItem -LiteralPath "$Game\ModData" -Force)) { cmd /c "rmdir `"$Game\ModData`"" }
 
