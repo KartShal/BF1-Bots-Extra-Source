@@ -17,6 +17,11 @@ NUMBERS = 114
 FRONT = 'animations/antanimations/levels/frontend/frontend_win32_antstate'
 
 
+def sort_key(entry):
+    """The game looks a key up by halving the table: it is sorted by all 8 bytes, each taken as signed (80..ff before 00..7f)."""
+    return bytes(x ^ 0x80 for x in entry[:8])
+
+
 def key_bytes(text):
     return uuid.UUID(text + '-0000-000000000000').bytes_le[:8]
 
@@ -29,8 +34,8 @@ class Ant:
         n = self.head[14]
         assert n % 20 == 0
         self.keys = [b[q:q + 20] for q in range(KEYS_AT, KEYS_AT + n, 20)]
-        order = [k[0] ^ 0x80 for k in self.keys]
-        assert order == sorted(order), 'the keys are not grouped by their first byte'
+        order = [sort_key(k) for k in self.keys]
+        assert order == sorted(order), 'the keys are not in order'
         self.strm = self.head[1] + 4
         assert b[self.strm:self.strm + 8] == b'GD.STRMb'
         assert struct.unpack_from('>I', b, self.strm + 8)[0] == len(b) - self.strm, 'stream length'
@@ -92,7 +97,7 @@ def rebuild(ant, body, keys, added):
     table = list(ant.keys)
     for k in keys:
         assert all(x[:8] != k[:8] for x in table), 'key exists'
-        at = sum(1 for x in table if (x[0] ^ 0x80) <= (k[0] ^ 0x80))
+        at = sum(1 for x in table if sort_key(x) < sort_key(k))
         table.insert(at, k)
     extra = b''.join(added)
     grown = 20 * len(keys)
