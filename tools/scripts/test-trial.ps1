@@ -61,7 +61,7 @@ if (-not $fog) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $files 'install.ps1'),
             '-Lang', 'ru', '-Game', $game, '-Ammo', (Flag 'ammo'), '-Sinai', $ini['sinai'],
             '-Kits', (Flag 'kits'), '-Respawn', $respawn, '-Cooldown', (Flag 'cooldown'), '-Elite', (Flag 'elite'),
-            '-Armor', (Flag 'armor'), '-EliteBots', $(if ($newBot) { 'n' } else { Flag 'ebots' }), '-Custom', (Flag 'c96'), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
+            '-Armor', (Flag 'armor'), '-EliteBots', $(if ($newBot) { 'n' } else { Flag 'ebots' }), '-Custom', (Flag 'c96'), '-Seven', $(if ($Trial -in 'custom', 'variants', 'zk383', 'zk383small') { 'n' } else { Flag 'seven' }), '-Juggernaut', $(if ($Trial -eq 'juggernaut') { 'y' } else { Flag 'jugg' }), '-Quick', (Flag 'quick'), '-Score', $score, '-Weather', $(if ($weather) { $weather } else { '-1' }),
             '-Pack', $pack)
         # An empty -Extra would be lost in PowerShell 5.1, so it is passed only when there is a mod.
         if (@($mods).Count -gt 0) { $arguments += '-Extra', ($mods -join ',') }

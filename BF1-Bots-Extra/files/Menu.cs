@@ -67,7 +67,7 @@ internal sealed class SettingsWindow : DarkWindow {
 
     ComboBox languages, sinai, weather, respawn;
     ScorePicker score;
-    CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, quick;
+    CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, seven, quick;
     TextBox game;
     Border statusBox;
     TextBlock status, weaponsNote, vehiclesNote;
@@ -156,7 +156,11 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(custom, T("Новый пистолет в выборе санитара рядом с обычным C96: магазин 20, 600 выстрелов в минуту. Вид и звук как у C96. Бесконечные патроны и настройки оружия на него не действуют. Название видно только в русской игре.",
             "A new pistol in the Medic's choice next to the usual C96: 20 rounds, 600 rounds a minute. Looks and sounds like the C96. Unlimited ammo and the weapon settings do not apply to it. Its name shows only in the Russian game.",
             "Una pistola nueva en la elección del Médico junto a la C96 normal: cargador de 20, 600 disparos por minuto. Se ve y suena como la C96. La munición ilimitada y los ajustes de armas no se aplican a ella. Su nombre solo se ve con el juego en ruso."));
-        Border weapons = Card(T("Оружие", "Weapons", "Armas"), Ui.Stack(ammo, cooldown, custom, weaponSettings, weaponsNote));
+        seven = Check("seven", false, T("Семь новых пушек (ZK-383, MG 42 и другие)", "Seven new weapons (ZK-383, MG 42 and more)", "Siete armas nuevas (ZK-383, MG 42 y más)"));
+        Tip(seven, T("Новые пушки рядом с обычными, обычные не меняются. Штурмовик: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Санитар: AEK-971. Боец поддержки: MG 42. Бесконечные патроны и настройки оружия на них не действуют. Картинки в меню и имена в сообщениях об убийстве от других пушек. Названия видны только в русской игре.",
+            "New weapons next to the usual ones, the usual ones do not change. Assault: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Medic: AEK-971. Support: MG 42. Unlimited ammo and the weapon settings do not apply to them. Pictures in the menu and kill feed names come from other weapons. Names show only in the Russian game.",
+            "Armas nuevas junto a las normales, las normales no cambian. Asalto: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Médico: AEK-971. Apoyo: MG 42. La munición ilimitada y los ajustes de armas no se aplican a ellas. Las imágenes del menú y los nombres en los mensajes de baja vienen de otras armas. Los nombres solo se ven con el juego en ruso."));
+        Border weapons = Card(T("Оружие", "Weapons", "Armas"), Ui.Stack(ammo, cooldown, custom, seven, weaponSettings, weaponsNote));
 
         // Vehicles
         sinai = Ui.Combo(new string[0], 0);
@@ -323,7 +327,7 @@ internal sealed class SettingsWindow : DarkWindow {
         if (on && respawn.SelectedIndex == 0) respawn.SelectedIndex = 1;
         sinai.SelectedIndex = on ? 2 : 0;
         // The cooldown and elite classes at deploy are a matter of taste, so "all on" leaves them as chosen.
-        if (!on) { cooldown.IsChecked = custom.IsChecked = quick.IsChecked = eliteDeploy.IsChecked = juggernaut.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; respawn.SelectedIndex = 0; }
+        if (!on) { cooldown.IsChecked = custom.IsChecked = seven.IsChecked = quick.IsChecked = eliteDeploy.IsChecked = juggernaut.IsChecked = eliteArmor.IsChecked = eliteBots.IsChecked = false; score.Value = "1"; weather.SelectedIndex = 0; respawn.SelectedIndex = 0; }
         loading = false;
         Changed();
     }
@@ -337,7 +341,7 @@ internal sealed class SettingsWindow : DarkWindow {
     internal Options CurrentOptions() {
         return new Options {
             Ammo = Ui.On(ammo), Cooldown = Ui.On(cooldown), Sinai = Sinai, Kits = Ui.On(kits), Respawn = Respawn, Score = Score, Weather = Weather,
-            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text), Custom = Ui.On(custom), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files), Vehicles = VehicleSettings.Signature(files)
+            Elite = Ui.On(eliteDeploy), Juggernaut = Ui.On(juggernaut), Armor = Ui.On(eliteArmor), EliteBots = Ui.On(eliteBots) && !NewBotMod(game.Text), Custom = Ui.On(custom), Seven = Ui.On(seven) && Options.SevenReady(files), Quick = Ui.On(quick), Weapons = WeaponSettings.Signature(files), Vehicles = VehicleSettings.Signature(files)
         };
     }
 
@@ -345,6 +349,8 @@ internal sealed class SettingsWindow : DarkWindow {
     internal bool EliteBotsReady {
         get { return HasAiPatch(game.Text) && File.Exists(Path.Combine(files, "mods", Options.EliteBotsMod)); }
     }
+    // Seven new weapons need their files in files\mods (see Options.SevenMods).
+    internal bool SevenReady { get { return Options.SevenReady(files); } }
     // v0.4 of the bot mod (bf1_no_drm.exe) has no separate elite bots.
     internal bool NewBot { get { return NewBotMod(game.Text); } }
     string Wanted { get { return CurrentOptions().Wanted; } }
@@ -365,6 +371,8 @@ internal sealed class SettingsWindow : DarkWindow {
         eliteBots.Visibility = NewBotMod(game.Text) ? Visibility.Collapsed : Visibility.Visible;
         // Without the patch the tick can only be switched off.
         eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
+        // Seven new weapons are hidden without their files in files\mods.
+        seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
         WeaponSettings chosen = WeaponSettings.Load(files);
         weaponsNote.Text = chosen.Empty ? Say(T("всё как в игре", "all as in the game", "todo como el juego"))
             : Say(T("изменено: стволов ", "changed: guns ", "cambiado: armas ")) + chosen.Weapons.Count + Say(T(", прицелов ", ", sights ", ", miras ")) + chosen.Zooms.Count
@@ -395,7 +403,7 @@ internal sealed class SettingsWindow : DarkWindow {
         saved["language"] = language.ToString();
         saved["ammo"] = YN(ammo); saved["sinai"] = Sinai; saved["cooldown"] = YN(cooldown);
         saved["kits"] = YN(kits); saved["respawn"] = Respawn; saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
-        saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom); saved["quick"] = YN(quick); saved["jugg"] = YN(juggernaut);
+        saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom); saved["quick"] = YN(quick); saved["jugg"] = YN(juggernaut); saved["seven"] = YN(seven);
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
         saved["weather"] = Weather;
@@ -754,10 +762,16 @@ internal sealed class Options {
     public static readonly string[] Respawns = { "n", "y", "5", "10" };
     // Off, 5 tanks + 6 planes + 5 horses per base, 8 + 9 + 8.
     public static readonly string[] SinaiLevels = { "0", "565", "898" };
-    public bool Ammo, Cooldown, Kits, Elite, Armor, EliteBots, Custom, Quick, Juggernaut;
+    public bool Ammo, Cooldown, Kits, Elite, Armor, EliteBots, Custom, Quick, Juggernaut, Seven;
     public string Sinai = "0", Score = "1", Weather = "-1", Respawn = "n";
     // Made on each PC by the AI patch's own tool (from the game files), so it is not in the zip.
     public const string EliteBotsMod = "BF1-Bot-Elite-Deploy.fbmod";
+    // Seven new weapons (one menu checkbox): their mods in files\mods, all four must be there. Made by a third party, not in the zip.
+    public static readonly string[] SevenMods = { "BF1-SevenWeapons-New.fbmod", "BF1-SevenWeapons-Menu.fbmod", "BF1-SevenWeapons-Menu-C96.fbmod", "BF1-SevenWeapons-New.anim" };
+    public static bool SevenReady(string files) {
+        foreach (string mod in SevenMods) if (!File.Exists(Path.Combine(files, "mods", mod))) return false;
+        return true;
+    }
     // Fingerprint of files\weapons.txt, "" when the weapons are as in the game. Not stored with a server.
     public string Weapons = "";
     public string Vehicles = "";
@@ -765,15 +779,15 @@ internal sealed class Options {
     static string YN(bool on) { return on ? "y" : "n"; }
 
     // What has to be built into the game folder. Respawn, score and weather are not part of it: they are passed at start.
-    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : "") + (Vehicles.Length > 0 ? ",v" + Vehicles : ""); } }
+    public string Wanted { get { return string.Join(",", new[] { YN(Ammo), Sinai, YN(Kits) }) + (Cooldown ? ",cooldown" : "") + (Elite ? ",elite2" : "") + (Armor ? ",armor" : "") + (EliteBots ? ",ebots2" : "") + (Custom ? ",c96" : "") + (Seven ? ",ported" : "") + (Juggernaut ? ",jugg" : "") + (Quick ? ",q" : "") + (Weapons.Length > 0 ? ",w" + Weapons : "") + (Vehicles.Length > 0 ? ",v" + Vehicles : ""); } }
     public bool NeedsMods { get { return Wanted != "n,0,n"; } }
     // Short name of this combination, for its own folder in ModData.
-    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",jugg", "j").Replace(",", ""); } }
+    public string Code { get { return Wanted.Replace(",cooldown", "c").Replace(",elite2", "e").Replace(",armor", "a").Replace(",ebots2", "b").Replace(",ported", "p").Replace(",jugg", "j").Replace(",", ""); } }
 
     public string InstallFlags {
         get {
             return " -Ammo " + YN(Ammo) + " -Sinai " + Sinai
-                + " -Kits " + YN(Kits) + " -Respawn " + Respawn + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Juggernaut " + YN(Juggernaut) + " -Quick " + YN(Quick) + " -Score " + Score + " -Weather " + Weather;
+                + " -Kits " + YN(Kits) + " -Respawn " + Respawn + " -Cooldown " + YN(Cooldown) + " -Elite " + YN(Elite) + " -Armor " + YN(Armor) + " -EliteBots " + YN(EliteBots) + " -Custom " + YN(Custom) + " -Seven " + YN(Seven) + " -Juggernaut " + YN(Juggernaut) + " -Quick " + YN(Quick) + " -Score " + Score + " -Weather " + Weather;
         }
     }
 
@@ -813,17 +827,17 @@ internal sealed class Options {
         return arguments;
     }
 
-    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), Respawn, Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather, YN(Quick), YN(Juggernaut) }); }
+    public string Store() { return string.Join(",", new[] { YN(Ammo), YN(Cooldown), Sinai, YN(Kits), Respawn, Score, YN(Elite), YN(Armor), YN(EliteBots), YN(Custom), Weather, YN(Quick), YN(Juggernaut), YN(Seven) }); }
 
-    // Reads the current 13 fields (with the Juggernaut class), the 12 (with the short victory scene), the older 11 (with the weather), 10 (with the custom C96), 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
+    // Reads the current 14 fields (with the seven new weapons), the 13 (with the Juggernaut class), the 12 (with the short victory scene), the older 11 (with the weather), 10 (with the custom C96), 9 (with elite bots), 8, 7 and 6, and the old 9 (ammo,cooldown,limit,tanks,planes,cavalry,kits,respawn,score):
     // the two kinds of 9 differ in the 6th field, a score now and y/n (cavalry) then.
     public static Options Parse(string text) {
         string[] p = text.Split(',');
         bool oldNine = p.Length == 9 && (p[5] == "y" || p[5] == "n");
-        if (p.Length >= 6 && p.Length <= 13 && !oldNine)
+        if (p.Length >= 6 && p.Length <= 14 && !oldNine)
             return new Options {
                 Ammo = p[0] == "y", Cooldown = p[1] == "y", Sinai = Level(p[2]), Kits = p[3] == "y", Respawn = RespawnLevel(p[4]), Score = Known(p[5]),
-                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1", Quick = p.Length >= 12 && p[11] == "y", Juggernaut = p.Length >= 13 && p[12] == "y"
+                Elite = p.Length >= 7 && p[6] == "y", Armor = p.Length >= 8 && p[7] == "y", EliteBots = p.Length >= 9 && p[8] == "y", Custom = p.Length >= 10 && p[9] == "y", Weather = p.Length >= 11 && Weathers.Contains(p[10]) ? p[10] : "-1", Quick = p.Length >= 12 && p[11] == "y", Juggernaut = p.Length >= 13 && p[12] == "y", Seven = p.Length >= 14 && p[13] == "y"
             };
         if (oldNine)
             return new Options {

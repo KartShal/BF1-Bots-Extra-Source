@@ -1,4 +1,4 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Seven = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
 if ($Respawn -notin 'n', 'y', '5', '10') { $Respawn = 'n' }
 if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
@@ -272,6 +272,15 @@ if ($EliteBots -eq 'y') {
 # Own weapon: a copy of the C96 ("C96 Особый", 20 rounds, 600 rpm) in the Medic's sidearms of every side. It adds two files and
 # changes the Medic kits, the two network registries and the weapon menu data, which no other mod of the menu changes.
 if ($Custom -eq 'y') { $mods += 'BF1-Custom-C96.fbmod' }
+# Seven new weapons: one menu checkbox. Their menu mod comes in two versions: the C96 mod changes the same Medic kits,
+# registries and menu data, so with it the C96 version of the menu mod is used. Both are a third party mod, not in the archive.
+if ($Seven -eq 'y') {
+    $sevenMenu = if ($Custom -eq 'y') { 'BF1-SevenWeapons-Menu-C96.fbmod' } else { 'BF1-SevenWeapons-Menu.fbmod' }
+    foreach ($m in @('BF1-SevenWeapons-New.fbmod', $sevenMenu, 'BF1-SevenWeapons-New.anim')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $files "mods\$m"))) { Stop-Install "$($t.missing) mods\$m" }
+    }
+    $mods += 'BF1-SevenWeapons-New.fbmod'; $mods += $sevenMenu
+}
 
 # 8 seconds instead of 33 between the last point and the results screen.
 if ($Quick -eq 'y') { $mods += 'BF1-Next-Match.fbmod' }

@@ -1049,8 +1049,22 @@ P	<файлы крыльев a;b>	turn=1.5
 - Причина: в пакете `..._1p_bpb` у гнезда прицела `BelongsToUnlockAssetGuid` указывает на заменённый `U_*`, а у новых пушек свой GUID. Положение при прицеливании автор настроил под коллиматор.
 - Исправлено в `port-keys.py` (решение пользователя: вернуть коллиматоры): GUID заменён на новый в шести пакетах, остальные файлы мода те же байт в байт.
 
-## [ ] Н4г. Проба 2 `sevennew`: коллиматоры
-- У ZK-383, Suomi, MP 28, M1928A1, Type 2A и AEK-971 есть коллиматор, пуля идёт в его точку; MG 42 как был. В игре не проверено.
+## [x] Н4г. Проба 2 `sevennew`: коллиматоры
+- 17 декабря, в игре: пользователь подтвердил, коллиматоры работают.
 
-## [ ] Н5. Меню: галочка на каждую новую пушку
-- `files/Menu.cs`, `install.ps1`, `menu.ini`. Только если файлы мода есть в `files/mods`: в архив раздачи чужой мод не входит.
+## [x] Н5. Меню: одна галочка на все семь пушек
+- Сделано 17 декабря: меню собирается без ошибок; `install.ps1 -Seven y -DryRun` с настройками пользователя и Джаггернаутом, без C96 и с ним: `check ok`. Установка из меню в игре не проверена.
+Решения: галочка одна (общие таблицы мешей). Общие файлы с другими модами меню только у C96 (наборы санитара, реестры, описания) и у Джаггернаута (реестр; он собирается поверх модов до него). Поэтому два готовых мода меню: `BF1-SevenWeapons-Menu.fbmod` и `BF1-SevenWeapons-Menu-C96.fbmod` (сделан главной сессией: `ExportPortWeapon.exe` с `BF1-Custom-C96.fbmod` последним аргументом, `verified c96.fbmod: 46 files`). Моды чужие, есть только на этом ПК: без файлов галочки не видно.
+
+- Файлы: `BF1-Bots-Extra/files/install.ps1`, `Menu.cs`, `Servers.cs`, `tools/scripts/test-trial.ps1` (изменить). Ключ в `menu.ini` и сохранении: `seven`; параметр установщика: `-Seven y|n`.
+- Шаги:
+  1) `install.ps1`: в `param` после `$Juggernaut` добавить `[string]$Seven = 'n'`. Сразу после строки `if ($Custom -eq 'y') { $mods += 'BF1-Custom-C96.fbmod' }` блок: при `$Seven -eq 'y'` имена `BF1-SevenWeapons-New.fbmod` и (при `$Custom -eq 'y'` `BF1-SevenWeapons-Menu-C96.fbmod`, иначе `BF1-SevenWeapons-Menu.fbmod`); если в `mods` нет любого из двух или `BF1-SevenWeapons-New.anim`, то `Stop-Install "$($t.missing) mods\<имя>"`; иначе добавить оба в `$mods` в этом порядке. Над блоком комментарий по-английски: зачем два варианта (the C96 mod changes the same Medic kits, registries and menu data) и что это чужой мод, которого нет в архиве.
+  2) `Menu.cs`, класс `Options`: поле `Seven`; постоянная `public static readonly string[] SevenMods` с четырьмя именами (три `.fbmod` и `.anim`) и `public static bool SevenReady(string files)` (все четыре есть в `files\mods`). `Wanted`: `(Seven ? ",ported" : "")` сразу после `",c96"`. `Code`: `.Replace(",ported", "p")`. `InstallFlags`: ` -Seven ` сразу после `-Custom`. `Store()`: 14-е поле `YN(Seven)` в конце. `Parse`: до 14 полей, `Seven = p.Length >= 14 && p[13] == "y"`, комментарий дополнить.
+  3) `Menu.cs`, окно: `CheckBox seven` рядом с `custom`; `Check("seven", false, ...)` с подписью и подсказкой (ниже); в карточке «Оружие» после `custom`; `Visibility` свёрнута, если `!Options.SevenReady(files)`; `CurrentOptions`: `Seven = Ui.On(seven) && Options.SevenReady(files)`; `Save`: `saved["seven"]`; `Everything(false)` снимает.
+  4) `Servers.cs`: такая же галочка после `custom` во всех местах, где есть `custom` (поле, создание, список для `Edited`, стопка, сбор, показ), и такая же видимость.
+  5) `test-trial.ps1`: передавать `'-Seven', $(if ($Trial -in 'custom', 'variants', 'zk383', 'zk383small') { 'n' } else { Flag 'seven' })` после `-Custom` (эти пробы меняют те же файлы).
+- Подпись: RU «Семь новых пушек (ZK-383, MG 42 и другие)», EN `Seven new weapons (ZK-383, MG 42 and more)`, ES `Siete armas nuevas (ZK-383, MG 42 y más)`.
+- Подсказка RU: «Новые пушки рядом с обычными, обычные не меняются. Штурмовик: ZK-383, Suomi KP/-31, MP 28, M1928A1, Type 2A. Санитар: AEK-971. Боец поддержки: MG 42. Бесконечные патроны и настройки оружия на них не действуют. Картинки в меню и имена в сообщениях об убийстве от других пушек. Названия видны только в русской игре.» EN и ES: тот же смысл (классы: Assault, Medic, Support; Asalto, Médico, Apoyo).
+- Не трогать: `menu.ini`, файлы в `files/mods`, `makezip.py`, остальные файлы; ничего не коммитить, установщик без `-DryRun` не запускать.
+- Проверка: 1) сборка меню строкой `csc` из `START.bat` с выводом во временную папку, без запуска: 0 ошибок; 2) `Invoke-ScriptAnalyzer` для `install.ps1` и `test-trial.ps1`: новых предупреждений нет (сравнить с `git stash`-копией во временной папке, сам stash не делать); 3) `tools/scripts/test-trial.ps1 -Trial sevennew -DryRun`: `check ok`.
+- Готово, когда: все проверки прошли.
