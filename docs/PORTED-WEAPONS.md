@@ -95,4 +95,4 @@
 
 ## Где лежит
 
-Чужие файлы в `BF1-Bots-Extra/files/mods` (в `.gitignore`): вырезка с Amiens, весь мод 4,9 ГБ, весь мод без других карт. Профили в папке игры: `BF1_Extra_zk383`, `BF1_Extra_sevenweapons`, `BF1_Extra_swamiens` (занимают место, удаляются только через `UNINSTALL.bat` или `BF1_mod_uninstall.bat`, `ModData` рекурсивно не удалять).
+Чужие файлы в `BF1-Bots-Extra/files/mods` (в `.gitignore`): вырезка с Amiens, весь мод 4,9 ГБ, весь мод без других карт. Профили в папке игры: `BF1_Extra_sevensmall` (1351 МБ) и `BF1_Extra_zk383small` (986 МБ). Старые `BF1_Extra_sevenweapons`, `BF1_Extra_swamiens`, `BF1_Extra_zk383` удалены 17 декабря по просьбе пользователя (`uninstall.ps1 -Only`). Архив полного мода хранить: из него делается `.anim`, если игра обновится. В меню этих пушек нет, запуск только через `test-trial.ps1`.
