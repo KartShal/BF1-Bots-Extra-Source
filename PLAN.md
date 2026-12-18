@@ -1121,3 +1121,77 @@ P	<файлы крыльев a;b>	turn=1.5
 - Проверка: сборка меню строкой `csc` из `START.bat` (строка 8) с `/out:` во временную папку, 0 ошибок и 0 новых предупреждений.
 - Готово, когда: меню собирается; в классе «Гаджеты» три строки, у них открыты только «Магазин», «Выстр./мин», «Перезарядка ×» и два списка режима огня.
 - Проверено 18 декабря: меню собирается без ошибок и предупреждений; рецепт тех же строк собран `Weapons.exe` поверх `BF1-Unlimited-Ammo-Cooldown.fbmod`: по 5 значений, `weapon mod: 3 files`. **Меню в игре не проверено.**
+
+# Разброс от бедра и в прицеле отдельно (просьба пользователя, 18 декабря)
+
+Разбор (18 декабря, по файлам, в игре не проверено). Разброс пехотного оружия лежит в файле раскачки `*_GunSway` (`GunSwayData`), а не в `FiringFunctionData` (там `WeaponDispersion` у всех нули).
+- `GunSwayData.Stand/Crouch/Prone` → `NoZoom` (от бедра) и `Zoom` (в прицеле) → `BaseValue`, `Moving`, `Jumping`, `Sprinting` (у сидя и лёжа только первые два) → `MinAngle`, `MaxAngle`, `IncreasePerShot`, `DecreasePerSecond`.
+- Те же числа ещё раз плоским списком `GunSwayData.Dispersion[24]`: номер = поза×8 + прицел×4 + состояние (поза 0 стоя, 1 сидя, 2 лёжа; прицел 0 от бедра, 1 в прицеле; состояние 0 стоит, 1 идёт, 2 прыжок, 3 бег). Проверено на всех 94 файлах раскачки: совпадает всё, кроме места 7 (бег в прицеле), где всегда лежит значение бега от бедра (бегом целиться нельзя). Места 10, 11, 14, 15, 18, 19, 22, 23 у сидя и лёжа — заполнители.
+- Какой из двух видов читает игра, неизвестно, поэтому меняем оба одинаково.
+- Сейчас ключ `spread=` множит всё сразу: оба вида, штраф смены позы `StanceTransitionDispersion[].MaxPenaltyValue` и поля `WeaponDispersion`.
+
+Решения:
+- Новые ключи в `weapons.txt`: `hip=` (от бедра) и `aim=` (в прицеле). `aim` — только места прицела: `Dispersion[4,5,6,12,13,14,20,21,22]`, `*.Zoom.(BaseValue|Moving|Jumping)`, `WeaponDispersion.MoveZoomedDispersionAngle`. `hip` — всё остальное, что множил `spread`. Вместе `hip=x aim=x` дают ровно то же, что `spread=x`.
+- `spread=` остаётся в `Weapons.cs` для старых файлов и рецептов.
+- В меню колонка «Разброс ×» заменяется двумя: «Разброс от бедра ×» и «Разброс в прицеле ×». Старое `spread=x` меню при чтении превращает в `hip=x` и `aim=x`.
+- Модификаторы обвесов (`GSMOD_*`, общие для многих стволов), подавление и `FirstShot*DispersionMultiplier` не трогаем.
+
+## [x] Рз1. Сборщик мода: ключи `hip` и `aim`
+- Файл: `BF1-Bots-Extra/files/Weapons.cs` (изменить)
+- Шаги:
+  1) Перед `case "spread":` (около строки 561) завести константы класса рядом с `Fire` (строка 519 — локальная `const string Fire`; новые константы положить туда же, локально):
+     `const string AimSway = @"(\.Dispersion\[(4|5|6|12|13|14|20|21|22)\]|\.Zoom\.(BaseValue|Moving|Jumping))\.(MinAngle|MaxAngle|IncreasePerShot)$";`
+     `const string HipSway = @"(\.Dispersion\[(0|1|2|3|7|8|9|10|11|15|16|17|18|19|23)\]|\.NoZoom\.\w+|\.Zoom\.Sprinting|\.StanceTransitionDispersion\[\d+\]\.MaxPenaltyValue)\.(MinAngle|MaxAngle|IncreasePerShot)$";`
+  2) Добавить два `case` после `case "spread": ... break;`:
+     ```csharp
+     // hip: spread from the hip (and the stance change penalty); aim: spread when aiming. hip=x aim=x is the same as spread=x.
+     case "hip":
+         Add(rules, asset, Fire + @"WeaponDispersion\.(.*\.(MinAngle|MaxAngle|IncreasePerShot)|MoveDispersionAngle|JumpDispersionAngle|ProneTransitionDispersionAngle)$", "mul", v);
+         foreach (string s in sways) Add(rules, s, HipSway, "mul", v);
+         break;
+     case "aim":
+         Add(rules, asset, Fire + @"WeaponDispersion\.MoveZoomedDispersionAngle$", "mul", v);
+         foreach (string s in sways) Add(rules, s, AimSway, "mul", v);
+         break;
+     ```
+  3) В комментарии в начале файла (строка 8, список `keys:`) после `spread` дописать `hip aim`.
+- Не трогать: `case "spread"`, остальные ключи, `tools/src/Weapons.cs` (старая копия).
+- Проверка (PowerShell, из корня репозитория):
+  ```powershell
+  $run="$env:USERPROFILE\Downloads\BF1-tools\run"; $fw="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+  & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$run\WeaponsFiles.exe" "/reference:$run\FrostyCore.dll" "/reference:$run\FrostySdk.dll" "/reference:$run\FrostyModSupport.dll" "/reference:$run\FrostyControls.dll" "/reference:$fw\System.Core.dll" "/reference:$fw\Microsoft.CSharp.dll" "/reference:$fw\WPF\WindowsBase.dll" "/reference:$fw\WPF\PresentationCore.dll" "/reference:$fw\WPF\PresentationFramework.dll" "/reference:$fw\System.Xaml.dll" BF1-Bots-Extra\files\Weapons.cs
+  ```
+  Ожидается: ни одной строки `error`.
+- Готово, когда: собирается без ошибок. Пробную сборку мода делает главная сессия.
+
+## [x] Рз2. Меню: две колонки разброса
+- Файл: `BF1-Bots-Extra/files/WeaponsMenu.cs` (изменить)
+- Шаги:
+  1) Строки 248–250: колонки стали такими (15 штук):
+     `const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColHip = 6, ColAim = 7, ColSpeed = 8, ColPellets = 9, ColHeat = 10, ColBlast = 11, ColRadius = 12, ColFire = 13, ColFire2 = 14;`
+     `ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "hip", "aim", "speed", "pellets", "heat", "blast", "radius", "fire", "fire2" };`
+     `ColWidths = { 182, 60, 72, 76, 60, 68, 76, 76, 76, 60, 76, 80, 80, 112, 128 };`
+     Слово `ColSpread` больше нигде не должно встречаться (проверить поиском).
+  2) `BuildHeader`: вместо строки `Say("Разброс ×", "Spread ×", "Dispersión ×"),` две строки:
+     `Say("Разброс от бедра ×", "Hip spread ×", "Dispersión sin apuntar ×"),`
+     `Say("Разброс в прицеле ×", "Aimed spread ×", "Dispersión apuntando ×"),`
+  3) `WeaponSettings.Load`: после цикла, разбирающего пары `key=value` строки `W` (перед `if (values.Count > 0)`), добавить перевод старого ключа:
+     ```csharp
+     // An old file: spread=x is the same as hip=x and aim=x.
+     string spread;
+     if (values.TryGetValue("spread", out spread)) {
+         if (!values.ContainsKey("hip")) values["hip"] = spread;
+         if (!values.ContainsKey("aim")) values["aim"] = spread;
+         values.Remove("spread");
+     }
+     ```
+  4) Подсказка над таблицей (`hint`, около строки 310), три языка: «Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем.» заменить на «Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем. Разброс от бедра — когда стреляете не целясь, в прицеле — с правой кнопкой мыши.»; англ.: «Recoil and spread: ×0.5 = half, 0 = none. Hip spread: firing without aiming; aimed spread: with the right mouse button.»; исп.: «Retroceso y dispersión: ×0,5 = la mitad, 0 = nada. Sin apuntar: disparando sin apuntar; apuntando: con el botón derecho del ratón.»
+  5) Комментарии со списком ключей (строка 180 `keys: ... spread ...`): после `spread` дописать `hip aim`.
+- Не трогать: `CheckValue` (новые ключи попадают в `default: 0..10`), `TipFor`, `Save`, другие файлы.
+- Проверка: сборка меню той же строкой `csc`, что в `BF1-Bots-Extra/START.bat` (строка 8), с `/out:` во временную папку (`%TEMP%\menu-check\Menu.exe`), `%DIR%` = `BF1-Bots-Extra\files`, `%FW%` = `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`. Ожидается: 0 ошибок, 0 предупреждений.
+- Готово, когда: меню собирается; поиск `ColSpread` по файлу пуст.
+
+## [x] Рз3. Проверка мода и тексты (главная сессия)
+- Рецепт во временной папке: BAR (`Gameplay/Weapons/LMG/BARM1918/BARM1918`, раскачка `..._Gunsway`) `hip=0.5 aim=2`; собрать `WeaponsFiles.exe`, перечитать `ModDump`: `Dispersion[0].MinAngle` 2→1, `[4]` 0,24→0,48, `[7]` 2,75→1,375, `Stand.Zoom.BaseValue.MinAngle` 0,24→0,48. `StructDiff` без расхождений.
+- `README_RU.txt`/`README_EN.txt`, `docs/NOTES.md`.
+- Итог Рз3 (18 декабря): значения сошлись, `StructDiff` без расхождений, меню собирается без ошибок. При проверке найдено: штрафы смены позы лежат ещё в именованных полях `ProneToCrouch`, `StandToProne` и т. п. (`...MaxPenaltyValue`); старый `spread` их множил, `hip` нет. Дописаны в `HipSway`, теперь `hip` ∪ `aim` = старый `spread` (BAR: 154 значения). Русского README в папке нет, поправлены EN и ES. В игре не проверено.

@@ -133,7 +133,7 @@ Vehicle settings…
    Install. Not tested in the game yet. Reset: "Reset all" in the window.
 Weapon settings…
    For any gun, elite ones included: magazine, rate of fire, reload and bolt speed, bullet
-   speed, recoil, spread, pellets of shotguns, overheating, fire mode (single, automatic, burst).
+   speed, recoil, spread from the hip and when aiming (two columns), pellets of shotguns, overheating, fire mode (single, automatic, burst).
    Every gun has two lists, "Fire mode 1" and "Fire mode 2", even if it has only one mode in the game;
    "none" in the second list means one mode. The BAR's fire mode key (usually V) switches them. On
    bolt-action rifles and the Tankgewehr the V key also changes the sight distance, so the menu marks

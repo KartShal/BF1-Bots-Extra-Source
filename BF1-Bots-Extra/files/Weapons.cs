@@ -5,7 +5,7 @@
 //   --ported <New.fbmod> (anywhere after weapons.txt): the seven ported guns, whose files are in that mod and not in the game.
 //                        The mod is built from those files (no base mod then); only the weapons.txt lines of those guns count.
 //   --unlimited (with --ported): endless reserve ammo for the seven ported guns.
-//   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
+//   weapons.txt (tabs):  W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread hip aim speed pellets heat blast radius fire fire2
 //                        (blast and radius change the gun's explosive projectile, found through its firing data)
 //                        (fire and fire2: fire mode 0 single, 2 automatic, 3 burst; fire2 is the second mode; a gun with one mode gets it added; fire2 without fire keeps the gun's own first mode)
 //                        Z <zoom asset> <new magnification>
@@ -517,6 +517,8 @@ internal static class Tool {
         var rules = new List<Rule>();
         if (!File.Exists(file)) return rules;
         const string Fire = @"^FiringFunctionData#\d+\.";
+        const string AimSway = @"(\.Dispersion\[(4|5|6|12|13|14|20|21|22)\]|\.Zoom\.(BaseValue|Moving|Jumping))\.(MinAngle|MaxAngle|IncreasePerShot)$";
+        const string HipSway = @"(\.Dispersion\[(0|1|2|3|7|8|9|10|11|15|16|17|18|19|23)\]|\.NoZoom\.\w+|\.Zoom\.Sprinting|\.StanceTransitionDispersion\[\d+\]\.MaxPenaltyValue|\.(Prone|Crouch|Stand)To\w+\.MaxPenaltyValue)\.(MinAngle|MaxAngle|IncreasePerShot)$";
         foreach (string raw in File.ReadAllLines(file, Encoding.UTF8)) {
             string line = raw.Trim('\uFEFF', ' ', '\r');
             if (line.Length == 0 || line.StartsWith("#")) continue;
@@ -561,6 +563,15 @@ internal static class Tool {
                             case "spread":
                                 Add(rules, asset, Fire + @"WeaponDispersion\.(.*\.(MinAngle|MaxAngle|IncreasePerShot)|MoveDispersionAngle|JumpDispersionAngle|MoveZoomedDispersionAngle|ProneTransitionDispersionAngle)$", "mul", v);
                                 foreach (string s in sways) Add(rules, s, @"\.(MinAngle|MaxAngle|IncreasePerShot)$", "mul", v);
+                                break;
+                            // hip: spread from the hip (and the stance change penalty); aim: spread when aiming. hip=x aim=x is the same as spread=x.
+                            case "hip":
+                                Add(rules, asset, Fire + @"WeaponDispersion\.(.*\.(MinAngle|MaxAngle|IncreasePerShot)|MoveDispersionAngle|JumpDispersionAngle|ProneTransitionDispersionAngle)$", "mul", v);
+                                foreach (string s in sways) Add(rules, s, HipSway, "mul", v);
+                                break;
+                            case "aim":
+                                Add(rules, asset, Fire + @"WeaponDispersion\.MoveZoomedDispersionAngle$", "mul", v);
+                                foreach (string s in sways) Add(rules, s, AimSway, "mul", v);
                                 break;
                             // fire, fire2: 0 single, 2 automatic, 3 burst. A burst of fewer than 2 rounds becomes 3.
                             case "fire":

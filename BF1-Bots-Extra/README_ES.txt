@@ -139,7 +139,7 @@ Ajustar vehículos…
    Pulsa Guardar y luego Instalar. Aún sin probar en el juego. Para deshacer: "Restablecer todo".
 Ajustar armas…
    Para cualquier arma, también las de élite: cargador, cadencia, velocidad de recarga y
-   de cerrojo, velocidad de bala, retroceso, dispersión, perdigones de las escopetas, sobrecalentamiento, modo de fuego
+   de cerrojo, velocidad de bala, retroceso, dispersión sin apuntar y apuntando (dos columnas), perdigones de las escopetas, sobrecalentamiento, modo de fuego
    (tiro a tiro, automático, ráfaga).
    Cada arma tiene dos listas, "Modo de fuego 1" y "Modo de fuego 2", aunque en el juego tenga un solo modo;
    "ninguno" en la segunda significa un solo modo. Los modos se cambian con la misma tecla que en la

@@ -177,7 +177,7 @@ internal static class WeaponCatalog {
 }
 
 // What the player chose. Stored in files\weapons.txt (tabs), the file install.ps1 reads:
-//   W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread speed pellets heat blast radius fire fire2
+//   W <weapon asset> <sway files a;b> key=value ...   keys: mag rof reload bolt recoil spread hip aim speed pellets heat blast radius fire fire2
 //   Z <zoom asset> <new magnification>
 //   F <flamethrower fire damage factor>
 //   A <infiltrator artillery shells factor> <replenish factor> <flares factor> <at once>   ("" = as in the game)
@@ -202,6 +202,13 @@ internal sealed class WeaponSettings {
                 foreach (string pair in p.Skip(3)) {
                     int at = pair.IndexOf('=');
                     if (at > 0) values[pair.Substring(0, at)] = pair.Substring(at + 1);
+                }
+                // An old file: spread=x is the same as hip=x and aim=x.
+                string spread;
+                if (values.TryGetValue("spread", out spread)) {
+                    if (!values.ContainsKey("hip")) values["hip"] = spread;
+                    if (!values.ContainsKey("aim")) values["aim"] = spread;
+                    values.Remove("spread");
                 }
                 if (values.Count > 0) s.Weapons[p[1]] = values;
             }
@@ -245,9 +252,9 @@ internal sealed class WeaponSettings {
 // same as before: a valid number is stored at once, a wrong one turns its cell red and is not stored.
 internal sealed class WeaponsWindow : DarkWindow {
     // Table columns: the key of each column (ColKeys) is also the column name.
-    const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColSpread = 6, ColSpeed = 7, ColPellets = 8, ColHeat = 9, ColBlast = 10, ColRadius = 11, ColFire = 12, ColFire2 = 13;
-    static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "spread", "speed", "pellets", "heat", "blast", "radius", "fire", "fire2" };
-    static readonly double[] ColWidths = { 190, 64, 76, 80, 64, 72, 72, 80, 64, 76, 84, 84, 118, 134 };
+    const int ColName = 0, ColMag = 1, ColRof = 2, ColReload = 3, ColBolt = 4, ColRecoil = 5, ColHip = 6, ColAim = 7, ColSpeed = 8, ColPellets = 9, ColHeat = 10, ColBlast = 11, ColRadius = 12, ColFire = 13, ColFire2 = 14;
+    static readonly string[] ColKeys = { "name", "mag", "rof", "reload", "bolt", "recoil", "hip", "aim", "speed", "pellets", "heat", "blast", "radius", "fire", "fire2" };
+    static readonly double[] ColWidths = { 182, 60, 72, 76, 60, 68, 76, 76, 76, 60, 76, 80, 80, 112, 128 };
     static readonly Thickness CellMargin = new Thickness(3, 2, 3, 2);
     static readonly Brush BandA = Ui.Hex("#18191C"), BandB = Ui.Hex("#1C1E22"), HeadStrip = Ui.Hex("#24272C");
 
@@ -307,9 +314,9 @@ internal sealed class WeaponsWindow : DarkWindow {
         kindBox.Width = 260;
         TextBlock kindLabel = Ui.Label(Say("Класс:", "Class:", "Clase:"));
         kindLabel.Margin = new Thickness(0, 0, 10, 0);
-        TextBlock hint = Ui.Note(Say("Пустая клетка — как в игре. Перезарядка, затвор и скорость пули: ×2 — вдвое быстрее. Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем. Перегрев: ×2 — вдвое больше выстрелов до перегрева, ×0,5 — вдвое меньше, 0 — без перегрева. Взрыв и радиус: только у взрывных снарядов.",
-                                     "Empty cell = as in the game. Reload, bolt and bullet speed: ×2 = twice as fast. Recoil and spread: ×0.5 = half, 0 = none. Overheat: ×2 = twice as many shots before it overheats, ×0.5 = half, 0 = no overheat. Blast and radius: explosive rounds only.",
-                                     "Celda vacía = como el juego. Recarga, cerrojo y velocidad de bala: ×2 = el doble de rápido. Retroceso y dispersión: ×0,5 = la mitad, 0 = nada. Sobrecalentamiento: ×2 = el doble de disparos antes de sobrecalentarse, ×0,5 = la mitad, 0 = sin sobrecalentar. Explosión y radio: solo proyectiles explosivos."));
+        TextBlock hint = Ui.Note(Say("Пустая клетка — как в игре. Перезарядка, затвор и скорость пули: ×2 — вдвое быстрее. Отдача и разброс: ×0,5 — вдвое меньше, 0 — нет совсем. Разброс от бедра — когда стреляете не целясь, в прицеле — с правой кнопкой мыши. Перегрев: ×2 — вдвое больше выстрелов до перегрева, ×0,5 — вдвое меньше, 0 — без перегрева. Взрыв и радиус: только у взрывных снарядов.",
+                                     "Empty cell = as in the game. Reload, bolt and bullet speed: ×2 = twice as fast. Recoil and spread: ×0.5 = half, 0 = none. Hip spread: firing without aiming; aimed spread: with the right mouse button. Overheat: ×2 = twice as many shots before it overheats, ×0.5 = half, 0 = no overheat. Blast and radius: explosive rounds only.",
+                                     "Celda vacía = como el juego. Recarga, cerrojo y velocidad de bala: ×2 = el doble de rápido. Retroceso y dispersión: ×0,5 = la mitad, 0 = nada. Sin apuntar: disparando sin apuntar; apuntando: con el botón derecho del ratón. Sobrecalentamiento: ×2 = el doble de disparos antes de sobrecalentarse, ×0,5 = la mitad, 0 = sin sobrecalentar. Explosión y radio: solo proyectiles explosivos."));
         hint.Margin = new Thickness(24, 0, 0, 0);
         hint.VerticalAlignment = VerticalAlignment.Center;
         DockPanel top = new DockPanel();
@@ -395,7 +402,8 @@ internal sealed class WeaponsWindow : DarkWindow {
             Say("Перезарядка ×", "Reload ×", "Recarga ×"),
             Say("Затвор ×", "Bolt ×", "Cerrojo ×"),
             Say("Отдача ×", "Recoil ×", "Retroceso ×"),
-            Say("Разброс ×", "Spread ×", "Dispersión ×"),
+            Say("Разброс от бедра ×", "Hip spread ×", "Dispersión sin apuntar ×"),
+            Say("Разброс в прицеле ×", "Aimed spread ×", "Dispersión apuntando ×"),
             Say("Скорость пули ×", "Bullet speed ×", "Velocidad bala ×"),
             Say("Дробь", "Pellets", "Perdigones"),
             Say("Перегрев ×", "Overheat ×", "Sobrecalentamiento ×"),
