@@ -11,16 +11,17 @@
 #   -Trial zk383small    the ZK-383 with small map animations (BF1-ZK383-Small.fbmod + .anim), with the menu's settings, as zk383 (not in git)
 #   -Trial zk383new      the ZK-383 as a weapon of its own next to the Ribeyrolles (BF1-ZK383-New.fbmod + .anim, BF1-ZK383-Menu.fbmod), alone, without the menu's settings (not in git)
 #   -Trial sevennew      all seven ported weapons as weapons of their own (BF1-SevenWeapons-New.fbmod + .anim, BF1-SevenWeapons-Menu.fbmod), without the menu's settings (not in git)
+#   -Trial medicgl    medic rifle grenade launcher: 5 grenades per load, 400 rpm, reload twice as fast (BF1-Medic-RifleGL.fbmod; no .bat yet: run this script as administrator)
 #   -Trial fog        weather type 4 (storm or thick fog) all round: launch argument -BFServer.EnableAlwaysFog true, the menu's profile BF1_Extra as it is, nothing built (BF1_test_fog.bat)
 # The normal profile and the menu are not touched. Run as administrator (the .bat files do that).
 # The menu's watchdog starts with the game, as with the menu's Play.
-param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'juggernaut', 'zk383', 'sevenweapons', 'swamiens', 'sevensmall', 'zk383small', 'zk383new', 'sevennew')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
+param([ValidateSet('behemoth', 'supertank', 'variants', 'custom', 'fog', 'juggernaut', 'zk383', 'sevenweapons', 'swamiens', 'sevensmall', 'zk383small', 'zk383new', 'sevennew', 'medicgl')][string]$Trial = 'behemoth', [switch]$Reinstall, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 trap { Write-Host $_ -ForegroundColor Red; if (-not $DryRun) { Read-Host 'Нажмите Enter' | Out-Null }; exit 1 }
 $root = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'BF1-Bots-Extra'
 $files = Join-Path $root 'files'
 # The super tank's spot is filled by the same match-start signal, so it needs the behemoth mod too.
-$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @(); zk383 = @('BF1-ZK383-Ribeyrolles.fbmod'); sevenweapons = @('BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod'); swamiens = @('BF1-SW-AmiensOnly.fbmod'); fog = @(); sevensmall = @('BF1-SevenWeapons-Small.fbmod'); zk383small = @('BF1-ZK383-Small.fbmod'); zk383new = @('BF1-ZK383-New.fbmod', 'BF1-ZK383-Menu.fbmod'); sevennew = @('BF1-SevenWeapons-New.fbmod', 'BF1-SevenWeapons-Menu.fbmod') }[$Trial]
+$mods = @{ behemoth = @('BF1-Behemoth-Start.fbmod'); supertank = @('BF1-Behemoth-Start.fbmod', 'BF1-SuperTank.fbmod'); variants = @('BF1-Campaign-Variants.fbmod'); custom = @('BF1-Custom-C96.fbmod'); juggernaut = @(); zk383 = @('BF1-ZK383-Ribeyrolles.fbmod'); sevenweapons = @('BF1-Offline-SevenWeapons-AllMaps-0.5.0.fbmod'); swamiens = @('BF1-SW-AmiensOnly.fbmod'); fog = @(); sevensmall = @('BF1-SevenWeapons-Small.fbmod'); zk383small = @('BF1-ZK383-Small.fbmod'); zk383new = @('BF1-ZK383-New.fbmod', 'BF1-ZK383-Menu.fbmod'); sevennew = @('BF1-SevenWeapons-New.fbmod', 'BF1-SevenWeapons-Menu.fbmod'); medicgl = @('BF1-Medic-RifleGL.fbmod') }[$Trial]
 $pack = "BF1_Extra_$Trial"
 # The fog trial builds nothing: it starts the menu's own profile with one more launch argument.
 $fog = $Trial -eq 'fog'

@@ -1,0 +1,5 @@
+# Medic rifle grenade launcher (frag, HE, smoke): 5 grenades per load instead of 1, rate of fire 400, reload twice as fast.
+# Build: Weapons.exe <run> <game> tools/recipes/medic-riflegl.txt <out>/BF1-Medic-RifleGL.fbmod
+W	Gameplay/Gadgets/Medic/RifleLauncher/Frag_Firing		mag=5	rof=400	reload=2
+W	Gameplay/Gadgets/Medic/RifleLauncher/HE_Firing		mag=5	rof=400	reload=2
+W	Gameplay/Gadgets/Medic/RifleLauncher/Smoke_Firing		mag=5	rof=400	reload=2
