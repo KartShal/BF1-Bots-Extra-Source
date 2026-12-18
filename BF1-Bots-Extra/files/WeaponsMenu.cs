@@ -36,8 +36,8 @@ internal sealed class ZoomInfo {
 }
 
 internal static class WeaponCatalog {
-    // Kinds: elite, lmg, smg, semi, bolt, shotgun, pistol, vehicle (tanker and pilot guns), ported (the seven new guns, last).
-    public static readonly string[] Kinds = { "elite", "lmg", "smg", "semi", "bolt", "shotgun", "pistol", "vehicle", "ported" };
+    // Kinds: elite, lmg, smg, semi, bolt, shotgun, pistol, vehicle (tanker and pilot guns), gadget (medic rifle grenades), ported (the seven new guns, last).
+    public static readonly string[] Kinds = { "elite", "lmg", "smg", "semi", "bolt", "shotgun", "pistol", "vehicle", "gadget", "ported" };
     public static readonly string[][] KindNames = {
         new[] { "Элитные классы", "Elite classes", "Clases de élite" },
         new[] { "Пулемёты", "Light machine guns", "Ametralladoras ligeras" },
@@ -47,6 +47,7 @@ internal static class WeaponCatalog {
         new[] { "Дробовики", "Shotguns", "Escopetas" },
         new[] { "Пистолеты", "Sidearms", "Pistolas" },
         new[] { "Оружие танкиста и пилота", "Tanker and pilot guns", "Armas de tanquista y piloto" },
+        new[] { "Гаджеты", "Gadgets", "Gadgets" },
         new[] { "Новые пушки", "New weapons", "Armas nuevas" },
     };
 
@@ -141,6 +142,10 @@ internal static class WeaponCatalog {
         new WeaponInfo("vehicle", "Pieper M1893", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine", "Gameplay/Weapons/VehicleKits/PieperCarbine/PieperCarbine_GunSway", "9", "224", 1, false, "420", fire: "0|"),
         new WeaponInfo("vehicle", "Sawn Off (и инфильтратор)", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun", "Gameplay/Weapons/VehicleKits/SawedOffShotgun/SawnOffShotgun_GunSway", "2", "299", 12, false, "333", fire: "0|3"),
         new WeaponInfo("vehicle", "Repetierpistole M1912/P.16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16", "Gameplay/Weapons/VehicleKits/SteyrM1912_P16/SteyrM1912_P16_Gunsway", "16", "900", 1, false, "350", fire: "3|0"),
+        // Medic rifle grenade launcher: firing files only (no sway file); mag, rate, reload and fire mode only.
+        new WeaponInfo("gadget", "Винтовочная граната медика: осколочная", "Gameplay/Gadgets/Medic/RifleLauncher/Frag_Firing", "", "1", "299", 1, false, "", fire: "0|"),
+        new WeaponInfo("gadget", "Винтовочная граната медика: фугасная", "Gameplay/Gadgets/Medic/RifleLauncher/HE_Firing", "", "1", "299", 1, false, "", fire: "0|"),
+        new WeaponInfo("gadget", "Винтовочная граната медика: дымовая", "Gameplay/Gadgets/Medic/RifleLauncher/Smoke_Firing", "", "1", "299", 1, false, "", fire: "0|"),
         // Seven new guns: one bullet, no bolt, no blast. Listed only when their files are there (see WeaponsWindow.sevenReady).
         new WeaponInfo("ported", "ZK-383", "gameplay/weapons/ports/zk383/weapon", "gameplay/weapons/ports/zk383/gunsway", "30", "720", 1, false, "495", fire: "2|0"),
         new WeaponInfo("ported", "Suomi KP/-31", "gameplay/weapons/ports/suomi/weapon", "gameplay/weapons/ports/suomi/gunsway", "50", "770", 1, false, "330", fire: "2|"),
@@ -442,7 +447,7 @@ internal sealed class WeaponsWindow : DarkWindow {
         g.Children.Add(Ui.At(name, ColName));
         for (int c = ColMag; c <= ColPellets; c++) {
             string key = ColKeys[c];
-            bool editable = (key != "pellets" || w.Pellets > 1) && (key != "bolt" || w.Bolt);
+            bool editable = (key != "pellets" || w.Pellets > 1) && (key != "bolt" || w.Bolt) && (w.Kind != "gadget" || key == "mag" || key == "rof" || key == "reload");
             g.Children.Add(Ui.At(CellBox(w, key, editable), c));
         }
         g.Children.Add(Ui.At(CellBox(w, "heat", w.Heat), ColHeat));
