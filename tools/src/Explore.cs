@@ -1,7 +1,9 @@
 // Read-only explorer of BF1 EBX data (Frosty 1.0.6.3).
 // Usage: Explore.exe <frostyEditorDir> <gameDir> refs <targetRegex>
 //        Explore.exe <frostyEditorDir> <gameDir> dump <assetName> [objectTypeRegex]
+//        Explore.exe <frostyEditorDir> <gameDir> dumpall <assetNameRegex> [objectTypeRegex]
 //        Explore.exe <frostyEditorDir> <gameDir> users <assetName>
+//        Explore.exe <frostyEditorDir> <gameDir> usersall <assetNameRegex>
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -104,6 +106,10 @@ internal static class Tool {
             dynamic at = ((dynamic)v).trans;
             return string.Format(CultureInfo.InvariantCulture, "pos({0:0.0}, {1:0.0}, {2:0.0})", (float)at.x, (float)at.y, (float)at.z);
         }
+        if (deep && t.Name == "Vec3") {
+            dynamic vv = v;
+            return string.Format(CultureInfo.InvariantCulture, "({0:0.###},{1:0.###},{2:0.###})", (float)vv.x, (float)vv.y, (float)vv.z);
+        }
         if (deep && v is IList && ((IList)v).Count > 0)
             return "[\r\n      " + string.Join("\r\n      ", ((IList)v).Cast<object>().Select(x => Value(x) ?? "-").ToArray()) + " ]";
         if (deep && !(v is string) && !t.IsPrimitive && !t.IsEnum && !(v is IList) && t.Name != "CString" && t.Name != "Guid" && t.Name != "Vec3" && t.Name != "LinearTransform" && !(v is decimal))
@@ -140,6 +146,27 @@ internal static class Tool {
             foreach (var e in hits.Take(args.Length > 4 ? int.Parse(args[4]) : 60)) Console.WriteLine("{0} [{1}]", e.Name, e.Type);
             return;
         }
+        if (mode == "dumpall") {
+            // dumpall <nameRegex> [objectTypeRegex]: dump of every asset whose name matches, meshes, textures and sounds left out.
+            Regex many = new Regex(args[3], RegexOptions.IgnoreCase);
+            Regex skip = new Regex("Mesh|Texture|Sound|Emitter|MovieTexture|MeshVariationDatabase", RegexOptions.IgnoreCase);
+            foreach (var e in am.EnumerateEbx().Where(e => many.IsMatch(e.Name) && !skip.IsMatch(e.Type)).OrderBy(e => e.Name).ToList()) {
+                Console.WriteLine("==== {0} [{1}]", e.Name, e.Type);
+                Dump(am, e, args.Length > 4 ? args[4] : ".");
+            }
+            return;
+        }
+        if (mode == "usersall") {
+            // usersall <nameRegex>: for every matching asset, the assets that depend on it.
+            Regex many = new Regex(args[3], RegexOptions.IgnoreCase);
+            var all = am.EnumerateEbx().ToList();
+            foreach (var t in all.Where(e => many.IsMatch(e.Name)).OrderBy(e => e.Name).ToList()) {
+                Console.WriteLine("==== {0} [{1}]", t.Name, t.Type);
+                foreach (var e in all.Where(e => e.DependentAssets.Contains(t.Guid)).OrderBy(e => e.Name))
+                    Console.WriteLine("  {0} [{1}]", e.Name, e.Type);
+            }
+            return;
+        }
         EbxAssetEntry entry = am.GetEbxEntry(args[3]);
         if (entry == null) { Console.WriteLine("no such asset"); return; }
         if (mode == "users") {
@@ -159,7 +186,11 @@ internal static class Tool {
             }
             return;
         }
-        Regex types = new Regex(args.Length > 4 ? args[4] : ".", RegexOptions.IgnoreCase);
+        Dump(am, entry, args.Length > 4 ? args[4] : ".");
+    }
+
+    static void Dump(AssetManager am, EbxAssetEntry entry, string typeRegex) {
+        Regex types = new Regex(typeRegex, RegexOptions.IgnoreCase);
         bool deep = Environment.GetEnvironmentVariable("EXPLORE_DEEP") == "1";
         EbxAsset asset = am.GetEbx(entry);
         all = asset.Objects.ToList();
