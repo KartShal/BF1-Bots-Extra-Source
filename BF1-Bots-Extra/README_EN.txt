@@ -28,8 +28,8 @@ WHAT YOU NEED
     BEFORE that update.
   The menu sees which version you have. If both programs are there, it starts v0.4.
   After a game update press "Install" again: the old build of the mods does not fit.
-  The community AI patch exists only for v0.3, so v0.4 has no "Elite bots" and no
-  "Bot behaviour".
+  "Elite bots" and "Bot behaviour" in this menu work with the v0.3 AI patch only. v0.4 has
+  its own AI patch: see "AI patch for bots" below.
   To keep Steam from updating by itself: Steam > Battlefield 1 > Properties > Updates >
   update only when you launch the game, and start the game with the "PLAY" button, not
   from Steam.
@@ -95,6 +95,17 @@ Elite class armor x2 (optional, off at first)
    classes are as in the game. Works for the kits on the map and for elite classes at deploy.
    The mechanism (the armor is a damage multiplier in the materials of every map) was tested in
    game; the value x2 has not been played for long yet.
+
+AI patch for bots (v0.4 only; the tick is on when the patch is installed)
+   The community patch BF1BOT AI Patch (tested: v0.7.9, github.com/moom1zzziii-glitch/bf1_bot-Optimize)
+   is not in this archive: download it and install its single player part with its own installer.
+   The menu then shows the tick, and PLAY starts the game through the patch, together with the mods
+   of this add-on. Without the tick the game starts as before; 2-play.bat starts without the patch.
+   The patch's own settings (number of bots, elite bots, difficulty) are changed in its console,
+   which is in Chinese. The patch does not take the score, the weather, the vehicle respawn and the
+   skipped warm-up at start, so the menu writes them to user.cfg in the patch folder ("Remove mod"
+   takes them out). After an update of the game or the bot mod, install the patch again.
+   Tested in game: the start, the mods of this add-on, score x3 and thick fog. The patch has no bot speech.
 
 Elite bots (optional, needs the AI patch)
    Some bots in each team spawn as Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator.

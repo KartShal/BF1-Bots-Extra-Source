@@ -29,8 +29,8 @@ QUÉ NECESITAS
     el juego ANTERIOR a esa actualización.
   El menú detecta qué versión tienes. Si están los dos programas, inicia la v0.4.
   Después de actualizar el juego pulsa "Instalar" otra vez: los mods ya montados no sirven.
-  El parche IA de la comunidad solo existe para la v0.3, así que en la v0.4 no hay "Bots de
-  élite" ni "Conducta bots".
+  "Bots de élite" y "Conducta bots" de este menú solo funcionan con el parche IA de la v0.3.
+  La v0.4 tiene su propio parche IA: mira "Parche de IA para los bots" más abajo.
   Para que Steam no actualice solo: Steam > Battlefield 1 > Propiedades > Actualizaciones >
   actualizar solo al iniciar el juego, e inicia la partida con el botón "JUGAR", no desde
   Steam.
@@ -101,6 +101,18 @@ Armadura de las clases de élite x2 (opcional, desactivado al principio)
    del mapa y para las clases de élite al desplegar. El mecanismo (la armadura es un
    multiplicador de daño en los materiales de cada mapa) se probó en el juego; el valor x2
    todavía no se ha jugado mucho tiempo.
+
+Parche de IA para los bots (solo v0.4; la casilla está marcada si el parche está instalado)
+   El parche de la comunidad BF1BOT AI Patch (probado: v0.7.9, github.com/moom1zzziii-glitch/bf1_bot-Optimize)
+   no está en este archivo: descárgalo e instala su parte para un jugador con su propio instalador.
+   El menú muestra entonces la casilla, y JUGAR inicia el juego a través del parche, junto con los
+   mods de este complemento. Sin la marca el juego arranca como antes; 2-play.bat arranca sin el parche.
+   Los ajustes del parche (número de bots, bots de élite, dificultad) se cambian en su consola, que
+   está en chino. El parche no admite al arrancar los puntos, el clima, la reaparición de vehículos
+   ni el salto del calentamiento, así que el menú los escribe en user.cfg en la carpeta del parche
+   ("Quitar mod" los borra). Tras actualizar el juego o el mod de bots, instala el parche otra vez.
+   Probado en el juego: el arranque, los mods de este complemento, puntos x3 y niebla densa. El parche
+   no tiene voz de bots.
 
 Bots de élite (opcional, requiere el parche IA)
    Parte de los bots de cada equipo sale como Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado.
