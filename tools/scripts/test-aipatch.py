@@ -94,6 +94,7 @@ changes.write_text(
     "mod.bots\t50\n"
     "mod.ElitePerTeam\t3\n"
     "mod.SupportRadius\t20.5\n"
+    "mod.SupportHeight\t4.07\n"
     "mod.banned_weapons\tMP18\n"
     "switch.Grenades\t0\n"
     "ops.InitialTickets\t300\n"
@@ -114,6 +115,7 @@ assert code == 0, text
 assert table["mod.bots"][6] == "50", table["mod.bots"]
 assert table["mod.ElitePerTeam"][6] == "3", table["mod.ElitePerTeam"]
 assert table["mod.SupportRadius"][6] == "20.5", table["mod.SupportRadius"]
+assert table["mod.SupportHeight"][6] == "4.1", table["mod.SupportHeight"]
 assert table["mod.banned_weapons"][6] == "MP18", table["mod.banned_weapons"]
 assert table["switch.Grenades"][6] == "0", table["switch.Grenades"]
 assert table["ops.InitialTickets"][6] == "300", table["ops.InitialTickets"]

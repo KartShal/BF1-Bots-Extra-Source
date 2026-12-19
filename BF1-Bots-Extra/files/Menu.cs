@@ -52,6 +52,11 @@ internal static class Program {
                 if (args.Length > 2) vehicles.ShowTab(int.Parse(args[2]));
                 shot = vehicles;
             }
+            if (args[0] == "--screenshot-aipatch") {
+                AiPatchWindow aiPatch = new AiPatchWindow(files, menu.AiPackage(), menu.GameFolder, 0);
+                if (args.Length > 2) aiPatch.ShowTab(int.Parse(args[2]));
+                shot = aiPatch;
+            }
             Ui.Snapshot(shot, args[1]);
             return;
         }
@@ -76,7 +81,7 @@ internal sealed class SettingsWindow : DarkWindow {
     TextBox game;
     Border statusBox;
     TextBlock status, weaponsNote, vehiclesNote;
-    Button behaviour;
+    Button behaviour, aiSettings;
 
     // Russian, English, Spanish.
     static string[] T(string ru, string en, string es) { return new[] { ru, en, es }; }
@@ -138,11 +143,13 @@ internal sealed class SettingsWindow : DarkWindow {
             "Settings of the bf1_bot-Optimize AI patch: damage, bans, bot classes, vehicles.",
             "Ajustes del parche de IA bf1_bot-Optimize: daño, prohibiciones, clases, vehículos."));
         Button servers = Press(T("Настроить серверы…", "Server settings…", "Ajustar servidores…"), Servers);
-        foreach (Button b in new[] { behaviour, servers }) { b.Height = 32; b.Margin = new Thickness(0, 0, 8, 0); }
+        aiSettings = Press(T("Настройки ИИ-патча…", "AI patch settings…", "Ajustes del parche IA…"), AiSettings);
+        foreach (Button b in new[] { behaviour, aiSettings, servers }) { b.Height = 32; b.Margin = new Thickness(0, 0, 8, 0); }
         languages = Ui.Combo(new[] { "Русский", "English", "Español" }, language);
         languages.Width = 110;
         languages.SelectionChanged += (s, e) => { if (loading) return; language = languages.SelectedIndex; Apply(); Changed(); };
         HeaderRight.Children.Add(behaviour);
+        HeaderRight.Children.Add(aiSettings);
         HeaderRight.Children.Add(servers);
         HeaderRight.Children.Add(languages);
 
@@ -242,9 +249,9 @@ internal sealed class SettingsWindow : DarkWindow {
             "After the last point the results screen comes up in 8 seconds instead of 33, so the next match starts 25 seconds sooner. The bot mod keeps the results screen itself for about 45 seconds, that stays. Every map and mode; needs Install.",
             "Tras el último punto la pantalla de resultados aparece en 8 segundos en vez de 33: la siguiente partida empieza 25 segundos antes. El mod de bots mantiene esa pantalla unos 45 segundos, eso no cambia. Todos los mapas y modos; hay que instalar."));
         aipatch = Check("aipatch", true, T("ИИ-патч для ботов", "AI patch for bots", "Parche de IA para los bots"));
-        Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится отдельно его установщиком, настройки самого патча меняются в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
-            "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed separately with its own installer; its settings are changed in its console. It has no bot speech. Without the tick the game starts as before.",
-            "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala aparte con su instalador; sus ajustes se cambian en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
+        Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится отдельно его установщиком, настройки патча меняются кнопкой «Настройки ИИ-патча» или в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
+            "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed separately with its own installer; its settings are changed with the button «AI patch settings» or in its console. It has no bot speech. Without the tick the game starts as before.",
+            "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala aparte con su instalador; sus ajustes se cambian con el botón «Ajustes del parche IA» o en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
         score = new ScorePicker(130) { Margin = new Thickness(0, 8, 0, 0), Value = Read("score", "1") };
         translate.Add(() => score.SetLanguage(language));
         score.Changed += Changed;
@@ -382,6 +389,7 @@ internal sealed class SettingsWindow : DarkWindow {
         eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
         // The AI patch tick is shown only when its folder is there.
         aipatch.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
+        aiSettings.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
         // Seven new weapons are hidden without their files in files\mods.
         seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
         WeaponSettings chosen = WeaponSettings.Load(files);
@@ -760,6 +768,37 @@ internal sealed class SettingsWindow : DarkWindow {
     void Behaviour() {
         if (!GameOk()) return;
         BehaviourWindow window = new BehaviourWindow(TweaksPath, language) { Owner = this };
+        window.ShowDialog();
+    }
+
+    internal string GameFolder { get { return game.Text; } }
+
+    // The AI patch package: the folder saved as patchpkg in menu.ini if it is one, else the one found next to the menu. "" = none.
+    internal string AiPackage() {
+        string chosen = Read("patchpkg", "");
+        if (AiPatchTool.IsPackage(chosen)) return chosen;
+        return AiPatchTool.Find(files);
+    }
+
+    void AiSettings() {
+        if (!GameOk()) return;
+        string package = AiPackage();
+        if (package.Length == 0) {
+            Message(this, T("Папка ИИ-патча не найдена. Укажите её сейчас.", "The AI patch folder was not found. Choose it now.", "No se encontró la carpeta del parche de IA. Elígela ahora."));
+            using (System.Windows.Forms.FolderBrowserDialog dialog = new System.Windows.Forms.FolderBrowserDialog {
+                Description = Say(T("Укажите папку пакета ИИ-патча: в ней лежит ПУЛЬТ.bat или 参数控制台.bat", "Choose the AI patch package folder: it holds ПУЛЬТ.bat or 参数控制台.bat", "Elija la carpeta del paquete del parche de IA: en ella está ПУЛЬТ.bat o 参数控制台.bat")),
+                ShowNewFolderButton = false }) {
+                if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                package = dialog.SelectedPath;
+            }
+            if (!AiPatchTool.IsPackage(package)) {
+                Message(this, T("В этой папке нет ИИ-патча: нужны gui\\engine.py и gui\\runtime\\python.exe.", "This folder has no AI patch: it needs gui\\engine.py and gui\\runtime\\python.exe.", "Esta carpeta no tiene el parche de IA: hacen falta gui\\engine.py y gui\\runtime\\python.exe."));
+                return;
+            }
+            saved["patchpkg"] = package;
+            Save();
+        }
+        AiPatchWindow window = new AiPatchWindow(files, package, game.Text, language) { Owner = this };
         window.ShowDialog();
     }
 

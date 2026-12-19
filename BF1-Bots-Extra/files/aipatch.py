@@ -126,7 +126,13 @@ def _set(engine, game, changes_path):
         if row is None:
             raise ValueError(f"неизвестный ключ {key}")
         _, kind, _, _, _, section, name = row
-        targets[section][name] = _value(kind, text, key)
+        value = _value(kind, text, key)
+        # The patch takes some numbers only in its own steps (4.07 with step 0.1 is rejected).
+        step = engine.OFFLINE_FIELDS.get(name, {}).get("step") if section == "mod" else None
+        if step and kind in ("int", "float"):
+            value = round(value / step) * step
+            value = int(round(value)) if kind == "int" else round(value, 6)
+        targets[section][name] = value
     config = {}
     if switches:
         mod["bots_switches"] = switches

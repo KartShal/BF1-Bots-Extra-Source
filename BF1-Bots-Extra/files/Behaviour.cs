@@ -247,7 +247,7 @@ internal sealed class BehaviourWindow : DarkWindow {
     static int FlakPause(int percent) { return Math.Max(0, Math.Min(31, 32 - (int)Math.Round(percent * 32 / 100.0))); }
 
     // A label on the left and a number field on the right of one line.
-    static DockPanel Line(string text, FrameworkElement control) {
+    internal static DockPanel Line(string text, FrameworkElement control) {
         control.VerticalAlignment = VerticalAlignment.Center;
         control.Margin = new Thickness(12, 0, 0, 0);
         DockPanel row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };

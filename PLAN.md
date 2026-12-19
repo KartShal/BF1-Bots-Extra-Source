@@ -1301,7 +1301,7 @@ P	<файлы крыльев a;b>	turn=1.5
 
 - Итог М3 (19 декабря): сделано, `test-aipatch.py` проходит на поддельной папке игры. Настоящие настройки патча не менялись.
 
-## [ ] М4. Окно «Настройки ИИ-патча» и кнопка в меню
+## [x] М4. Окно «Настройки ИИ-патча» и кнопка в меню
 - Файлы: `BF1-Bots-Extra/files/AiPatch.cs` (создать), `files/Menu.cs`, `files/Behaviour.cs` (только сделать `Line` internal), `START.bat`, `tools/scripts/makezip.py`. `AiPatchFields.cs` и `aipatch.py` не менять (если в них ошибка — написать в отчёте). Компилятор старый: только C# 5 (без `$"..."`, `nameof`, `=>` у членов, `out var`, `?.`).
 - `AiPatch.cs`:
   - `internal static class AiPatchTool`: `IsPackage(dir)` = есть `gui\engine.py` и `gui\runtime\python.exe`; `Find(files)`: папки с именем на `BF1BOT*` в «Загрузках», на рабочем столе и в папке на два уровня выше `files`, на глубине 1 и 2, первая по убыванию имени, для которой `IsPackage`; `Run(package, game, files, mode, changes)`: запуск `gui\runtime\python.exe -I -B -X utf8 "<files>\aipatch.py" "<package>" "<game>" get|set ...` (`UseShellExecute=false`, `CreateNoWindow=true`, ждать 60 с), выход в `files\work\aipatch-out.txt` (удалить перед запуском), вернуть строки; нет файла — исключение с понятным текстом.
@@ -1315,3 +1315,4 @@ P	<файлы крыльев a;b>	turn=1.5
 - `START.bat`: добавить `"%DIR%\AiPatch.cs" "%DIR%\AiPatchFields.cs"` в строку `csc`. `makezip.py`: добавить `files/AiPatch.cs`, `files/AiPatchFields.cs`, `files/aipatch.py`. Окончания строк CRLF в `START.bat` сохранить.
 - Проверка: сборка строкой `csc` из `START.bat` с `/out:<temp>\menu-check\work\Menu.exe` (рядом, уровнем выше exe: копии `menu.ini`, `mods`, `aipatch.py`): 0 ошибок и предупреждений; `Menu.exe --screenshot-aipatch <png> 0..5` для всех шести вкладок (окно читает настоящий патч только на чтение). «Сохранить» не нажимать.
 - Готово, когда: собирается, на снимках все карточки читаются и текущие значения видны.
+- Итог М4 (19 декабря): сделано, меню собирается, снимки всех шести вкладок проверены. Кнопки «Сохранить» и «Значения патча» нажатием не проверены (запись покрыта только тестом помощника). После проверки поправлены: -1 у билетов операций, незаданный предел ботов в технике, округление до шага патча в `aipatch.py`.
