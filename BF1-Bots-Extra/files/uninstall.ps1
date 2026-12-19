@@ -1,4 +1,17 @@
-﻿param([string]$Game, [string]$Only = '', [switch]$Hold)
+﻿param([string]$Game, [string]$Only = '', [string]$Log, [switch]$Hold)
+# With -Log the script runs itself again in this process and writes every line of its output to that file: the menu shows it, no window is needed.
+if ($Log -and -not $env:BF1X_LOGGED) {
+    $env:BF1X_LOGGED = '1'
+    $code = 1
+    $out = New-Object IO.StreamWriter($Log, $false, (New-Object Text.UTF8Encoding($false)))
+    $out.AutoFlush = $true
+    try {
+        & $PSCommandPath @PSBoundParameters *>&1 | ForEach-Object { $out.WriteLine([string]$_) }
+        $code = $LASTEXITCODE
+    } catch { $out.WriteLine("@error $_") }
+    finally { $out.Close() }
+    exit $code
+}
 # Removes what the installer added: the ModData\BF1_Extra and BF1_Extra_<code> profiles and CryptBase.dll (only if the installer added it).
 # -Only name,name removes just these profiles (for old trials) and leaves everything else, the settings and CryptBase.dll included.
 $ErrorActionPreference = 'Stop'
@@ -14,7 +27,8 @@ if (Test-Path -LiteralPath $settingsFile) { $settings = Get-Content -LiteralPath
 function Say($english, $spanish, $russian, $color) {
     $lang = if ($settings) { [string]$settings.lang } else { '' }
     $text = if ($lang -eq 'es') { $spanish } elseif ($lang -eq 'en') { $english } elseif ($lang -eq 'ru') { $russian } else { "$english / $spanish" }
-    Write-Host $text -ForegroundColor $color
+    $kind = @{ Red = 'error'; Green = 'done'; Yellow = 'warn' }[[string]$color]
+    if ($env:BF1X_LOGGED -and $kind) { Write-Host "@$kind $text" } else { Write-Host $text -ForegroundColor $color }
 }
 function Wait-Close { if ($Hold) { Read-Host 'Enter' | Out-Null } }
 function Stop-Uninstall($english, $spanish, $russian) { Say "ERROR: $english" "ERROR: $spanish" "ОШИБКА: $russian" Red; Wait-Close; exit 1 }

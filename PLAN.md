@@ -1418,3 +1418,98 @@ $run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
   Ожидается 12 строк `<сторона>Juggernaut: ok (N changes)` и `verified BF1-Juggernaut.fbmod: 60 files, text, …`.
 - Готово, когда: сборка без ошибок и есть строка `verified`.
 - Итог (19 декабря): сделано. 12 наборов `ok (21 changes)`, `verified … 60 files`; без базового мода StructDiff лишних типов не находит (с элитными ботами отличия `MpSoldier` идут из их мода); пробная установка `check ok`. Исполнитель переименовал переменную `list` в `weaponList`. **В игре не проверено.**
+
+# План: установка без окна PowerShell (19 декабря)
+
+Решение пользователя: окно PowerShell людям не показывать. Установка и удаление идут скрытыми, ход работы показывает окно меню. `START.bat` не держит чёрную консоль, пока собирается меню.
+
+Как устроено:
+- `install.ps1` и `uninstall.ps1` получают `-Log <файл>`. С ним скрипт запускает сам себя ещё раз внутри того же процесса и пишет весь вывод (свой текст, вывод программ, ошибки) построчно в этот файл, а затем выходит с кодом внутреннего запуска. Пробу сделала главная сессия: вывод, ошибки и коды 0, 3, 1 доходят верно.
+- Метки в начале строки для меню: `@step текст` (шаг), `@warn текст` (предупреждение), `@done текст` (готово), `@error текст` (ошибка, все строки после неё тоже относятся к ошибке). Без `-Log` скрипты пишут цветной текст, как раньше (это нужно `UNINSTALL.bat` и `test-trial.ps1`).
+- Меню запускает PowerShell с `runas` и скрытым окном, без `-Hold`, и показывает окно `ProgressWindow` (`files/Progress.cs`), которое читает файл журнала.
+- `START.bat` только запускает `files/start.ps1` скрытым. Тот показывает маленькую заставку, пока `csc` собирает меню, и пересобирает меню только когда изменились исходники.
+
+## [x] З1. Метки и `-Log` в `install.ps1` и `uninstall.ps1`
+- Файлы: `BF1-Bots-Extra/files/install.ps1`, `BF1-Bots-Extra/files/uninstall.ps1` (изменить). Кодировка: UTF-8 с BOM, как сейчас; переводы строк не менять.
+- Шаги:
+  1) В обоих `param(...)`: добавить `[string]$Log` перед `[switch]$Hold`.
+  2) В обоих сразу после строки `param(...)` (в `install.ps1` после строки 1, до строк `if ($Sinai ...`) вставить блок:
+     ```powershell
+     # With -Log the script runs itself again in this process and writes every line of its output to that file: the menu shows it, no window is needed.
+     if ($Log -and -not $env:BF1X_LOGGED) {
+         $env:BF1X_LOGGED = '1'
+         $code = 1
+         $out = New-Object IO.StreamWriter($Log, $false, (New-Object Text.UTF8Encoding($false)))
+         $out.AutoFlush = $true
+         try {
+             & $PSCommandPath @PSBoundParameters *>&1 | ForEach-Object { $out.WriteLine([string]$_) }
+             $code = $LASTEXITCODE
+         } catch { $out.WriteLine("@error $_") }
+         finally { $out.Close() }
+         exit $code
+     }
+     ```
+  3) `install.ps1`, перед `function Wait-Close`: добавить
+     ```powershell
+     # A line for the menu's progress window: with -Log it starts with @step, @warn, @done or @error; without it the text is coloured as before.
+     function Write-Mark($kind, $text, $color) { if ($env:BF1X_LOGGED) { Write-Host "@$kind $text" } else { Write-Host $text -ForegroundColor $color } }
+     ```
+  4) `install.ps1`: в `Stop-Install` заменить `Write-Host "$($t.error): $text" -ForegroundColor Red` на `Write-Mark error "$($t.error): $text" Red`.
+  5) `install.ps1`: каждую строку `Write-Host <текст> -ForegroundColor Cyan` заменить на `Write-Mark step <текст> Cyan` (строки около 121, 383, 486, 505, 522, 531, 547). Строку 220 `Write-Host $t.title -ForegroundColor Yellow` заменить на `Write-Mark step $t.title Yellow`. Строки `Write-Host "$($t.reused) ..."` (около 378 и 481) заменить на `Write-Mark step "$($t.reused) ..." White`. Строку 451 `Write-Information "`n$($t.vehiclesBuild)" -InformationAction Continue` заменить на две: `Write-Host ""` и `Write-Mark step $t.vehiclesBuild Cyan`. Если найдутся другие строки с `-ForegroundColor Cyan`, сделать с ними так же.
+  6) `install.ps1`: `Write-Host $t.compressFailed -ForegroundColor Yellow` → `Write-Mark warn $t.compressFailed Yellow`; `Write-Host $t.done -ForegroundColor Green` → `Write-Mark done $t.done Green`.
+  7) `uninstall.ps1`: в функции `Say` заменить последнюю строку `Write-Host $text -ForegroundColor $color` на
+     ```powershell
+     $kind = @{ Red = 'error'; Green = 'done'; Yellow = 'warn' }[[string]$color]
+     if ($env:BF1X_LOGGED -and $kind) { Write-Host "@$kind $text" } else { Write-Host $text -ForegroundColor $color }
+     ```
+- Не трогать: тексты `$texts`, логику установки, `Wait-Close`, `-Hold`, `-DryRun`.
+- Проверка (игра — путь из `CLAUDE.local.md`, папка для файлов `<scratch>`):
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File BF1-Bots-Extra\files\install.ps1 -Lang ru -Game "<игра>" -DryRun -Log <scratch>\i.log; echo $LASTEXITCODE` → `0`, в `i.log` есть строки `@step ` и последняя метка `@done ГОТОВО...`.
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File BF1-Bots-Extra\files\install.ps1 -Lang ru -Game "C:\Windows" -Log <scratch>\e.log; echo $LASTEXITCODE` → `1`, в `e.log` строка `@error ОШИБКА: ...`.
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File BF1-Bots-Extra\files\uninstall.ps1 -Game "C:\Windows" -Log <scratch>\u.log; echo $LASTEXITCODE` → `1`, в `u.log` строка `@error `.
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial behemoth -DryRun` → `check ok`.
+  - `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1,BF1-Bots-Extra\files\uninstall.ps1 -Severity Error,Warning`: новых предупреждений нет (сравнить с `git stash` версией).
+- Готово, когда: все четыре проверки дают ожидаемое.
+
+## [ ] З2. Окно хода работы в меню
+- Файлы: `BF1-Bots-Extra/files/Progress.cs` (создать), `BF1-Bots-Extra/files/Menu.cs` (изменить).
+- `Progress.cs`: те же `using`, что в начале `AiPatch.cs` (плюс `System.Diagnostics`, `System.IO`, `System.Text`, `System.Windows.Threading`). Класс `internal sealed class ProgressWindow : DarkWindow`, конструктор `ProgressWindow(Window owner, string heading, string log, Process process, int language)`, база `: base(false, true, false)`.
+  - Тексты по `language` (0 ru, 1 en, 2 es): «Подготовка…»/«Preparing…»/«Preparando…»; «Подробности»/«Details»/«Detalles»; «Закрыть»/«Close»/«Cerrar»; «Прошло»/«Elapsed»/«Tiempo».
+  - `Heading = heading`; если `owner != null && owner.IsVisible`, `Owner = owner`, иначе `WindowStartupLocation = CenterScreen`.
+  - Тело `StackPanel { Margin = 24,18,24,16; Width = 520 }`: `step` — `TextBlock` (FontFamily `Ui.Display`, FontSize 16, перенос строк); `bar` — `ProgressBar { Height = 6, IsIndeterminate = true, Foreground = Ui.Accent, Background = Ui.FieldBack, BorderThickness = 0, Margin 0,12,0,6 }`; `time` — `Ui.Note("")` с текстом «Прошло 0:42»; `warnings` — `TextBlock` (Foreground `Ui.Hex("#F5B48A")`, перенос, скрыт пока пуст); `result` — `TextBlock` (FontSize 14, перенос, скрыт до конца); `details` — `TextBox` только для чтения, `FontFamily = new FontFamily("Consolas")`, FontSize 12, Height 220, `TextWrapping.Wrap`, `VerticalScrollBarVisibility = Auto`, скрыт; ряд кнопок справа: `Ui.Button(«Подробности»)` переключает видимость `details`, `Ui.Primary(«Закрыть»)` закрывает окно, пока работа идёт `IsEnabled = false`.
+  - Чтение журнала: `DispatcherTimer` 250 мс. Каждый раз открывать `new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)` (если файла нет — пропустить), если длина меньше прочитанного места, начать с 0 и очистить всё показанное; читать новые байты, разбирать только полные строки (до `\n`, хвост оставить на следующий раз), UTF-8, убирать `\r`.
+  - Разбор строки: `@step X` → `step.Text = X`; `@warn X` → дописать X в `warnings`; `@done X` → запомнить X как итог; `@error X` → с этой строки все следующие строки дописываются в текст ошибки. В `details` дописывать каждую строку без метки (`X`). После дописывания прокрутить `details` в конец.
+  - Когда `process == null || process.HasExited`: дочитать журнал, остановить таймер, `bar.IsIndeterminate = false`, `bar.Value = bar.Maximum`. Код 0 (или `process == null` и нет ошибки): `bar.Foreground = Ui.Good`, `result` = итог `@done` (если его нет — «Готово»/«Done»/«Listo»), цвет `Ui.Good`. Иначе: `bar.Foreground = Ui.Warn`, `result` = текст ошибки (если пуст — последние 5 строк журнала), цвет `Ui.Warn`, и сразу показать `details`. `step` скрыть. Кнопка «Закрыть» включается и получает фокус (`IsDefault = true`).
+  - Пока работа идёт, окно не закрывается: `Closing += (s, e) => { if (!finished) e.Cancel = true; }`.
+  - Время: `Stopwatch` от создания окна, текст `«Прошло» + " " + m:ss`, обновлять в том же таймере; после конца не менять.
+  - `process == null` (для снимков): разобрать журнал целиком сразу в конструкторе и показать итог как выше.
+- `Menu.cs`:
+  1) `Elevated(string script, string arguments, Window owner)` → `Elevated(string script, string arguments, Window owner, string[] heading)`. Внутри: `string log = Path.Combine(files, "work", Path.GetFileNameWithoutExtension(script) + ".log");` удалить старый файл (`try { File.Delete(log); } catch (IOException) { } catch (UnauthorizedAccessException) { }`); аргументы `"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(Path.Combine(files, script)) + arguments + " -Log " + Quote(log)`, `UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden`. `Process.Start` в `try`, при `Win32Exception` вернуть -1 (окно не показывать). Затем `using (process) { new ProgressWindow(owner, Say(heading), log, process, language).ShowDialog(); return process.ExitCode; }`, в `finally` — `owner.Activate()`. Цикл с `WaitForExit(100)` и `owner.IsEnabled` убрать (`ShowDialog` сам блокирует окно-хозяина).
+  2) `RunInstall`: убрать `+ " -Hold"`, передать `T("Установка", "Installation", "Instalación")`.
+  3) `Uninstall`: убрать `+ " -Hold"` из аргументов, передать `T("Удаление", "Removal", "Desinstalación")`.
+  4) В `Program.Main` рядом с другими `--screenshot-...`: `if (args[0] == "--screenshot-progress") shot = new ProgressWindow(null, "Установка", args[2], null, 0);`.
+- Не трогать: остальные окна, `Ui.cs`.
+- Проверка: собрать меню во временную папку строкой `csc` из `START.bat` (в конец списка файлов добавить `"%DIR%\Progress.cs"`; путь вывода заменить на `<scratch>\Menu.exe`) → без ошибок и предупреждений. Сделать журнал `<scratch>\ok.log` (строки `@step Собираю профиль...`, `обычная строка`, `@warn не удалось сжать`, `@done ГОТОВО. Можно играть.`) и `<scratch>\bad.log` (`@step Собираю профиль...`, `строка`, `@error ОШИБКА: Frosty не смог создать ссылки`, `Что делать:`, `  1) ...`), снять `<scratch>\Menu.exe --screenshot-progress <scratch>\ok.png <scratch>\ok.log` и так же `bad.png`. Файлы png появились.
+- Готово, когда: сборка чистая, оба снимка есть (смотрит главная сессия).
+
+## [ ] З3. `START.bat` без консоли, заставка и сборка только при изменениях
+- Файлы: `BF1-Bots-Extra/files/start.ps1` (создать, UTF-8 с BOM), `BF1-Bots-Extra/START.bat` (переписать), `tools/scripts/makezip.py` (добавить `'files/Progress.cs'` и `'files/start.ps1'` в `names`).
+- `start.ps1`:
+  - `$files = $PSScriptRoot`, `$work = Join-Path $files 'work'`, `$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"`, создать `$work`, если нет.
+  - Исходники по порядку: `Ui.cs Menu.cs Servers.cs Behaviour.cs WeaponsMenu.cs VehiclesCatalog.cs VehiclesMenu.cs AiPatch.cs AiPatchFields.cs Network.cs Progress.cs`.
+  - Ключ: строки `"<имя> <SHA256>"` для каждого исходника плюс `"csc <SHA256 csc.exe>"`. Если `work\Menu.exe` есть и текст `work\Menu.key` равен ключу (`-ceq`), сразу `Start-Process "$work\Menu.exe"` и `exit 0`.
+  - Иначе: заставка WinForms (`Add-Type -AssemblyName System.Windows.Forms, System.Drawing`): `Form` без рамки (`FormBorderStyle = None`), 380×120, `StartPosition = CenterScreen`, `TopMost = $true`, `ShowInTaskbar = $true`, `Text = 'BF1 Bots Extra'`, фон `#131417`. Внутри: надпись `BF1 BOTS EXTRA` (цвет `#F07A1E`, шрифт `Bahnschrift SemiBold` 11, слева сверху 24,18), надпись `Сборка меню… / Building the menu… / Creando el menú…` (цвет `#ECEAE4`, `Segoe UI` 10, 24,44), `ProgressBar` `Style = Marquee`, 24,80, ширина 332, высота 8; снизу полоска 3 px цвета `#F07A1E` (`Panel`, `Dock = Bottom`). `Show()`, `Refresh()`.
+  - Удалить старые `Menu.exe` и `Menu.key`. Запустить `csc.exe` через `Start-Process -FilePath "$fw\csc.exe" -ArgumentList <строка> -RedirectStandardOutput "$work\build.log" -NoNewWindow -PassThru` с теми же ключами, что сейчас в `START.bat` (`/nologo /codepage:65001 /target:winexe /out:... /reference:...` — пути в кавычках внутри строки). Пока не закончил: `[Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50`. Закрыть заставку.
+  - Если `Menu.exe` появился: записать ключ в `Menu.key` (`[IO.File]::WriteAllLines`, UTF-8 без BOM), `Start-Process "$work\Menu.exe"`, `exit 0`. Иначе `[Windows.Forms.MessageBox]::Show(<последние 15 строк build.log> + "`n`nНе удалось собрать меню. / Could not build the menu. / No se pudo crear el menú.", 'BF1 Bots Extra', 'OK', 'Error')`, `exit 1`.
+- `START.bat`: ровно
+  ```bat
+  @echo off
+  rem The menu is built from its source (files\*.cs) by files\start.ps1, with the compiler and WPF that come with Windows, without a console window.
+  start "" /min powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0files\start.ps1"
+  ```
+- Не трогать: `UNINSTALL.bat`, `2-play.bat`.
+- Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File BF1-Bots-Extra\files\start.ps1` **не запускать** (он открывает меню). Вместо этого: `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\start.ps1 -Severity Error,Warning` (ошибок нет; предупреждения перечислить в отчёте) и разбор без запуска: `[System.Management.Automation.Language.Parser]::ParseFile(<полный путь start.ps1>, [ref]$null, [ref]$e); $e.Count` → `0`. `python -I -m py_compile tools\scripts\makezip.py` без ошибок.
+- Готово, когда: проверки чистые. Запуск `START.bat` проверяет главная сессия.
+
+## [ ] З4. Проверка целиком (главная сессия)
+- Сборка через `START.bat` (заставка, меню открылось), второй запуск без сборки; снимки окна хода работы; `-DryRun` с `-Log`; `test-trial -DryRun`; `CLAUDE.md` (строка про сборку меню) и `docs/NOTES.md`.

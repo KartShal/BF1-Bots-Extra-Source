@@ -1,4 +1,17 @@
-﻿param([string]$Lang = 'en', [string]$Game, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Seven = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [switch]$Hold, [switch]$DryRun)
+﻿param([string]$Lang = 'en', [string]$Game, [string]$Ammo = 'n', [string]$Limit = '0', [string]$Tanks = 'n', [string]$Planes = 'n', [string]$Cavalry = 'n', [string]$Sinai = '0', [string]$Kits = 'n', [string]$Respawn = 'n', [string]$Cooldown = 'n', [string]$Elite = 'n', [string]$Armor = 'n', [string]$EliteBots = 'n', [string]$Custom = 'n', [string]$Juggernaut = 'n', [string]$Seven = 'n', [string]$Quick = 'n', [string]$Score = '1', [string]$Weather = '-1', [string]$Pack = 'BF1_Extra', [string]$Extra = '', [string]$Log, [switch]$Hold, [switch]$DryRun)
+# With -Log the script runs itself again in this process and writes every line of its output to that file: the menu shows it, no window is needed.
+if ($Log -and -not $env:BF1X_LOGGED) {
+    $env:BF1X_LOGGED = '1'
+    $code = 1
+    $out = New-Object IO.StreamWriter($Log, $false, (New-Object Text.UTF8Encoding($false)))
+    $out.AutoFlush = $true
+    try {
+        & $PSCommandPath @PSBoundParameters *>&1 | ForEach-Object { $out.WriteLine([string]$_) }
+        $code = $LASTEXITCODE
+    } catch { $out.WriteLine("@error $_") }
+    finally { $out.Close() }
+    exit $code
+}
 if ($Sinai -notin '0', '565', '898') { $Sinai = '0' }
 if ($Respawn -notin 'n', 'y', '5', '10') { $Respawn = 'n' }
 if ($Weather -notin '-1', '0', '1', '2', '3', '4', '5') { $Weather = '-1' }
@@ -113,12 +126,14 @@ $texts = @{
 if (-not $texts.ContainsKey($Lang)) { $Lang = 'en' }
 $t = $texts[$Lang]
 
+# A line for the menu's progress window: with -Log it starts with @step, @warn, @done or @error; without it the text is coloured as before.
+function Write-Mark($kind, $text, $color) { if ($env:BF1X_LOGGED) { Write-Host "@$kind $text" } else { Write-Host $text -ForegroundColor $color } }
 function Wait-Close { if ($Hold) { Write-Host ""; Read-Host $t.press | Out-Null } }
-function Stop-Install($text) { Write-Host ""; Write-Host "$($t.error): $text" -ForegroundColor Red; Wait-Close; exit 1 }
+function Stop-Install($text) { Write-Host ""; Write-Mark error "$($t.error): $text" Red; Wait-Close; exit 1 }
 
 function Select-Folder($title) {
     Add-Type -AssemblyName System.Windows.Forms
-    Write-Host $title -ForegroundColor Cyan
+    Write-Mark step $title Cyan
     $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
     $dialog.Description = $title
     $dialog.ShowNewFolderButton = $false
@@ -217,7 +232,7 @@ function Get-ProfileInput($game, $frosty, $files, $pack, [string[]]$mods) {
 }
 
 
-Write-Host $t.title -ForegroundColor Yellow
+Write-Mark step $t.title Yellow
 Write-Host $t.warning
 Write-Host ""
 
@@ -375,12 +390,12 @@ if ($mods.Count -gt 0) {
         $weaponsOld = if (Test-Path -LiteralPath $weaponsKey) { [IO.File]::ReadAllText($weaponsKey) } else { '' }
         if (Get-Ready $weaponsOld $weaponsModPath $weaponsInputs) {
             Write-Host ""
-            Write-Host "$($t.reused) $weaponsMod"
+            Write-Mark step "$($t.reused) $weaponsMod" White
         } else {
             & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
             if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
             Write-Host ""
-            Write-Host $t.weapons -ForegroundColor Cyan
+            Write-Mark step $t.weapons Cyan
             Remove-Item -LiteralPath $weaponsKey, $weaponsModPath -ErrorAction SilentlyContinue
             # The base mod is added only if there is one (an empty string argument would be lost in PowerShell 5.1).
             $weaponArgs = @($Frosty, $Game, $weaponsFile, $weaponsModPath)
@@ -448,7 +463,8 @@ if ($mods.Count -gt 0) {
         } else {
             & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Vehicles.exe" $refs (Join-Path $files 'Vehicles.cs')
             if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
-            Write-Information "`n$($t.vehiclesBuild)" -InformationAction Continue
+            Write-Host ""
+            Write-Mark step $t.vehiclesBuild Cyan
             Remove-Item -LiteralPath $vehiclesKey, $vehiclesModPath -ErrorAction SilentlyContinue
             Push-Location $work
             & "$work\Vehicles.exe" $Frosty $Game $vehiclesFile $vehiclesModPath | Tee-Object -Variable vehiclesSaid
@@ -478,12 +494,12 @@ if ($mods.Count -gt 0) {
         $juggernautOld = if (Test-Path -LiteralPath $juggernautKey) { [IO.File]::ReadAllText($juggernautKey) } else { '' }
         if (Get-Ready $juggernautOld $juggernautModPath $juggernautInputs) {
             Write-Host ""
-            Write-Host "$($t.reused) $juggernautMod"
+            Write-Mark step "$($t.reused) $juggernautMod" White
         } else {
             & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Juggernaut.exe" $refs (Join-Path $files 'Juggernaut.cs')
             if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
             Write-Host ""
-            Write-Host $t.juggernaut -ForegroundColor Cyan
+            Write-Mark step $t.juggernaut Cyan
             Remove-Item -LiteralPath $juggernautKey, $juggernautModPath -ErrorAction SilentlyContinue
             Push-Location $work
             & "$work\Juggernaut.exe" @juggernautArgs | Tee-Object -Variable juggernautSaid
@@ -502,7 +518,7 @@ if ($mods.Count -gt 0) {
     $keep = (Test-Path -LiteralPath "$profileDir\Data") -and ((Get-Ready $profileOld "$profileDir\Patch\layout.toc" $profileInputs) -eq 'ready')
     if ($keep) {
         Write-Host ""
-        Write-Host $t.profileReused -ForegroundColor Cyan
+        Write-Mark step $t.profileReused Cyan
     } else {
         # The .anim files of the mods (weapon animations for the maps). Checked against the game before the old profile is removed.
         $anims = @($mods | ForEach-Object { [IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim') } | Where-Object { Test-Path -LiteralPath $_ })
@@ -519,7 +535,7 @@ if ($mods.Count -gt 0) {
         }
         if (-not $DryRun) { Remove-Item -LiteralPath $profileKey -ErrorAction SilentlyContinue; Remove-Profile $profileDir }
         Write-Host ""
-        Write-Host $t.working -ForegroundColor Cyan
+        Write-Mark step $t.working Cyan
         $extra = @(); if ($DryRun) { $extra = @('--check') }
         Push-Location $work
         & "$work\Apply.exe" $Frosty $Game (Join-Path $files 'mods') $pack $mods $extra
@@ -528,7 +544,7 @@ if ($mods.Count -gt 0) {
         if ($code -eq 3) { Stop-Install ($t.noLinks + "`n" + ($t.linksHelp -join "`n")) }
         if ($code -ne 0) { Stop-Install $t.failed }
         if (-not $DryRun -and $anims.Count -gt 0) {
-            Write-Host $t.anim -ForegroundColor Cyan
+            Write-Mark step $t.anim Cyan
             Push-Location $work
             foreach ($anim in $anims) {
                 & "$work\AntMaps.exe" $Frosty $Game '@apply' $profileDir $anim
@@ -544,8 +560,8 @@ if ($mods.Count -gt 0) {
         if (-not (Test-Path -LiteralPath "$profileDir\Patch\layout.toc")) { Stop-Install $t.partial }
         # A profile with weapon animations is compressed (also one that was kept). Failing to compress does not stop the install.
         if (@($mods | Where-Object { Test-Path -LiteralPath ([IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim')) }).Count -gt 0) {
-            Write-Host $t.compress -ForegroundColor Cyan
-            if (-not (Compress-Profile $profileDir)) { Write-Host $t.compressFailed -ForegroundColor Yellow }
+            Write-Mark step $t.compress Cyan
+            if (-not (Compress-Profile $profileDir)) { Write-Mark warn $t.compressFailed Yellow }
         }
         if (-not $keep) { Save-Ready $profileKey "$profileDir\Patch\layout.toc" $profileInputs }
         if (-not (Test-Path -LiteralPath $crypt)) {
@@ -576,6 +592,6 @@ if (-not $DryRun) {
     @{ game = $Game; lang = $Lang; addedCryptBase = $addedCryptBase; cryptHash = $cryptHash } | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding UTF8
 }
 Write-Host ""
-Write-Host $t.done -ForegroundColor Green
+Write-Mark done $t.done Green
 Wait-Close
 exit 0
