@@ -1513,3 +1513,110 @@ $run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 
 ## [x] З4. Проверка целиком (главная сессия)
 - Сборка через `START.bat` (заставка, меню открылось), второй запуск без сборки; снимки окна хода работы; `-DryRun` с `-Log`; `test-trial -DryRun`; `CLAUDE.md` (строка про сборку меню) и `docs/NOTES.md`.
+
+# Гаджеты, холодное оружие и специализация у «Джаггернаута» (вторая просьба с GitHub, 19 декабря)
+
+Оба слота гаджетов получают общий список (ракета переезжает сюда из второго оружия), холодное оружие берётся из списка штурмовика той же стороны, специализация штурмовика (в ней есть навык «Джаггернаут»). Защита: раньше «оба ящика», теперь «первое оружие из элитных» И «любой гаджет, кроме медицинского ящика и ракеты» (эти два есть у налётчика и инфильтратора). Наборы на карте убирают всё оружие (`RemoveAllExistingWeapons=True`), поэтому обычный боец это сочетание не получит.
+
+## [x] Дж2. Гаджеты, холодное, специализация и новая защита в `Juggernaut.cs`
+- Файл: `BF1-Bots-Extra/files/Juggernaut.cs` (изменить; BOM и переводы строк не менять, C# 5: без `$"…"`, `nameof`, `out var`; комментарии по-английски).
+
+### Шаг 1. Данные
+Массив `Free` (вместе с комментарием над ним) заменить на:
+```csharp
+    // The three slots that a Sentry kit leaves empty: gadget 1, gadget 2, second weapon. Each part holds one "no item" entry
+    // in the game; the new items come after it.
+    static readonly string[] Free = {
+        "Gameplay/Weapons/Common/NoGadget1",
+        "Gameplay/Weapons/Common/NoGadget2",
+        "Gameplay/Weapons/Common/NoSecondaryWeapon",
+    };
+    const string MaximMG = "Gameplay/Weapons/FieldKits/ArmoredLMG/U_MaximMG0815";
+    const string MedicBag = "Gameplay/Gadgets/Medic/Medicbag/U_MedicBag";
+    const string FlareGun = "Gameplay/Gadgets/Scout/FlareGun/U_FlareGun_Elite";
+    // Both gadget lists offer all of these. The first two are the defaults of the first and the second gadget.
+    static readonly string[] Gadgets = {
+        MedicBag,
+        "Gameplay/Gadgets/Support/AmmoCrate/U_AmmoCrate",
+        FlareGun,
+        "Gameplay/Gadgets/Medic/Syringe/U_Syringe",
+        "Gameplay/Gadgets/Medic/Wrench/U_Wrench",
+        "Xpack0/Gameplay/Weapons/Gadgets/Support/Crossbow/U_Crossbow",
+        "Xpack0/Gameplay/Weapons/Gadgets/Support/Crossbow/U_Crossbow_HE",
+        "Gameplay/Gadgets/Assault/BreechGun/U_BreechGun",
+        "Gameplay/Gadgets/Assault/BreechGun/U_BreechGun_Flak",
+        "Gameplay/Gadgets/Assault/ATMine/U_ATMine",
+        "Gameplay/Gadgets/Support/TripWireBomb/U_TripWireBomb",
+        "Gameplay/Gadgets/Scout/LimpetMine/U_LimpetMine",
+        "Gameplay/Gadgets/Assault/Dynamite/U_Dynamite",
+    };
+    // One set of perks: the Assault's (it holds the perk called Juggernaut).
+    const string Specialization = "Gameplay/Kits/AssaultSpec";
+```
+`MainWeapons` и `RaiderClub` остаются.
+
+### Шаг 2. Две функции перед `Kit` (после `Item`)
+```csharp
+    // The names of the items in the melee list of the side's Assault kit.
+    static List<string> Melee(AssetManager am, string side) {
+        EbxAssetEntry e = am.GetEbxEntry("Gameplay/Kits/" + side + "Assault");
+        Need(e != null, side + "Assault not found");
+        var parts = am.GetEbx(e).Objects.Where(o => o.GetType().Name == "CustomizationUnlockParts" && Convert.ToString(Get(o, "UICategorySid")) == "ID_M_SOLDIER_MELEE").ToList();
+        Need(parts.Count == 1, side + "Assault: expected one melee part, found " + parts.Count);
+        return ((IList)Get(parts[0], "SelectableUnlocks")).Cast<PointerRef>().Select(p => am.GetEbxEntry(p.External.FileGuid).Name)
+            .Where(n => n != "Gameplay/Weapons/Common/NoMeleeWeapon").ToList();
+    }
+
+    // Adds the items that the list of part `index` does not hold yet to its end. Nothing in the list moves.
+    static void Extend(AssetManager am, Ebx file, List<int> starts, IList classes, IList fields, List<object> objects, int index, IEnumerable<string> items, List<int> arrays, Dictionary<string, string> expected, string source) {
+        object part = objects[index];
+        int array = (int)file.ReadU32(FieldPlace(file, starts, index, classes, fields, part, "SelectableUnlocks"));
+        Need(!arrays.Contains(array), source + ": two parts share one list");
+        arrays.Add(array);
+        var have = ((IList)Get(part, "SelectableUnlocks")).Cast<PointerRef>().ToList();
+        Need(have.Count > 0 && have.All(p => p.Type == PointerRefType.External), source + ": a list is empty or not external");
+        List<uint> kept = have.Select(p => Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid))).ToList();
+        List<byte[]> held = file.Elements(array, 4);
+        Need(held.Count == kept.Count && Enumerable.Range(0, kept.Count).All(i => BitConverter.ToUInt32(held[i], 0) == kept[i]), source + ": a stored list is not the one Frosty reads");
+        var listed = have.Select(p => am.GetEbxEntry(p.External.FileGuid)).Where(e => e != null).Select(e => e.Name).ToList();
+        foreach (string item in items.Where(n => !listed.Contains(n, StringComparer.OrdinalIgnoreCase))) {
+            string value;
+            kept.Add(Item(am, file, item, out value));
+            expected["o" + index + ".SelectableUnlocks[" + (kept.Count - 1) + "]"] = value;
+        }
+        file.Replace(array, kept.Select(v => BitConverter.GetBytes(v)).ToList());
+    }
+```
+
+### Шаг 3. Функция `Kit`
+Всё от комментария `// The three free slots: each part holds exactly one item` до комментария `// The root's id` (его оставить) заменить на код, который делает по порядку:
+1. `var arrays = new List<int>(); var slots = new int[3];` для `k` 0..2: найти ровно одну часть `CustomizationUnlockParts`, чей список из одного элемента ссылается на `Free[k]` (как нынешний цикл, через `Refers`), записать её номер в `slots[k]`.
+2. `Extend` для `slots[0]` с `Gadgets`, для `slots[1]` с `Gadgets`, для `slots[2]` с `MainWeapons`.
+3. Первое оружие: часть с `UICategorySid` == `ID_M_SOLDIER_PRIMARY` (ровно одна), `Extend` с `MainWeapons.Concat(new[] { RaiderClub })`.
+4. Холодное: часть `ID_M_SOLDIER_MELEE` (ровно одна), `Extend` с `Melee(am, side)`.
+5. Специализация: часть `ID_M_SOLDIER_SPECIALIZATION` (ровно одна), `Extend` с `new[] { Specialization }`.
+6. `DefaultSelectionIndex` (проверить, что был 0, записать, добавить в `expected`): `slots[0]` → 1, `slots[1]` → 2, часть специализации → 1. У `slots[2]` не менять (второе оружие по умолчанию пустое).
+7. У части `slots[1]` `UICategorySid` пустой, поэтому меню её не показывает: проверить, что он `""`, записать `file.WriteBytes(FieldPlace(..., "UICategorySid"), BitConverter.GetBytes((uint)file.AddString("ID_M_SOLDIER_GADGET2")))` и `expected["o" + slots[1] + ".UICategorySid"] = "ID_M_SOLDIER_GADGET2";`.
+
+### Шаг 4. Функция `Prefab`: защита из двух проверок и блока «И»
+- Константы рядом с `UnlockOutputId`: `const int In1Id = 0x0b87d373, In2Id = 0x0b87d370, AndOutputId = 0x0b87df4b;`
+- Образцы: unlock (MG + Villar) и float как сейчас. Образец «И»: среди `PropertyConnections` корня записи, где `Source` — `UnlockEntityData`, `Target` — `AndEntityData` с `Realm` == `Realm_ClientAndServer` и `InputCount` == 2, `TargetFieldId` == `In1Id`; взять первую (`andLink`), её `Target` — образец `sampleAnd` (номер в `objects`). `SourceFieldId` этой записи должен быть `UnlockOutputId`, и для неё тоже сделать `CheckRecord`. (Объявление `props` для этого перенести выше.)
+- Новые объекты `AppendCopy` по порядку: `unlockA` (из unlock), `unlockB` (из unlock), `and` (из sampleAnd), `factor` (из float). Их номера `objects.Count` … `objects.Count + 3`; `starts.Count == objects.Count + 5`.
+- `unlockA`: guid'ы `new[] { MaximMG, RaiderClub }.Concat(MainWeapons)` (через `RootId`), всего 6. `unlockB`: `Gadgets.Where(n => n != MedicBag && n != FlareGun)`, всего 11. У обоих `Logic` = `UnlockEntityLogic_OR`, свой массив (`AddArray(sampleGuids, …)`), свои `Flags` = `0x06000000 | (25 бит NewGuid("flags|juggernaut weapons"))` и то же с `"flags|juggernaut gadgets"`.
+- `and`: `Realm` = то же число, что у unlock, `Flags` = `0x18000000 | (25 бит NewGuid("flags|juggernaut and"))`. `InputCount` не менять.
+- `factor`: как сейчас.
+- `Objects` корня: добавить все четыре.
+- `EventConnections`: запись recheck-события скопировать дважды (Target = `unlockA + 1` и `unlockB + 1`).
+- `PropertyConnections`, четыре новые записи: (а) копия `andLink`: Source `unlockA+1`, Target `and+1`; (б) копия `andLink`: Source `unlockB+1`, Target `and+1`, TargetFieldId `In2Id`; (в) копия записи unlock→CompareBool (как сейчас `conditionCopy`): Source `and+1`, SourceFieldId `AndOutputId`, Target `factor+1`, TargetFieldId `ConditionId`; (г) `damageCopy` как сейчас.
+- Проверки после перечитывания исправить под новое число (объектов +4, событий +2, связей +4, `allowed` для новых значений — все четыре объекта) и проверить новые значения: у unlockA/unlockB `Logic` OR и списки guid, у «И» `Realm`, `InputCount` 2 и `Flags`, все четыре связи (кто с кем и какие поля), события ведут к обоим unlock.
+- Печать: `  …MPSoldier_GameplayPrefab: +4 objects, N new values`; строку `protection:` в `Run` тоже на `+4 objects`.
+
+### Шаг 5. Тексты
+- Шапка файла: `with a medical crate, an ammo crate and a flare gun in its three free slots…` переписать: gadgets, melee weapons and a set of perks to choose; main weapons of the elite classes; 20 times less damage while it holds an elite first weapon and a gadget other than the medical crate and the flare gun.
+- Комментарий перед `DamageFactor` и комментарий перед `Prefab`: то же правило вместо «both boxes».
+- `ModSettings`: `Version` `1.1` → `1.2`, `Description` под то же.
+
+- Не трогать: `Append`, `Registries`, `Teams`, `Soldier`, `Text`, `install.ps1`, другие файлы.
+- Проверка: как в Дж1 (csc с `/r:` из задачи Дж1, запуск из `<run>` с базой `BF1-Bot-Elite-Deploy.fbmod`, вывод во временную папку). Ожидается 12 строк `ok (N changes)`, `verified BF1-Juggernaut.fbmod: 60 files, text, …`.
+- Готово, когда: есть строка `verified`.
+- Итог (19 декабря): сделано. 12 наборов `ok (86 changes)`, у UKG и UKM 87; префаб `+4 objects`; `verified … 60 files`; без базового мода StructDiff лишних типов не находит; пробная установка `check ok`. Отличие от плана: пустая строка в файле — указатель `0xFFFFFFFF`, проверяется само это значение. **В игре не проверено.**

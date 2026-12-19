@@ -84,14 +84,18 @@ Elite classes at deploy (optional, off at first)
    revolver. The main weapon stays the same. Tested with bots and a round restart.
 
 Juggernaut class (optional, off at first)
-   A new class in the class choice, next to the others: the look and machine gun of the Sentry,
-   a medical crate, an ammo crate and a flare gun that calls artillery. It takes 20 times less
-   damage than the Sentry while it carries both crates. The usual Sentry does not change.
-   Its name shows only in the Russian game. Tested in game.
-   Weapons of the other elite classes (new, not tested in game): the first weapon can also be the
-   flamethrower, the Tankgewehr, the Infiltrator's grenade launcher or the Trench Raider's club.
-   The second weapon can be the flare gun (default), Villar-Perosa, flamethrower, Tankgewehr or
-   grenade launcher. As in the game, the Tankgewehr fires only with a support (lie down).
+   A new class in the class choice, next to the others: the look of the Sentry. It takes 20 times
+   less damage than the Sentry while it has a first weapon and at least one gadget other than the
+   medical crate and the signal flare. With the defaults (MG 08/15, medical crate, ammo crate) it
+   is protected. The usual Sentry does not change. Its name shows only in the Russian game.
+   - First weapon: MG 08/15, Villar-Perosa, flamethrower, Tankgewehr, the Infiltrator's grenade
+     launcher or the Trench Raider's club.
+   - Second weapon (empty at first): Villar-Perosa, flamethrower, Tankgewehr, grenade launcher.
+   - Two gadgets: medical crate, ammo crate, signal flare (artillery), syringe, repair tool,
+     crossbow, AT rocket gun, AT mine, tripwire bomb, limpet charge, dynamite.
+   - Melee: the same list as the Assault. Perks: the Assault's.
+   As in the game, the Tankgewehr and the AT rocket gun need a support (lie down).
+   Gadgets, melee and perks are new and not tested in game.
 
 Elite class armor x2 (optional, off at first)
    Elite classes take half of the damage they take in the game (bullets, melee, explosions).

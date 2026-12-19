@@ -89,15 +89,19 @@ Clases de élite al desplegar (opcional, desactivado al principio)
    de ronda.
 
 Clase Juggernaut (opcional, desactivado al principio)
-   Una clase nueva al elegir clase, junto a las demás: el aspecto y la ametralladora del Centinela,
-   caja médica, caja de munición y pistola de bengalas que pide artillería. Recibe 20 veces menos
-   daño que el Centinela mientras lleva las dos cajas. El Centinela normal no cambia. Su nombre
-   solo se ve con el juego en ruso. Probado en el juego.
-   Armas de las otras clases de élite (nuevo, sin probar en el juego): el arma principal también
-   puede ser el lanzallamas, el Tankgewehr, el lanzagranadas del Infiltrado o la porra del
-   Asaltante. La segunda arma puede ser la pistola de bengalas (por defecto), Villar-Perosa,
-   lanzallamas, Tankgewehr o lanzagranadas. Como en el juego, el Tankgewehr solo dispara con
-   apoyo (túmbate).
+   Una clase nueva al elegir clase, junto a las demás: el aspecto del Centinela. Recibe 20 veces
+   menos daño que el Centinela mientras lleva un arma principal y al menos un accesorio que no sea
+   la caja médica ni la bengala. Con lo que trae por defecto (MG 08/15, caja médica, caja de
+   munición) está protegido. El Centinela normal no cambia. Su nombre solo se ve en ruso.
+   - Arma principal: MG 08/15, Villar-Perosa, lanzallamas, Tankgewehr, el lanzagranadas del
+     Infiltrado o la porra del Asaltante.
+   - Segunda arma (vacía al principio): Villar-Perosa, lanzallamas, Tankgewehr, lanzagranadas.
+   - Dos accesorios: caja médica, caja de munición, bengala (artillería), jeringuilla, herramienta
+     de reparación, ballesta, cañón antitanque, mina antitanque, bomba de cable, carga lapa,
+     dinamita.
+   - Cuerpo a cuerpo: la misma lista que el Asalto. Ventajas: las del Asalto.
+   Como en el juego, el Tankgewehr y el cañón antitanque necesitan apoyo (túmbate).
+   Los accesorios, las armas cuerpo a cuerpo y las ventajas son nuevos y no se han probado.
 
 Armadura de las clases de élite x2 (opcional, desactivado al principio)
    Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo,
