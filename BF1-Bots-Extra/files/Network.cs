@@ -2,10 +2,13 @@
 // addresses of this PC and starts bf1_no_drm.exe the way PLAY does, the friend's start gets the host's address.
 // The AI patch is not used on the network: its own network part is not part of this build.
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -61,6 +64,40 @@ internal static class Friends {
     }
 }
 
+// Windows Firewall rules that block incoming connections to the host's game. Windows makes them when its question was
+// answered with "Cancel", and it never asks again: the friend then hangs on a black loading screen.
+internal static class Firewall {
+    // True when an enabled inbound block rule for this program applies to a network this PC is on now.
+    // Only reads the rules (no administrator rights, nothing is changed). false when they cannot be read.
+    internal static bool Blocks(string exe) {
+        try {
+            string full = Path.GetFullPath(exe);
+            object policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
+            int current = Convert.ToInt32(Get(policy, "CurrentProfileTypes"));
+            foreach (object rule in (IEnumerable)Get(policy, "Rules")) {
+                // Direction 1 = inbound, Action 0 = block.
+                if (Convert.ToInt32(Get(rule, "Direction")) != 1 || Convert.ToInt32(Get(rule, "Action")) != 0 || !Convert.ToBoolean(Get(rule, "Enabled"))) continue;
+                string program = Get(rule, "ApplicationName") as string;
+                if (program == null || (Convert.ToInt32(Get(rule, "Profiles")) & current) == 0) continue;
+                if (string.Equals(Environment.ExpandEnvironmentVariables(program), full, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        } catch (Exception) { }
+        return false;
+    }
+
+    static object Get(object target, string name) { return target.GetType().InvokeMember(name, BindingFlags.GetProperty, null, target, null); }
+
+    // The commands that fix it, for PowerShell opened as administrator. The block rules of this program are switched off
+    // (not deleted); the new rule lets in only the local networks of this PC and the Tailscale and Radmin VPN addresses.
+    internal static string FixCommands(string exe) {
+        string quoted = "'" + Regex.Replace(exe, "['\u2018\u2019\u201A\u201B]", "$0$0") + "'";
+        return "Get-NetFirewallApplicationFilter | Where-Object Program -eq " + quoted
+            + " | Get-NetFirewallRule | Where-Object Action -eq 'Block' | Disable-NetFirewallRule\r\n"
+            + "New-NetFirewallRule -DisplayName 'BF1 Bots Extra: friends' -Direction Inbound -Action Allow -Program " + quoted
+            + " -RemoteAddress LocalSubnet,100.64.0.0/10,26.0.0.0/8\r\n";
+    }
+}
+
 // The window itself: two cards (the host, the friend), and the notes about the mod set that must be the same.
 internal sealed class NetworkWindow : DarkWindow {
     readonly SettingsWindow menu;
@@ -94,6 +131,16 @@ internal sealed class NetworkWindow : DarkWindow {
         host.Children.Add(Ui.Margin(Ui.Note(Say("Дайте другу адрес из той сети, где вы оба (домашняя или Radmin VPN / ZeroTier).",
             "Give your friend the address from the network you both share (home or Radmin VPN / ZeroTier).",
             "Dale a tu amigo la dirección de la red que compartís (la de casa o Radmin VPN / ZeroTier).")), 0, 4, 0, 10));
+        string exe = Path.Combine(menu.GameFolder, "bf1_no_drm.exe");
+        if (Firewall.Blocks(exe)) {
+            TextBlock alarm = Ui.Note(Say("Брандмауэр Windows блокирует подключения к игре: друг зависнет на чёрном экране. Нажмите кнопку ниже, откройте PowerShell от имени администратора (правой кнопкой по «Пуск», затем «Терминал (Администратор)» или «PowerShell (администратор)»), вставьте (Ctrl+V), нажмите Enter и откройте это окно снова. Команды пускают только локальную сеть, Tailscale и Radmin VPN.",
+                "Windows Firewall blocks connections to the game: your friend would hang on a black screen. Press the button below, open PowerShell as administrator (right-click Start, then Terminal (Admin) or PowerShell (Admin)), paste (Ctrl+V), press Enter and open this window again. The commands let in only the local network, Tailscale and Radmin VPN.",
+                "El cortafuegos de Windows bloquea las conexiones al juego: tu amigo se quedaría en una pantalla negra. Pulsa el botón de abajo, abre PowerShell como administrador (clic derecho en Inicio y luego Terminal (Administrador) o PowerShell (Administrador)), pega (Ctrl+V), pulsa Intro y vuelve a abrir esta ventana. Los comandos solo dejan entrar a la red local, Tailscale y Radmin VPN."));
+            alarm.Foreground = Ui.Hex("#F5B48A");
+            host.Children.Add(Ui.Margin(alarm, 0, 0, 0, 8));
+            host.Children.Add(Ui.Margin(Ui.Button(Say("Скопировать команды исправления", "Copy the fix commands", "Copiar los comandos"),
+                () => Clipboard.SetText(Firewall.FixCommands(exe))), 0, 0, 0, 10));
+        }
         Button start = Ui.Primary(Say("Запустить как хозяин", "Start as host", "Iniciar como anfitrión"), () => menu.StartNetwork(null, this));
         start.Height = 40;
         host.Children.Add(start);

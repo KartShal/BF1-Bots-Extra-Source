@@ -30,7 +30,7 @@ internal static class Program {
         // The program is built into files\work; the add-on lives one level above.
         string files = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         // Pictures of windows must not change the player's saved choices.
-        SettingsWindow.NoSave = args.Length >= 2 && (args[0].StartsWith("--screenshot") || args[0] == "--print-start" || args[0] == "--print-join");
+        SettingsWindow.NoSave = args.Length >= 2 && (args[0].StartsWith("--screenshot") || args[0] == "--print-start" || args[0] == "--print-join" || args[0] == "--print-firewall");
         SettingsWindow menu = new SettingsWindow(files);
         // For checks: writes the file, folder and arguments that PLAY would use now (three lines), and exits. Starts nothing.
         if (args.Length >= 2 && args[0] == "--print-start") {
@@ -44,6 +44,12 @@ internal static class Program {
             List<string> lines = new List<string> { address ?? "rejected" };
             if (address != null) lines.AddRange(menu.PreviewJoin(address));
             File.WriteAllLines(args[1], lines.ToArray(), Encoding.UTF8);
+            return;
+        }
+        // For checks: --print-firewall <file> <program>: writes "blocked" or "clear" for the program, then the fix
+        // commands. Changes nothing.
+        if (args.Length >= 3 && args[0] == "--print-firewall") {
+            File.WriteAllText(args[1], (Firewall.Blocks(args[2]) ? "blocked" : "clear") + "\r\n" + Firewall.FixCommands(args[2]), Encoding.UTF8);
             return;
         }
         // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab] [--area=WxH] [--size=WxH]

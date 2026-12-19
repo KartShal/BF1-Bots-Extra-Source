@@ -1620,3 +1620,77 @@ $run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 - Проверка: как в Дж1 (csc с `/r:` из задачи Дж1, запуск из `<run>` с базой `BF1-Bot-Elite-Deploy.fbmod`, вывод во временную папку). Ожидается 12 строк `ok (N changes)`, `verified BF1-Juggernaut.fbmod: 60 files, text, …`.
 - Готово, когда: есть строка `verified`.
 - Итог (19 декабря): сделано. 12 наборов `ok (86 changes)`, у UKG и UKM 87; префаб `+4 objects`; `verified … 60 files`; без базового мода StructDiff лишних типов не находит; пробная установка `check ok`. Отличие от плана: пустая строка в файле — указатель `0xFFFFFFFF`, проверяется само это значение. **Проверено в игре пользователем 19 декабря: всё работает.**
+
+## [x] Б1. Предупреждение о брандмауэре в окне «Игра по сети»
+Зачем: запрещающие входящие правила Windows на `bf1_no_drm.exe` хозяина дают другу вечный чёрный экран (проверено 19 декабря).
+- Файлы: `BF1-Bots-Extra/files/Network.cs`, `BF1-Bots-Extra/files/Menu.cs` (изменить), `README_RU.txt`, `BF1-Bots-Extra/README_EN.txt`, `BF1-Bots-Extra/README_ES.txt` (по одной фразе).
+- C# 5 (csc из .NET 4): без `?.`, `$""`, `dynamic`.
+- Шаг 1, `Network.cs`: добавить `using System.Collections;`, `using System.IO;`, `using System.Reflection;` и перед классом окна новый класс:
+
+```csharp
+// Windows Firewall rules that block incoming connections to the host's game. Windows makes them when its question was
+// answered with "Cancel", and it never asks again: the friend then hangs on a black loading screen.
+internal static class Firewall {
+    // True when an enabled inbound block rule for this program applies to a network this PC is on now.
+    // Only reads the rules (no administrator rights, nothing is changed). false when they cannot be read.
+    internal static bool Blocks(string exe) {
+        try {
+            string full = Path.GetFullPath(exe);
+            object policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
+            int current = Convert.ToInt32(Get(policy, "CurrentProfileTypes"));
+            foreach (object rule in (IEnumerable)Get(policy, "Rules")) {
+                // Direction 1 = inbound, Action 0 = block.
+                if (Convert.ToInt32(Get(rule, "Direction")) != 1 || Convert.ToInt32(Get(rule, "Action")) != 0 || !Convert.ToBoolean(Get(rule, "Enabled"))) continue;
+                string program = Get(rule, "ApplicationName") as string;
+                if (program == null || (Convert.ToInt32(Get(rule, "Profiles")) & current) == 0) continue;
+                if (string.Equals(Environment.ExpandEnvironmentVariables(program), full, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        } catch (Exception) { }
+        return false;
+    }
+
+    static object Get(object target, string name) { return target.GetType().InvokeMember(name, BindingFlags.GetProperty, null, target, null); }
+
+    // The commands that fix it, for PowerShell opened as administrator. The block rules of this program are switched off
+    // (not deleted); the new rule lets in only the local networks of this PC and the Tailscale and Radmin VPN addresses.
+    internal static string FixCommands(string exe) {
+        string quoted = "'" + Regex.Replace(exe, "['\u2018\u2019\u201A\u201B]", "$0$0") + "'";
+        return "Get-NetFirewallApplicationFilter | Where-Object Program -eq " + quoted
+            + " | Get-NetFirewallRule | Where-Object Action -eq 'Block' | Disable-NetFirewallRule\r\n"
+            + "New-NetFirewallRule -DisplayName 'BF1 Bots Extra: friends' -Direction Inbound -Action Allow -Program " + quoted
+            + " -RemoteAddress LocalSubnet,100.64.0.0/10,26.0.0.0/8\r\n";
+    }
+}
+```
+
+- Шаг 2, `Network.cs`, конструктор `NetworkWindow`: прямо перед строкой `Button start = Ui.Primary(Say("Запустить как хозяин"…` вставить:
+
+```csharp
+        string exe = Path.Combine(menu.GameFolder, "bf1_no_drm.exe");
+        if (Firewall.Blocks(exe)) {
+            TextBlock alarm = Ui.Note(Say("Брандмауэр Windows блокирует подключения к игре: друг зависнет на чёрном экране. Нажмите кнопку ниже, откройте PowerShell от имени администратора («Пуск», правой кнопкой по PowerShell), вставьте (Ctrl+V), нажмите Enter и откройте это окно снова. Команды пускают только локальную сеть, Tailscale и Radmin VPN.",
+                "Windows Firewall blocks connections to the game: your friend would hang on a black screen. Press the button below, open PowerShell as administrator (Start, right-click PowerShell), paste (Ctrl+V), press Enter and open this window again. The commands let in only the local network, Tailscale and Radmin VPN.",
+                "El cortafuegos de Windows bloquea las conexiones al juego: tu amigo se quedaría en una pantalla negra. Pulsa el botón de abajo, abre PowerShell como administrador (Inicio, clic derecho en PowerShell), pega (Ctrl+V), pulsa Intro y vuelve a abrir esta ventana. Los comandos solo dejan entrar a la red local, Tailscale y Radmin VPN."));
+            alarm.Foreground = Ui.Hex("#F5B48A");
+            host.Children.Add(Ui.Margin(alarm, 0, 0, 0, 8));
+            host.Children.Add(Ui.Margin(Ui.Button(Say("Скопировать команды исправления", "Copy the fix commands", "Copiar los comandos"),
+                () => Clipboard.SetText(Firewall.FixCommands(exe))), 0, 0, 0, 10));
+        }
+```
+
+- Шаг 3, `Menu.cs`: в строке `SettingsWindow.NoSave = …` добавить `|| args[0] == "--print-firewall"`; после блока `--print-join` добавить:
+
+```csharp
+        // For checks: --print-firewall <file> <program>: writes "blocked" or "clear" for the program, then the fix
+        // commands. Changes nothing.
+        if (args.Length >= 3 && args[0] == "--print-firewall") {
+            File.WriteAllText(args[1], (Firewall.Blocks(args[2]) ? "blocked" : "clear") + "\r\n" + Firewall.FixCommands(args[2]), Encoding.UTF8);
+            return;
+        }
+```
+
+- Шаг 4, три README, конец раздела про игру по сети, по одной фразе на языке файла: «Если друг видит чёрный экран и долгую загрузку, хозяин открывает «Игра по сети»: меню покажет, не блокирует ли игру брандмауэр Windows, и даст команды исправления.» Названия кнопок брать как в этом разделе. Кодировку (BOM) и концы строк CRLF сохранить.
+- Не трогать: запуск игры, установщик, остальные файлы. Правила брандмауэра не менять и PowerShell-команды из этой задачи не запускать.
+- Проверка: собрать меню тем же списком файлов и ключами, что в `files/start.ps1`, во временную папку (вне репозитория), без предупреждений; меню не запускать без `--print-…`/`--screenshot-…`.
+- Готово, когда: csc без ошибок и предупреждений.
+- Итог (20 декабря): сделано. Формулировку «как открыть PowerShell администратором» поправила главная сессия. Сборка без предупреждений; `--print-firewall` на ПК хозяина: основная игра `clear` (правила выключены), копия ИИ-патча `blocked`; адреса разрешающего правила Windows принимает; вид окна проверен по снимку. Команды из кнопки целиком не запускались (запускались такие же, но только с адресами Tailscale).

@@ -104,7 +104,7 @@ Elite class armor x2 (optional, off at first)
    The mechanism (the armor is a damage multiplier in the materials of every map) was tested in
    game; the value x2 has not been played for long yet.
 
-Play with friends (v0.4 only; new, not tested in the game yet)
+Play with friends (v0.4 only; tried with two players over Tailscale)
    One of you is the host, the others connect to the host's address. No server is set up: the
    bot mod does it itself. Each player needs their own bought Battlefield 1 of the same version,
    the bot mod v0.4 and this add-on with the same ticks, weapon and vehicle settings (the window
@@ -116,6 +116,8 @@ Play with friends (v0.4 only; new, not tested in the game yet)
    router: the host's computer then accepts connections from anywhere for a closed program that
    Windows Defender flags (see above). If Windows asks about the firewall, allow the game.
    The AI patch does not work in this mode, so its settings do not apply.
+   If your friend sees a black screen and a long loading, the host opens "Play with friends...": the menu
+   shows whether Windows Firewall blocks the game and gives the fix commands.
 
 AI patch for bots: smarter bots and elite bots (v0.4 only)
    The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.

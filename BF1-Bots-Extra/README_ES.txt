@@ -111,7 +111,7 @@ Armadura de las clases de élite x2 (opcional, desactivado al principio)
    multiplicador de daño en los materiales de cada mapa) se probó en el juego; el valor x2
    todavía no se ha jugado mucho tiempo.
 
-Jugar con amigos (solo v0.4; nuevo, todavía no probado en el juego)
+Jugar con amigos (solo v0.4; probado entre dos jugadores con Tailscale)
    Uno es el anfitrión y los demás se conectan a su dirección. No se crea ningún servidor: lo
    hace el propio mod de bots. Cada jugador necesita su propio Battlefield 1 comprado, de la
    misma versión, el mod de bots v0.4 y este complemento con las mismas casillas y los mismos
@@ -125,6 +125,8 @@ Jugar con amigos (solo v0.4; nuevo, todavía no probado en el juego)
    ordenador del anfitrión aceptaría entonces conexiones de cualquier sitio para un programa
    cerrado que Windows Defender marca (ver arriba). Si Windows pregunta por el cortafuegos,
    permite el juego. El parche de IA no funciona en este modo: sus ajustes no se aplican.
+   Si tu amigo ve una pantalla negra y una carga muy larga, el anfitrión abre "Jugar con amigos...": el menú
+   indica si el cortafuegos de Windows bloquea el juego y da los comandos para arreglarlo.
 
 Parche de IA: bots más listos y bots de élite (solo v0.4)
    El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
