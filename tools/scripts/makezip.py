@@ -15,7 +15,7 @@ names += ['files/frosty/LICENSES.txt', 'files/frosty/FrostyControls.dll', 'files
           'files/frosty/Profiles/BF1SDK.dll', 'files/frosty/ThirdParty/CryptBase.dll', 'files/frosty/ThirdParty/liblz4.so.1.8.0.dll',
           'files/frosty/ThirdParty/Newtonsoft.Json.dll', 'files/frosty/ThirdParty/zlibwapi.dll']
 names += sorted('files/mods/' + f for f in os.listdir(os.path.join(src, 'files', 'mods')) if f.endswith('.fbmod') and f not in ('BF1-Bots-Extra-Weapons.fbmod', 'BF1-Bot-Elite-Deploy.fbmod', 'BF1-Juggernaut.fbmod', 'BF1-Bots-Extra-Vehicles.fbmod',  # built on each PC: from weapons.txt / by the AI patch's own tool / from Juggernaut.cs by install.ps1 / from vehicles.txt by Vehicles.exe
-                                                                           'BF1-SuperTank.fbmod', 'BF1-Behemoth-Start.fbmod', 'BF1-Campaign-Variants.fbmod')  # trials the menu does not offer (SuperTank crashes the game)
+                                                                           'BF1-SuperTank.fbmod', 'BF1-Behemoth-Start.fbmod', 'BF1-Campaign-Variants.fbmod', 'BF1-Medic-RifleGL.fbmod')  # trials the menu does not offer (SuperTank crashes the game)
                                                                    and not any(s in f for s in ('SevenWeapons', 'BF1-SW-', 'ZK383')))  # other people's mods and the ones cut from them: not published
 
 new = out + '.new'

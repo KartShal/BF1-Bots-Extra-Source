@@ -1,6 +1,6 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Versión 1.9. Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
+Versión 2.0. Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
 modo Conquista.
 
 
@@ -117,25 +117,35 @@ Jugar con amigos (solo v0.4; nuevo, todavía no probado en el juego)
    cerrado que Windows Defender marca (ver arriba). Si Windows pregunta por el cortafuegos,
    permite el juego. El parche de IA no funciona en este modo: sus ajustes no se aplican.
 
-Parche de IA para los bots (solo v0.4; la casilla está marcada si el parche está instalado)
-   El parche de la comunidad BF1BOT AI Patch (probado: v0.7.9, github.com/moom1zzziii-glitch/bf1_bot-Optimize)
-   no está en este archivo: descárgalo e instala su parte para un jugador con su propio instalador.
-   El menú muestra entonces la casilla, y JUGAR inicia el juego a través del parche, junto con los
-   mods de este complemento. Sin la marca el juego arranca como antes; 2-play.bat arranca sin el parche.
-   Los ajustes del parche se cambian con el botón "Ajustes del parche IA..." arriba en el menú:
-   número de bots, bots de élite, puntería, médicos y apoyo, daño, clases y prohibiciones, granadas,
-   vehículos, conducta. Pulsa Guardar; se aplica la próxima vez que inicies el juego. El botón
-   necesita el paquete del parche que descargaste (se busca en Descargas o en el Escritorio; si no,
-   el menú pide su carpeta). Los ajustes valen solo para un jugador, no al jugar con amigos.
-   En cada guardado el parche deja una copia de sus
-   ajustes en su carpeta, y la copia tiene tu correo y contraseña de EA: no compartas esa carpeta.
-   El parche no admite al arrancar los puntos, el clima, la reaparición de vehículos
-   ni el salto del calentamiento, así que el menú los escribe en user.cfg en la carpeta del parche
-   ("Quitar mod" los borra). Tras actualizar el juego o el mod de bots, instala el parche otra vez.
-   Probado en el juego: el arranque, los mods de este complemento, puntos x3, niebla densa y guardar
-   desde la ventana de ajustes (no cada ajuste por separado). El parche no tiene voz de bots.
+Parche de IA: bots más listos y bots de élite (solo v0.4)
+   El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
+   archivo. Instala la versión 0.7.9, la probada con este complemento:
+   1. Cierra el juego. Abre https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases/tag/v0.7.9
+      y descarga BF1BOT-AI-Patch-v0.7.9-win-x64.zip.
+   2. Extrae todo el zip en una carpeta nueva en Descargas o en el Escritorio.
+   3. Doble clic en 一键安装.bat ("instalación en un clic"). Su ventana está en chino. Normalmente
+      funciona solo; si pregunta algo, pulsa Intro. Si dice que no tiene permisos, clic derecho en el
+      archivo y "Ejecutar como administrador". Cierra la consola del parche si se abre.
+      (一键卸载还原.bat quita el parche.)
+   4. Abre START.bat de este complemento: la casilla "Parche de IA para los bots" ya aparece marcada.
+   5. Pulsa "Ajustes del parche IA..." arriba, cambia lo que quieras, "Guardar" y luego "JUGAR".
+   En la ventana de ajustes: número de bots, bots de élite (sí o no, clases, cuántos por equipo),
+   puntería, médicos y apoyo, daño, clases y prohibiciones, granadas, vehículos, conducta. Los
+   cambios se aplican la próxima vez que inicies el juego. La ventana busca la carpeta del parche en
+   Descargas o en el Escritorio; si no la encuentra, la pide.
+   Los bots de élite usan el equipo del mapa: no hacen falta mods extra.
+   Los ajustes valen solo para un jugador, no al jugar con amigos.
+   En cada guardado el parche deja una copia de sus ajustes en su carpeta, y la copia tiene tu correo
+   y contraseña de EA: no compartas esa carpeta ni la del juego.
+   JUGAR inicia el juego a través del parche, junto con los mods de este complemento; sin la marca
+   el juego arranca como antes (2-play.bat arranca sin el parche). El menú escribe los puntos, el
+   clima, la reaparición de vehículos y el salto del calentamiento en user.cfg en la carpeta del
+   parche ("Quitar mod" los borra). Tras actualizar el juego o el mod de bots, instala el parche otra vez.
+   Probado en el juego: el arranque, los mods de este complemento, puntos x3, niebla densa, y número
+   de bots, bots de élite y daño desde la ventana de ajustes. No cada ajuste por separado. El parche
+   no tiene voz de bots.
 
-Bots de élite (opcional, requiere el parche IA)
+Bots de élite con el mod de bots v0.3 (en v0.4 mira "Parche de IA" arriba)
    Parte de los bots de cada equipo sale como Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado.
    La casilla solo funciona si el parche IA de la comunidad bf1_bot-Optimize v0.5.21 está
    instalado en la carpeta del juego Y su archivo BF1-Bot-Elite-Deploy.fbmod está en la carpeta

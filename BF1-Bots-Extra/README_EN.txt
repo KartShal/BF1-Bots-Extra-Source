@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-Version 1.9. This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
+Version 2.0. This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -109,24 +109,35 @@ Play with friends (v0.4 only; new, not tested in the game yet)
    Windows Defender flags (see above). If Windows asks about the firewall, allow the game.
    The AI patch does not work in this mode, so its settings do not apply.
 
-AI patch for bots (v0.4 only; the tick is on when the patch is installed)
-   The community patch BF1BOT AI Patch (tested: v0.7.9, github.com/moom1zzziii-glitch/bf1_bot-Optimize)
-   is not in this archive: download it and install its single player part with its own installer.
-   The menu then shows the tick, and PLAY starts the game through the patch, together with the mods
-   of this add-on. Without the tick the game starts as before; 2-play.bat starts without the patch.
-   The patch's settings are changed with the button "AI patch settings..." at the top of the menu:
-   number of bots, elite bots, accuracy, medics and support, damage, classes and bans, grenades,
-   vehicles, behaviour. Press Save; it applies the next time the game starts. The button needs the
-   patch package you downloaded (found in Downloads or on the Desktop, otherwise the menu asks for
-   its folder). The settings act in single player only, not when you play with friends.
-   At every save the patch keeps a copy of its settings in its folder,
-   and the copy holds your EA mail and password: do not share that folder. The patch does not take the score, the weather, the vehicle respawn and the
-   skipped warm-up at start, so the menu writes them to user.cfg in the patch folder ("Remove mod"
+AI patch for bots: smarter bots and elite bots (v0.4 only)
+   The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.
+   Install version 0.7.9, the one tested with this add-on:
+   1. Close the game. Open https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases/tag/v0.7.9
+      and download BF1BOT-AI-Patch-v0.7.9-win-x64.zip.
+   2. Extract the whole zip into a new folder in Downloads or on the Desktop.
+   3. Double-click 一键安装.bat ("one-click install"). Its window is in Chinese. It normally runs by
+      itself; if it asks something, press Enter. If it says it has no permission, right-click the
+      file and choose "Run as administrator". Close the patch's console if it opens.
+      (一键卸载还原.bat removes the patch again.)
+   4. Open START.bat of this add-on: the tick "AI patch for bots" is now shown and on.
+   5. Press "AI patch settings..." at the top, set what you like, "Save", then "PLAY".
+   In the settings window: number of bots, elite bots (on or off, classes, how many per team),
+   accuracy, medics and support, damage, classes and bans, grenades, vehicles, behaviour. Changes
+   apply the next time the game starts. The window finds the patch folder in Downloads or on the
+   Desktop, otherwise it asks for it.
+   Elite bots come with the kits of the map: no extra mods are needed.
+   The settings act in single player only, not when you play with friends.
+   At every save the patch keeps a copy of its settings in its folder, and the copy holds your EA
+   mail and password: do not share that folder or the game folder.
+   PLAY starts the game through the patch, together with the mods of this add-on; without the tick
+   the game starts as before (2-play.bat starts without the patch). The menu writes the score, the
+   weather, the vehicle respawn and the skipped warm-up to user.cfg in the patch folder ("Remove mod"
    takes them out). After an update of the game or the bot mod, install the patch again.
-   Tested in game: the start, the mods of this add-on, score x3, thick fog and saving from the
-   settings window (not every setting one by one). The patch has no bot speech.
+   Tested in game: the start, the mods of this add-on, score x3, thick fog, and number of bots,
+   elite bots and damage from the settings window. Not every setting one by one. The patch has no
+   bot speech.
 
-Elite bots (optional, needs the AI patch)
+Elite bots with bot mod v0.3 (on v0.4 see "AI patch for bots" above)
    Some bots in each team spawn as Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator.
    The tick works only when the community AI patch bf1_bot-Optimize v0.5.21 is installed in
    the game folder AND its file BF1-Bot-Elite-Deploy.fbmod is in this add-on's files\mods
