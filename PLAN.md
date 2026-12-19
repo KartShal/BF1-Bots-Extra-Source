@@ -1343,3 +1343,78 @@ P	<файлы крыльев a;b>	turn=1.5
 ## [x] С2. Инструкции и заметки (главная сессия)
 - README на трёх языках, `docs/NOTES.md`.
 - Итог (19 декабря): сделано, меню собирается без предупреждений, снимки окна и главного меню и `--print-join` проверены. Запуск хозяином и подключение друга **в игре не проверены**.
+
+# Оружие элитных классов у «Джаггернаута» (просьба с GitHub, 19 декабря)
+
+Основное оружие элиты по файлам игры: Часовой — MG 08/15 и Villar-Perosa (у Джаггернаута уже есть), огнемётчик, танкобой (Tankgewehr), инфильтратор (гранатомёт Martini-Henry), налётчик (стальная дубина). Ставим: в первое оружие всё, чего там нет; во второе (после ракетницы) огнемёт, ПТ-ружьё, гранатомёт и Villar-Perosa. Выбор по умолчанию прежний (MG 08/15 и ракетница).
+
+## [x] Дж1. Списки оружия в `Juggernaut.cs`
+- Файл: `BF1-Bots-Extra/files/Juggernaut.cs` (изменить; кодировку, BOM и переводы строк не менять, C# 5, комментарии по-английски).
+- Шаг 1. Сразу после массива `Free` добавить:
+```csharp
+    // The main weapons of the elite classes. The first weapon list of the kit gets those it has not got (the default, the
+    // MG 08/15, stays); the second weapon list gets them after the flare gun, so two of them can be carried at once.
+    static readonly string[] MainWeapons = {
+        "Gameplay/Weapons/FieldKits/VillarPerosa/U_VillarPerosa",
+        "Gameplay/Weapons/FieldKits/Flamethrower/U_FlameThrower",
+        "Gameplay/Weapons/FieldKits/TankGewehr/U_TankGewehr",
+        "Xpack3/Gameplay/Weapons/MartiniGrenadeLauncher/U_MartiniGrenadeLauncher",
+    };
+    // The Trench Raider's main weapon is a club: only in the first weapon list.
+    const string RaiderClub = "Xpack1/Gameplay/Weapons/Gadgets/Melee/SteelClub/U_RoyalClub";
+```
+- Шаг 2. Перед функцией `Kit` (перед её комментарием `// The Juggernaut kit of one side`) добавить:
+```csharp
+    // The stored reference to an item for a list of the kit, and the value that Frosty reads back for it.
+    static uint Item(AssetManager am, Ebx file, string name, out string value) {
+        EbxAssetEntry item = am.GetEbxEntry(name);
+        Need(item != null, name + " not found");
+        Guid itemRoot = Id(am.GetEbx(item).RootObject);
+        value = "ext " + item.Guid + " " + itemRoot;
+        return Ebx.External(file.Import(item.Guid, itemRoot));
+    }
+```
+- Шаг 3. В `Kit`, в цикле `foreach (string[] pair in Free)`, заменить всё от строки `EbxAssetEntry item = am.GetEbxEntry(pair[1]);` до строки `expected["o" + index + ".SelectableUnlocks[1]"] = ...;` включительно (строку `parts.Add(index);` оставить) на:
+```csharp
+            var order = new List<uint> { oldRef };
+            string[] added = pair[0] == Free[2][0] ? new[] { pair[1] }.Concat(MainWeapons).ToArray() : new[] { pair[1] };
+            foreach (string name2 in added) {
+                string value;
+                order.Add(Item(am, file, name2, out value));
+                expected["o" + index + ".SelectableUnlocks[" + (order.Count - 1) + "]"] = value;
+            }
+            file.Replace(array, order.Select(v => BitConverter.GetBytes(v)).ToList());
+            parts.Add(index);
+```
+  (в итоге `parts.Add(index);` должен быть один раз).
+- Шаг 4. После цикла `foreach (int index in parts) { ... }` (он ставит `DefaultSelectionIndex`) и перед комментарием `// The root's id` добавить:
+```csharp
+        // The first weapon list: the elite weapons that it has not got go to its end; the default stays.
+        var main = Enumerable.Range(0, objects.Count).Where(i => objects[i].GetType().Name == "CustomizationUnlockParts" && Convert.ToString(Get(objects[i], "UICategorySid")) == "ID_M_SOLDIER_PRIMARY").ToList();
+        Need(main.Count == 1, source + ": expected one first weapon part, found " + main.Count);
+        int first = main[0];
+        int list = (int)file.ReadU32(FieldPlace(file, starts, first, classes, fields, objects[first], "SelectableUnlocks"));
+        Need(!arrays.Contains(list), source + ": the first weapon list is shared");
+        var have = ((IList)Get(objects[first], "SelectableUnlocks")).Cast<PointerRef>().ToList();
+        List<uint> kept = have.Select(p => Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid))).ToList();
+        List<byte[]> held = file.Elements(list, 4);
+        Need(held.Count == kept.Count && Enumerable.Range(0, kept.Count).All(i => BitConverter.ToUInt32(held[i], 0) == kept[i]), source + ": the stored first weapon list is not the one Frosty reads");
+        var listed = have.Select(p => am.GetEbxEntry(p.External.FileGuid)).Where(e => e != null).Select(e => e.Name).ToList();
+        foreach (string weapon in MainWeapons.Concat(new[] { RaiderClub }).Where(n => !listed.Contains(n, StringComparer.OrdinalIgnoreCase))) {
+            string value;
+            kept.Add(Item(am, file, weapon, out value));
+            expected["o" + first + ".SelectableUnlocks[" + (kept.Count - 1) + "]"] = value;
+        }
+        file.Replace(list, kept.Select(v => BitConverter.GetBytes(v)).ToList());
+```
+- Шаг 5. Тексты в коде: в шапке файла (строки 1–2) дописать после `in its three free slots.` фразу ` Its weapon lists also offer the main weapons of the other elite classes.`; в `ModSettings`: `Version` `1.0` → `1.1`, в `Description` после `and a flare gun` вставить `, offers the weapons of the other elite classes`.
+- Не трогать: защиту (`Prefab`, `Soldier`), списки классов и реестры, `install.ps1`.
+- Проверка (PowerShell, из корня репозитория):
+```powershell
+$run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+& "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$run\Juggernaut.exe" "/r:$run\FrostySdk.dll" "/r:$run\FrostyCore.dll" "/r:$run\FrostyHash.dll" BF1-Bots-Extra\files\Juggernaut.cs
+```
+  Если не хватает ссылок (`/r:`), взять набор `$refs` из `BF1-Bots-Extra/files/install.ps1`. Затем из папки `$run`: `.\Juggernaut.exe . "<игра>" <временная папка>\BF1-Juggernaut.fbmod "<полный путь репозитория>\BF1-Bots-Extra\files\mods\BF1-Bot-Elite-Deploy.fbmod"`.
+  Ожидается 12 строк `<сторона>Juggernaut: ok (N changes)` и `verified BF1-Juggernaut.fbmod: 60 files, text, …`.
+- Готово, когда: сборка без ошибок и есть строка `verified`.
+- Итог (19 декабря): сделано. 12 наборов `ok (21 changes)`, `verified … 60 files`; без базового мода StructDiff лишних типов не находит (с элитными ботами отличия `MpSoldier` идут из их мода); пробная установка `check ok`. Исполнитель переименовал переменную `list` в `weaponList`. **В игре не проверено.**

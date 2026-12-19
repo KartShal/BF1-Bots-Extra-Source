@@ -1,5 +1,5 @@
 ﻿// Builds the Juggernaut mod of the BF1 Bots Extra menu on the player's PC: a new class, a copy of each side's Sentry kit (12 sides), with a medical crate, an ammo crate and a flare gun
-// in its three free slots. It takes 20 times less damage than the Sentry while it holds both crates (MPSoldier_GameplayPrefab, MpSoldier).
+// in its three free slots. Its weapon lists also offer the main weapons of the other elite classes. It takes 20 times less damage than the Sentry while it holds both crates (MPSoldier_GameplayPrefab, MpSoldier).
 // New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
 //   Juggernaut.exe <frostyDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
 // Writes the mod: the 12 new kits, the registries and teams that list a Sentry, and the text. The base mods are read, not changed.
@@ -430,6 +430,17 @@ internal static class Tool {
         new[] { "Gameplay/Weapons/Common/NoSecondaryWeapon", "Gameplay/Gadgets/Scout/FlareGun/U_FlareGun_Elite" },
     };
 
+    // The main weapons of the elite classes. The first weapon list of the kit gets those it has not got (the default, the
+    // MG 08/15, stays); the second weapon list gets them after the flare gun, so two of them can be carried at once.
+    static readonly string[] MainWeapons = {
+        "Gameplay/Weapons/FieldKits/VillarPerosa/U_VillarPerosa",
+        "Gameplay/Weapons/FieldKits/Flamethrower/U_FlameThrower",
+        "Gameplay/Weapons/FieldKits/TankGewehr/U_TankGewehr",
+        "Xpack3/Gameplay/Weapons/MartiniGrenadeLauncher/U_MartiniGrenadeLauncher",
+    };
+    // The Trench Raider's main weapon is a club: only in the first weapon list.
+    const string RaiderClub = "Xpack1/Gameplay/Weapons/Gadgets/Melee/SteelClub/U_RoyalClub";
+
     // A GUID that is the same in every build: the first 16 bytes of MD5 of the text.
     static Guid NewGuid(string text) {
         using (var md5 = System.Security.Cryptography.MD5.Create())
@@ -459,6 +470,15 @@ internal static class Tool {
         if (p.Type != PointerRefType.External) return false;
         EbxAssetEntry e = am.GetEbxEntry(p.External.FileGuid);
         return e != null && e.Name == name;
+    }
+
+    // The stored reference to an item for a list of the kit, and the value that Frosty reads back for it.
+    static uint Item(AssetManager am, Ebx file, string name, out string value) {
+        EbxAssetEntry item = am.GetEbxEntry(name);
+        Need(item != null, name + " not found");
+        Guid itemRoot = Id(am.GetEbx(item).RootObject);
+        value = "ext " + item.Guid + " " + itemRoot;
+        return Ebx.External(file.Import(item.Guid, itemRoot));
     }
 
     // The Juggernaut kit of one side: a copy of the side's Sentry kit in its game bytes, with its own name, ids and file guid,
@@ -536,13 +556,15 @@ internal static class Tool {
             uint oldRef = Ebx.External(file.Import(old.External.FileGuid, old.External.ClassGuid));
             List<byte[]> stored = file.Elements(array, 4);
             Need(stored.Count == 1 && BitConverter.ToUInt32(stored[0], 0) == oldRef, source + ": the stored list of " + pair[0] + " is not the one Frosty reads");
-            EbxAssetEntry item = am.GetEbxEntry(pair[1]);
-            Need(item != null, pair[1] + " not found");
-            Guid itemRoot = Id(am.GetEbx(item).RootObject);
-            uint newRef = Ebx.External(file.Import(item.Guid, itemRoot));
-            file.Replace(array, new List<byte[]> { BitConverter.GetBytes(oldRef), BitConverter.GetBytes(newRef) });
+            var order = new List<uint> { oldRef };
+            string[] added = pair[0] == Free[2][0] ? new[] { pair[1] }.Concat(MainWeapons).ToArray() : new[] { pair[1] };
+            foreach (string name2 in added) {
+                string value;
+                order.Add(Item(am, file, name2, out value));
+                expected["o" + index + ".SelectableUnlocks[" + (order.Count - 1) + "]"] = value;
+            }
+            file.Replace(array, order.Select(v => BitConverter.GetBytes(v)).ToList());
             parts.Add(index);
-            expected["o" + index + ".SelectableUnlocks[1]"] = "ext " + item.Guid + " " + itemRoot;
         }
         foreach (int index in parts) {
             int at = FieldPlace(file, starts, index, classes, fields, objects[index], "DefaultSelectionIndex");
@@ -550,6 +572,24 @@ internal static class Tool {
             file.WriteBytes(at, BitConverter.GetBytes(1));
             expected["o" + index + ".DefaultSelectionIndex"] = "1";
         }
+
+        // The first weapon list: the elite weapons that it has not got go to its end; the default stays.
+        var main = Enumerable.Range(0, objects.Count).Where(i => objects[i].GetType().Name == "CustomizationUnlockParts" && Convert.ToString(Get(objects[i], "UICategorySid")) == "ID_M_SOLDIER_PRIMARY").ToList();
+        Need(main.Count == 1, source + ": expected one first weapon part, found " + main.Count);
+        int first = main[0];
+        int weaponList = (int)file.ReadU32(FieldPlace(file, starts, first, classes, fields, objects[first], "SelectableUnlocks"));
+        Need(!arrays.Contains(weaponList), source + ": the first weapon list is shared");
+        var have = ((IList)Get(objects[first], "SelectableUnlocks")).Cast<PointerRef>().ToList();
+        List<uint> kept = have.Select(p => Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid))).ToList();
+        List<byte[]> held = file.Elements(weaponList, 4);
+        Need(held.Count == kept.Count && Enumerable.Range(0, kept.Count).All(i => BitConverter.ToUInt32(held[i], 0) == kept[i]), source + ": the stored first weapon list is not the one Frosty reads");
+        var listed = have.Select(p => am.GetEbxEntry(p.External.FileGuid)).Where(e => e != null).Select(e => e.Name).ToList();
+        foreach (string weapon in MainWeapons.Concat(new[] { RaiderClub }).Where(n => !listed.Contains(n, StringComparer.OrdinalIgnoreCase))) {
+            string value;
+            kept.Add(Item(am, file, weapon, out value));
+            expected["o" + first + ".SelectableUnlocks[" + (kept.Count - 1) + "]"] = value;
+        }
+        file.Replace(weaponList, kept.Select(v => BitConverter.GetBytes(v)).ToList());
 
         // The root's id (the same 16 bytes in the data) and the file guid get the new values.
         file.ReplaceInData(oldRoot.ToByteArray(), newRoot.ToByteArray());
@@ -1120,8 +1160,8 @@ internal static class Tool {
 
         string path = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "1.0",
-            Description = "A new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun, and takes 20 times less damage than the Sentry." };
+        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "1.1",
+            Description = "A new class, the Juggernaut: a copy of each side's Sentry with a medical crate, an ammo crate and a flare gun, offers the weapons of the other elite classes, and takes 20 times less damage than the Sentry." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);
 

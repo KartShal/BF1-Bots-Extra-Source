@@ -93,6 +93,11 @@ Clase Juggernaut (opcional, desactivado al principio)
    caja médica, caja de munición y pistola de bengalas que pide artillería. Recibe 20 veces menos
    daño que el Centinela mientras lleva las dos cajas. El Centinela normal no cambia. Su nombre
    solo se ve con el juego en ruso. Probado en el juego.
+   Armas de las otras clases de élite (nuevo, sin probar en el juego): el arma principal también
+   puede ser el lanzallamas, el Tankgewehr, el lanzagranadas del Infiltrado o la porra del
+   Asaltante. La segunda arma puede ser la pistola de bengalas (por defecto), Villar-Perosa,
+   lanzallamas, Tankgewehr o lanzagranadas. Como en el juego, el Tankgewehr solo dispara con
+   apoyo (túmbate).
 
 Armadura de las clases de élite x2 (opcional, desactivado al principio)
    Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo,

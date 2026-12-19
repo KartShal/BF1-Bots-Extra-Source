@@ -88,6 +88,10 @@ Juggernaut class (optional, off at first)
    a medical crate, an ammo crate and a flare gun that calls artillery. It takes 20 times less
    damage than the Sentry while it carries both crates. The usual Sentry does not change.
    Its name shows only in the Russian game. Tested in game.
+   Weapons of the other elite classes (new, not tested in game): the first weapon can also be the
+   flamethrower, the Tankgewehr, the Infiltrator's grenade launcher or the Trench Raider's club.
+   The second weapon can be the flare gun (default), Villar-Perosa, flamethrower, Tankgewehr or
+   grenade launcher. As in the game, the Tankgewehr fires only with a support (lie down).
 
 Elite class armor x2 (optional, off at first)
    Elite classes take half of the damage they take in the game (bullets, melee, explosions).
