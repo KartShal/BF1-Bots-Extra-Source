@@ -95,7 +95,7 @@ Juggernaut class (optional, off at first)
      crossbow, AT rocket gun, AT mine, tripwire bomb, limpet charge, dynamite.
    - Melee: the same list as the Assault. Perks: the Assault's.
    As in the game, the Tankgewehr and the AT rocket gun need a support (lie down).
-   Gadgets, melee and perks are new and not tested in game.
+   Tested in game.
 
 Elite class armor x2 (optional, off at first)
    Elite classes take half of the damage they take in the game (bullets, melee, explosions).

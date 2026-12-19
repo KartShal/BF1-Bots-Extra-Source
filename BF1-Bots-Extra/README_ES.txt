@@ -101,7 +101,7 @@ Clase Juggernaut (opcional, desactivado al principio)
      dinamita.
    - Cuerpo a cuerpo: la misma lista que el Asalto. Ventajas: las del Asalto.
    Como en el juego, el Tankgewehr y el cañón antitanque necesitan apoyo (túmbate).
-   Los accesorios, las armas cuerpo a cuerpo y las ventajas son nuevos y no se han probado.
+   Probado en el juego.
 
 Armadura de las clases de élite x2 (opcional, desactivado al principio)
    Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo,
