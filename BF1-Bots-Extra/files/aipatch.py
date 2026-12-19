@@ -1,0 +1,167 @@
+# Помощник меню для настроек ИИ-патча (v0.7.9, Alpha solo).
+# Читает и пишет настройки только через движок самого патча (gui/engine.py).
+# Файлы настроек бот-мода здесь не открываются.
+#
+# Запуск (из папки пакета патча):
+#   gui\runtime\python.exe -I -B -X utf8 aipatch.py <пакет> <игра> get <out>
+#   gui\runtime\python.exe -I -B -X utf8 aipatch.py <пакет> <игра> set <changes> <out>
+#
+# Формат <out>: строки UTF-8, поля через табуляцию.
+#   version\t<версия>
+#   field\t<ключ>\t<тип>\t<min>\t<max>\t<default>\t<value>\t<1|0 доступно>
+#   names\t<имя1>\t<имя2>...
+#   ok\t<записанные файлы>        (для set)
+#   error\t<текст>                (при ошибке, код выхода 1)
+# Формат <changes>: строки "<ключ>\t<значение>", для names: "names\t<имя1>\t<имя2>...".
+# Ключи: mod.<поле>, switch.<имя>, ops.<поле>, names.
+
+import os
+import sys
+from pathlib import Path
+
+DEFAULTS = {"Squad": 0, "AimErrorPercent": 100, "Enable60Hz": 0}
+MOD_BOTS_DEFAULT = 63
+
+
+def _clean(text):
+    return str(text).replace("\t", " ").replace("\r", " ").replace("\n", " ")
+
+
+def _text(value):
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, float):
+        return format(value, "g")
+    return _clean(value)
+
+
+def _write(out, lines):
+    Path(out).write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+
+
+def _load_engine(package):
+    if package not in sys.path:
+        sys.path.insert(0, package)
+    from gui import engine
+    return engine
+
+
+def _rows(engine):
+    """(ключ, тип, min, max, default, раздел, имя) для каждого поля, в порядке окна."""
+    rows = [("mod.bots", "int", 0, 255, MOD_BOTS_DEFAULT, "mod", "bots")]
+    for name, spec in list(engine.MOD_FIELDS.items()) + list(engine.OFFLINE_FIELDS.items()):
+        default = DEFAULTS[name] if name in DEFAULTS else spec.get("initial")
+        rows.append(("mod." + name, spec["type"], spec.get("min"), spec.get("max"), default, "mod", name))
+    for name in engine.BOT_SWITCHES:
+        rows.append(("switch." + name, "bool", None, None, None, "switch", name))
+    for name, spec in engine.OPERATIONS_PARAMETERS.items():
+        rows.append(("ops." + name, spec["type"], spec.get("min"), spec.get("max"), -1, "ops", name))
+    return rows
+
+
+def _get(engine, game, package):
+    data = engine.load_game_config(game, solo=True)
+    caps = data["capabilities"]
+    config = data["config"]
+    mod = config["mod_config"]
+    version = (Path(package) / "VERSION").read_text(encoding="utf-8-sig").strip()
+    lines = ["version\t" + _clean(version)]
+    for key, kind, low, high, default, section, name in _rows(engine):
+        if section == "mod":
+            value = mod.get(name)
+        elif section == "switch":
+            value = mod["bots_switches"].get(name)
+        else:
+            value = config["operations"].get(name)
+        available = caps.get(name, {}).get("available")
+        lines.append("\t".join(["field", key, kind, _text(low), _text(high), _text(default),
+                                _text(value), "1" if available else "0"]))
+    names = config.get("bot_names") or []
+    lines.append("\t".join(["names"] + [_clean(n) for n in names]))
+    return lines
+
+
+def _value(kind, text, key):
+    if kind == "bool":
+        if text == "1":
+            return True
+        if text == "0":
+            return False
+        raise ValueError(f"{key}: нужно 1 или 0")
+    if kind == "int":
+        return int(text)
+    if kind == "float":
+        return float(text)
+    return text
+
+
+def _read_changes(path):
+    entries = []
+    with open(path, encoding="utf-8-sig") as handle:
+        for raw in handle.read().splitlines():
+            if not raw:
+                continue
+            parts = raw.split("\t")
+            if parts[0] == "names":
+                entries.append(("names", [p for p in parts[1:] if p]))
+            elif len(parts) == 2:
+                entries.append((parts[0], parts[1]))
+            else:
+                raise ValueError(f"{parts[0]}: нужна строка ключ и значение")
+    return entries
+
+
+def _set(engine, game, changes_path):
+    rows = {row[0]: row for row in _rows(engine)}
+    names = None
+    mod, switches, ops = {}, {}, {}
+    targets = {"mod": mod, "switch": switches, "ops": ops}
+    for key, text in _read_changes(changes_path):
+        if key == "names":
+            names = text
+            continue
+        row = rows.get(key)
+        if row is None:
+            raise ValueError(f"неизвестный ключ {key}")
+        _, kind, _, _, _, section, name = row
+        targets[section][name] = _value(kind, text, key)
+    config = {}
+    if switches:
+        mod["bots_switches"] = switches
+    if mod:
+        config["mod_config"] = mod
+    if ops:
+        config["operations"] = ops
+    if names is not None:
+        config["bot_names"] = names
+    result = engine.deploy_to_game_dir(config, game, {"alpha_solo": True, "copy_proxy_dll": False,
+                                                      "write_mod_config": True})
+    written = [_clean(item) for item in result["written"]]
+    return ["\t".join(["ok"] + written)]
+
+
+def main(argv):
+    if len(argv) < 4 or argv[2] not in ("get", "set") or len(argv) != (4 if argv[2] == "get" else 5):
+        sys.stderr.write("usage: aipatch.py <пакет> <игра> get <out> | set <changes> <out>\n")
+        return 2
+    package, game, mode, out = argv[0], argv[1], argv[2], argv[-1]
+    try:
+        engine = _load_engine(package)
+        if not os.path.isfile(os.path.join(game, engine.ALPHA_SOLO, engine.SOLO_MARKER)):
+            _write(out, ["error\tAI patch is not installed"])
+            return 1
+        if mode == "get":
+            lines = _get(engine, game, package)
+        else:
+            lines = _set(engine, game, argv[3])
+        _write(out, lines)
+        return 0
+    except Exception as exc:
+        _write(out, ["error\t" + _clean(str(exc) or type(exc).__name__)])
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
