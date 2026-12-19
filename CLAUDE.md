@@ -58,7 +58,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 -Run "$env:U
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\scripts\test-trial.ps1 -Trial behemoth -DryRun
 ```
 
-Меню проверяется сборкой той же строкой `csc`, что в `START.bat`, с выводом во временную папку, без запуска.
+Меню проверяется сборкой с теми же ключами `csc` и списком файлов, что в `files/start.ps1` (его запускает `START.bat`), с выводом во временную папку, без запуска. Окно хода установки: `Menu.exe --screenshot-progress <png> <журнал>`.
 
 Статический разбор (после правок `.ps1` и `.py`; новых предупреждений быть не должно, ошибок уровня Error ноль):
 

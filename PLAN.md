@@ -1492,7 +1492,7 @@ $run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 - Проверка: собрать меню во временную папку строкой `csc` из `START.bat` (в конец списка файлов добавить `"%DIR%\Progress.cs"`; путь вывода заменить на `<scratch>\Menu.exe`) → без ошибок и предупреждений. Сделать журнал `<scratch>\ok.log` (строки `@step Собираю профиль...`, `обычная строка`, `@warn не удалось сжать`, `@done ГОТОВО. Можно играть.`) и `<scratch>\bad.log` (`@step Собираю профиль...`, `строка`, `@error ОШИБКА: Frosty не смог создать ссылки`, `Что делать:`, `  1) ...`), снять `<scratch>\Menu.exe --screenshot-progress <scratch>\ok.png <scratch>\ok.log` и так же `bad.png`. Файлы png появились.
 - Готово, когда: сборка чистая, оба снимка есть (смотрит главная сессия).
 
-## [ ] З3. `START.bat` без консоли, заставка и сборка только при изменениях
+## [x] З3. `START.bat` без консоли, заставка и сборка только при изменениях
 - Файлы: `BF1-Bots-Extra/files/start.ps1` (создать, UTF-8 с BOM), `BF1-Bots-Extra/START.bat` (переписать), `tools/scripts/makezip.py` (добавить `'files/Progress.cs'` и `'files/start.ps1'` в `names`).
 - `start.ps1`:
   - `$files = $PSScriptRoot`, `$work = Join-Path $files 'work'`, `$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"`, создать `$work`, если нет.
@@ -1511,5 +1511,5 @@ $run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 - Проверка: `powershell -NoProfile -ExecutionPolicy Bypass -File BF1-Bots-Extra\files\start.ps1` **не запускать** (он открывает меню). Вместо этого: `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\start.ps1 -Severity Error,Warning` (ошибок нет; предупреждения перечислить в отчёте) и разбор без запуска: `[System.Management.Automation.Language.Parser]::ParseFile(<полный путь start.ps1>, [ref]$null, [ref]$e); $e.Count` → `0`. `python -I -m py_compile tools\scripts\makezip.py` без ошибок.
 - Готово, когда: проверки чистые. Запуск `START.bat` проверяет главная сессия.
 
-## [ ] З4. Проверка целиком (главная сессия)
+## [x] З4. Проверка целиком (главная сессия)
 - Сборка через `START.bat` (заставка, меню открылось), второй запуск без сборки; снимки окна хода работы; `-DryRun` с `-Log`; `test-trial -DryRun`; `CLAUDE.md` (строка про сборку меню) и `docs/NOTES.md`.
