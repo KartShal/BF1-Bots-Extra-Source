@@ -101,11 +101,17 @@ AI patch for bots (v0.4 only; the tick is on when the patch is installed)
    is not in this archive: download it and install its single player part with its own installer.
    The menu then shows the tick, and PLAY starts the game through the patch, together with the mods
    of this add-on. Without the tick the game starts as before; 2-play.bat starts without the patch.
-   The patch's own settings (number of bots, elite bots, difficulty) are changed in its console,
-   which is in Chinese. The patch does not take the score, the weather, the vehicle respawn and the
+   The patch's settings are changed with the button "AI patch settings..." at the top of the menu:
+   number of bots, elite bots, accuracy, medics and support, damage, classes and bans, grenades,
+   vehicles, behaviour. Press Save; it applies the next time the game starts. The button needs the
+   patch package you downloaded (found in Downloads or on the Desktop, otherwise the menu asks for
+   its folder). The settings act in single player only; network play is set up in the patch's
+   console, which is in Chinese. At every save the patch keeps a copy of its settings in its folder,
+   and the copy holds your EA mail and password: do not share that folder. The patch does not take the score, the weather, the vehicle respawn and the
    skipped warm-up at start, so the menu writes them to user.cfg in the patch folder ("Remove mod"
    takes them out). After an update of the game or the bot mod, install the patch again.
-   Tested in game: the start, the mods of this add-on, score x3 and thick fog. The patch has no bot speech.
+   Tested in game: the start, the mods of this add-on, score x3, thick fog and saving from the
+   settings window (not every setting one by one). The patch has no bot speech.
 
 Elite bots (optional, needs the AI patch)
    Some bots in each team spawn as Sentry, Flame Trooper, Tank Hunter, Trench Raider or Infiltrator.

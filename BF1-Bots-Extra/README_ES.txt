@@ -107,12 +107,18 @@ Parche de IA para los bots (solo v0.4; la casilla está marcada si el parche est
    no está en este archivo: descárgalo e instala su parte para un jugador con su propio instalador.
    El menú muestra entonces la casilla, y JUGAR inicia el juego a través del parche, junto con los
    mods de este complemento. Sin la marca el juego arranca como antes; 2-play.bat arranca sin el parche.
-   Los ajustes del parche (número de bots, bots de élite, dificultad) se cambian en su consola, que
-   está en chino. El parche no admite al arrancar los puntos, el clima, la reaparición de vehículos
+   Los ajustes del parche se cambian con el botón "Ajustes del parche IA..." arriba en el menú:
+   número de bots, bots de élite, puntería, médicos y apoyo, daño, clases y prohibiciones, granadas,
+   vehículos, conducta. Pulsa Guardar; se aplica la próxima vez que inicies el juego. El botón
+   necesita el paquete del parche que descargaste (se busca en Descargas o en el Escritorio; si no,
+   el menú pide su carpeta). Los ajustes valen solo para un jugador; el juego en red se configura en
+   la consola del parche, que está en chino. En cada guardado el parche deja una copia de sus
+   ajustes en su carpeta, y la copia tiene tu correo y contraseña de EA: no compartas esa carpeta.
+   El parche no admite al arrancar los puntos, el clima, la reaparición de vehículos
    ni el salto del calentamiento, así que el menú los escribe en user.cfg en la carpeta del parche
    ("Quitar mod" los borra). Tras actualizar el juego o el mod de bots, instala el parche otra vez.
-   Probado en el juego: el arranque, los mods de este complemento, puntos x3 y niebla densa. El parche
-   no tiene voz de bots.
+   Probado en el juego: el arranque, los mods de este complemento, puntos x3, niebla densa y guardar
+   desde la ventana de ajustes (no cada ajuste por separado). El parche no tiene voz de bots.
 
 Bots de élite (opcional, requiere el parche IA)
    Parte de los bots de cada equipo sale como Centinela, Lanzallamas, Cazatanques, Asaltante o Infiltrado.
