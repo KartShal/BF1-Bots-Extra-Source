@@ -5,8 +5,8 @@ Version 1.9. This is a test release: tried on one computer, on the Sinai Desert 
 
 !!! READ THIS FIRST !!!
 
-1. ONLY for offline play with bots. Do not use it in official online matches: your account
-   can be banned. Press "Remove mod" before you play online.
+1. For bots alone or with friends by a direct address ("Play with friends" below). Do not use
+   it on official EA servers: your account can be banned. Press "Remove mod" before you play there.
 
 2. The game and the bot mod are NOT included. This is only an add-on.
 
@@ -96,6 +96,19 @@ Elite class armor x2 (optional, off at first)
    The mechanism (the armor is a damage multiplier in the materials of every map) was tested in
    game; the value x2 has not been played for long yet.
 
+Play with friends (v0.4 only; new, not tested in the game yet)
+   One of you is the host, the others connect to the host's address. No server is set up: the
+   bot mod does it itself. Each player needs their own bought Battlefield 1 of the same version,
+   the bot mod v0.4 and this add-on with the same ticks, weapon and vehicle settings (the window
+   shows the name of the mod set: it must be the same, then press "Install").
+   Host: "Play with friends..." at the bottom of the menu, copy your address, "Start as host",
+   then enter a map as usual.
+   Friend: "Play with friends...", type the address, "Connect", after the host is in the map.
+   Use your home network or a virtual one (Radmin VPN, ZeroTier). Do not open a port on your
+   router: the host's computer then accepts connections from anywhere for a closed program that
+   Windows Defender flags (see above). If Windows asks about the firewall, allow the game.
+   The AI patch does not work in this mode, so its settings do not apply.
+
 AI patch for bots (v0.4 only; the tick is on when the patch is installed)
    The community patch BF1BOT AI Patch (tested: v0.7.9, github.com/moom1zzziii-glitch/bf1_bot-Optimize)
    is not in this archive: download it and install its single player part with its own installer.
@@ -105,8 +118,8 @@ AI patch for bots (v0.4 only; the tick is on when the patch is installed)
    number of bots, elite bots, accuracy, medics and support, damage, classes and bans, grenades,
    vehicles, behaviour. Press Save; it applies the next time the game starts. The button needs the
    patch package you downloaded (found in Downloads or on the Desktop, otherwise the menu asks for
-   its folder). The settings act in single player only; network play is set up in the patch's
-   console, which is in Chinese. At every save the patch keeps a copy of its settings in its folder,
+   its folder). The settings act in single player only, not when you play with friends.
+   At every save the patch keeps a copy of its settings in its folder,
    and the copy holds your EA mail and password: do not share that folder. The patch does not take the score, the weather, the vehicle respawn and the
    skipped warm-up at start, so the menu writes them to user.cfg in the patch folder ("Remove mod"
    takes them out). After an update of the game or the bot mod, install the patch again.

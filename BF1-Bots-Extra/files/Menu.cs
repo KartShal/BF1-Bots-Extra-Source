@@ -30,11 +30,20 @@ internal static class Program {
         // The program is built into files\work; the add-on lives one level above.
         string files = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         // Pictures of windows must not change the player's saved choices.
-        SettingsWindow.NoSave = args.Length >= 2 && (args[0].StartsWith("--screenshot") || args[0] == "--print-start");
+        SettingsWindow.NoSave = args.Length >= 2 && (args[0].StartsWith("--screenshot") || args[0] == "--print-start" || args[0] == "--print-join");
         SettingsWindow menu = new SettingsWindow(files);
         // For checks: writes the file, folder and arguments that PLAY would use now (three lines), and exits. Starts nothing.
         if (args.Length >= 2 && args[0] == "--print-start") {
             File.WriteAllLines(args[1], menu.PreviewStart(), Encoding.UTF8);
+            return;
+        }
+        // For checks: --print-join <file> <address>: writes the friend's address (or "rejected"), then, for an address, the
+        // file, folder and arguments of the friend's start (three lines). Starts nothing.
+        if (args.Length >= 3 && args[0] == "--print-join") {
+            string address = Friends.Address(args[2]);
+            List<string> lines = new List<string> { address ?? "rejected" };
+            if (address != null) lines.AddRange(menu.PreviewJoin(address));
+            File.WriteAllLines(args[1], lines.ToArray(), Encoding.UTF8);
             return;
         }
         // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab] [--area=WxH] [--size=WxH]
@@ -52,6 +61,7 @@ internal static class Program {
                 if (args.Length > 2) vehicles.ShowTab(int.Parse(args[2]));
                 shot = vehicles;
             }
+            if (args[0] == "--screenshot-network") shot = new NetworkWindow(menu, 0);
             if (args[0] == "--screenshot-aipatch") {
                 AiPatchWindow aiPatch = new AiPatchWindow(files, menu.AiPackage(), menu.GameFolder, 0);
                 if (args.Length > 2) aiPatch.ShowTab(int.Parse(args[2]));
@@ -81,7 +91,7 @@ internal sealed class SettingsWindow : DarkWindow {
     TextBox game;
     Border statusBox;
     TextBlock status, weaponsNote, vehiclesNote;
-    Button behaviour, aiSettings;
+    Button behaviour, aiSettings, network;
 
     // Russian, English, Spanish.
     static string[] T(string ru, string en, string es) { return new[] { ru, en, es }; }
@@ -134,7 +144,7 @@ internal sealed class SettingsWindow : DarkWindow {
     void Build() {
         translate.Add(() => {
             Heading = Say(T("Настройки игры с ботами", "Bot game settings", "Ajustes de la partida con bots"));
-            Subtitle("● " + Say(T("Только для игры с ботами без сети", "Only for offline play with bots", "Solo para jugar sin conexión contra bots")), Ui.Warn);
+            Subtitle("● " + Say(T("Боты без сети или с друзьями. Не для серверов EA", "Bots offline or with friends. Not for EA servers", "Bots sin conexión o con amigos. No para servidores de EA")), Ui.Warn);
         });
 
         // Header: bot behaviour (only with the AI patch), servers, language.
@@ -312,11 +322,13 @@ internal sealed class SettingsWindow : DarkWindow {
         actions.Children.Add(Ui.At(play, 1));
         actions.Children.Add(Ui.At(remove, 2));
 
-        Grid more = Ui.Columns(1, 1, 1);
+        Grid more = Ui.Columns(1, 1, 1, 1);
         more.Margin = new Thickness(12, 0, 12, 14);
         more.Children.Add(Ui.At(Press(T("Настроить ботов", "Bot settings", "Ajustes de bots"), Bots), 0));
         more.Children.Add(Ui.At(Press(T("Включить всё", "Turn all on", "Activar todo"), () => Everything(true)), 1));
         more.Children.Add(Ui.At(Press(T("Как в игре", "Original game", "Como el juego"), () => Everything(false)), 2));
+        network = Press(T("Игра по сети…", "Play with friends…", "Jugar con amigos…"), Network);
+        more.Children.Add(Ui.At(network, 3));
 
         Body = new GrowStack { Width = 780 }.Add(row1, true).Add(row2, true).Add(folders).Add(statusBox).Add(actions).Add(more);
     }
@@ -390,6 +402,7 @@ internal sealed class SettingsWindow : DarkWindow {
         // The AI patch tick is shown only when its folder is there.
         aipatch.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
         aiSettings.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
+        network.Visibility = NewBotMod(game.Text) ? Visibility.Visible : Visibility.Collapsed;
         // Seven new weapons are hidden without their files in files\mods.
         seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
         WeaponSettings chosen = WeaponSettings.Load(files);
@@ -696,6 +709,39 @@ internal sealed class SettingsWindow : DarkWindow {
         Options options = CurrentOptions();
         options.ApplyPatch(game.Text);
         Start(options.LaunchArguments(Pack));
+    }
+
+    // The network game window. Its address box remembers the friend's address (key friend in menu.ini).
+    void Network() {
+        if (!GameOk()) return;
+        NetworkWindow window = new NetworkWindow(this, language) { Owner = this };
+        window.ShowDialog();
+    }
+
+    internal string FriendAddress { get { return Read("friend", ""); } }
+
+    internal void SaveFriend(string text) {
+        saved["friend"] = text;
+        Save();
+    }
+
+    // What the friend's start would use now, for checks: the file, the folder and the arguments. Nothing is started.
+    internal string[] PreviewJoin(string address) { return LaunchTarget(Friends.JoinArguments(CurrentOptions().LaunchArguments(Pack), address), false); }
+
+    // Starts the game for a network game with the same checks as PLAY. address = the host's address, null = this PC is the host.
+    // Always the bot mod's own exe: no AI patch, no user.cfg, no CryptBase.dll, no BF1BOT_ALPHA_SOLO.
+    internal void StartNetwork(string address, Window owner) {
+        if (!GameOk() || !GameClosed()) return;
+        if (!Installed) {
+            Message(owner, T("Сначала нажмите «Установить».", "Press Install first.", "Pulsa primero Instalar."));
+            return;
+        }
+        Options options = CurrentOptions();
+        options.ApplyPatch(game.Text);
+        string arguments = options.LaunchArguments(Pack);
+        if (address != null) arguments = Friends.JoinArguments(arguments, address);
+        string[] target = LaunchTarget(arguments, false);
+        Process.Start(new ProcessStartInfo(target[0], target[2]) { WorkingDirectory = target[1], UseShellExecute = false });
     }
 
     bool Built(string pack) {

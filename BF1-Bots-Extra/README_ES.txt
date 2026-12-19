@@ -6,8 +6,8 @@ modo Conquista.
 
 !!! LEE ESTO PRIMERO !!!
 
-1. SOLO para jugar sin conexión contra bots. No lo uses en partidas oficiales en línea:
-   pueden bloquear tu cuenta. Pulsa "Quitar mod" antes de jugar en línea.
+1. Para jugar contra bots solo o con amigos por dirección directa ("Jugar con amigos" abajo).
+   No lo uses en servidores oficiales de EA: pueden bloquear tu cuenta. Pulsa "Quitar mod" antes.
 
 2. NO incluye el juego ni el mod de bots. Es solo un complemento.
 
@@ -102,6 +102,21 @@ Armadura de las clases de élite x2 (opcional, desactivado al principio)
    multiplicador de daño en los materiales de cada mapa) se probó en el juego; el valor x2
    todavía no se ha jugado mucho tiempo.
 
+Jugar con amigos (solo v0.4; nuevo, todavía no probado en el juego)
+   Uno es el anfitrión y los demás se conectan a su dirección. No se crea ningún servidor: lo
+   hace el propio mod de bots. Cada jugador necesita su propio Battlefield 1 comprado, de la
+   misma versión, el mod de bots v0.4 y este complemento con las mismas casillas y los mismos
+   ajustes de armas y vehículos (la ventana muestra el nombre del conjunto de mods: debe ser el
+   mismo; después pulsa "Instalar").
+   Anfitrión: "Jugar con amigos..." abajo en el menú, copia tu dirección, "Iniciar como
+   anfitrión" y entra en un mapa como siempre.
+   Amigo: "Jugar con amigos...", escribe la dirección, "Conectar", cuando el anfitrión ya esté
+   en el mapa.
+   Usa tu red de casa o una virtual (Radmin VPN, ZeroTier). No abras un puerto en el router: el
+   ordenador del anfitrión aceptaría entonces conexiones de cualquier sitio para un programa
+   cerrado que Windows Defender marca (ver arriba). Si Windows pregunta por el cortafuegos,
+   permite el juego. El parche de IA no funciona en este modo: sus ajustes no se aplican.
+
 Parche de IA para los bots (solo v0.4; la casilla está marcada si el parche está instalado)
    El parche de la comunidad BF1BOT AI Patch (probado: v0.7.9, github.com/moom1zzziii-glitch/bf1_bot-Optimize)
    no está en este archivo: descárgalo e instala su parte para un jugador con su propio instalador.
@@ -111,8 +126,8 @@ Parche de IA para los bots (solo v0.4; la casilla está marcada si el parche est
    número de bots, bots de élite, puntería, médicos y apoyo, daño, clases y prohibiciones, granadas,
    vehículos, conducta. Pulsa Guardar; se aplica la próxima vez que inicies el juego. El botón
    necesita el paquete del parche que descargaste (se busca en Descargas o en el Escritorio; si no,
-   el menú pide su carpeta). Los ajustes valen solo para un jugador; el juego en red se configura en
-   la consola del parche, que está en chino. En cada guardado el parche deja una copia de sus
+   el menú pide su carpeta). Los ajustes valen solo para un jugador, no al jugar con amigos.
+   En cada guardado el parche deja una copia de sus
    ajustes en su carpeta, y la copia tiene tu correo y contraseña de EA: no compartas esa carpeta.
    El parche no admite al arrancar los puntos, el clima, la reaparición de vehículos
    ni el salto del calentamiento, así que el menú los escribe en user.cfg en la carpeta del parche
