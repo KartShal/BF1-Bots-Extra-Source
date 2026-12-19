@@ -75,7 +75,7 @@ internal sealed class SettingsWindow : DarkWindow {
     CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, seven, quick, aipatch;
     TextBox game;
     Border statusBox;
-    TextBlock status, weaponsNote, vehiclesNote;
+    TextBlock status, weaponsNote, vehiclesNote, patchNote;
     Button behaviour;
 
     // Russian, English, Spanish.
@@ -245,6 +245,9 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится отдельно его установщиком, настройки самого патча меняются в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
             "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed separately with its own installer; its settings are changed in its console. It has no bot speech. Without the tick the game starts as before.",
             "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala aparte con su instalador; sus ajustes se cambian en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
+        patchNote = Caption(Ui.Note(""), T("С патчем не действуют очки, погода и быстрое возрождение техники: он их не принимает.",
+            "With the patch the score, the weather and the fast vehicle respawn do not work: it does not take them.",
+            "Con el parche no funcionan los puntos, el clima ni la reaparición rápida de vehículos: no los admite."));
         score = new ScorePicker(130) { Margin = new Thickness(0, 8, 0, 0), Value = Read("score", "1") };
         translate.Add(() => score.SetLanguage(language));
         score.Changed += Changed;
@@ -274,7 +277,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
             "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
             "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, respawnRow, score, weatherRow));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, patchNote, respawnRow, score, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -382,6 +385,8 @@ internal sealed class SettingsWindow : DarkWindow {
         eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
         // The AI patch tick is shown only when its folder is there.
         aipatch.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
+        patchNote.Visibility = UsesAiPatch ? Visibility.Visible : Visibility.Collapsed;
+        score.IsEnabled = weather.IsEnabled = !UsesAiPatch;
         // Seven new weapons are hidden without their files in files\mods.
         seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
         WeaponSettings chosen = WeaponSettings.Load(files);
@@ -570,9 +575,17 @@ internal sealed class SettingsWindow : DarkWindow {
     // The AI patch is used when its tick is on and its folder is there.
     internal bool UsesAiPatch { get { return HasAlphaPatch(game.Text) && Ui.On(aipatch); } }
 
+    // The AI patch starts only with arguments it knows: its dinput8.dll rejects the whole start otherwise (the log says
+    // "stage=rejected"), the bot mod is not loaded and the game asks for the EA App. Everything else is left out.
+    static readonly string[] PatchArguments = { "-dataPath", "-Server.SoldierRespawnTimeScale", "-SyncedGame.ManDownTimeModifier" };
+    internal static string PatchOnly(string arguments) {
+        return string.Join(" ", Regex.Matches(arguments, "(-\\S+)\\s+(\"[^\"]*\"|\\S+)").Cast<Match>()
+            .Where(m => PatchArguments.Contains(m.Groups[1].Value)).Select(m => m.Value).ToArray());
+    }
+
     // What is started: the file, its folder and the arguments. The game's own exe, or the AI patch's exe when patch is true.
     internal string[] LaunchTarget(string arguments, bool patch) {
-        if (patch) return new[] { Path.Combine(PatchFolder(game.Text), "bf1_no_drm.exe"), PatchFolder(game.Text), arguments };
+        if (patch) return new[] { Path.Combine(PatchFolder(game.Text), "bf1_no_drm.exe"), PatchFolder(game.Text), PatchOnly(arguments) };
         return new[] { Path.Combine(game.Text, GameExe(game.Text)), game.Text, arguments };
     }
 
