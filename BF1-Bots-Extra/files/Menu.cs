@@ -30,8 +30,13 @@ internal static class Program {
         // The program is built into files\work; the add-on lives one level above.
         string files = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         // Pictures of windows must not change the player's saved choices.
-        SettingsWindow.NoSave = args.Length >= 2 && args[0].StartsWith("--screenshot");
+        SettingsWindow.NoSave = args.Length >= 2 && (args[0].StartsWith("--screenshot") || args[0] == "--print-start");
         SettingsWindow menu = new SettingsWindow(files);
+        // For checks: writes the file, folder and arguments that PLAY would use now (three lines), and exits. Starts nothing.
+        if (args.Length >= 2 && args[0] == "--print-start") {
+            File.WriteAllLines(args[1], menu.PreviewStart(), Encoding.UTF8);
+            return;
+        }
         // Pictures of the windows, for checks: --screenshot[-weapons|-servers|-behaviour] <png> [tab] [--area=WxH] [--size=WxH]
         if (args.Length >= 2 && args[0].StartsWith("--screenshot")) {
             Window shot = menu;
@@ -67,7 +72,7 @@ internal sealed class SettingsWindow : DarkWindow {
 
     ComboBox languages, sinai, weather, respawn;
     ScorePicker score;
-    CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, seven, quick;
+    CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, seven, quick, aipatch;
     TextBox game;
     Border statusBox;
     TextBlock status, weaponsNote, vehiclesNote;
@@ -236,6 +241,10 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(quick, T("После последнего очка экран итогов появляется через 8 секунд, а не через 33: следующий матч начинается на 25 секунд раньше. Сам экран итогов бот-мод держит около 45 секунд, это не меняется. Для всех карт и режимов, нужна установка.",
             "After the last point the results screen comes up in 8 seconds instead of 33, so the next match starts 25 seconds sooner. The bot mod keeps the results screen itself for about 45 seconds, that stays. Every map and mode; needs Install.",
             "Tras el último punto la pantalla de resultados aparece en 8 segundos en vez de 33: la siguiente partida empieza 25 segundos antes. El mod de bots mantiene esa pantalla unos 45 segundos, eso no cambia. Todos los mapas y modos; hay que instalar."));
+        aipatch = Check("aipatch", true, T("ИИ-патч для ботов", "AI patch for bots", "Parche de IA para los bots"));
+        Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится отдельно его установщиком, настройки самого патча меняются в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
+            "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed separately with its own installer; its settings are changed in its console. It has no bot speech. Without the tick the game starts as before.",
+            "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala aparte con su instalador; sus ajustes se cambian en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
         score = new ScorePicker(130) { Margin = new Thickness(0, 8, 0, 0), Value = Read("score", "1") };
         translate.Add(() => score.SetLanguage(language));
         score.Changed += Changed;
@@ -265,7 +274,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
             "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
             "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, respawnRow, score, weatherRow));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, respawnRow, score, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -371,6 +380,8 @@ internal sealed class SettingsWindow : DarkWindow {
         eliteBots.Visibility = NewBotMod(game.Text) ? Visibility.Collapsed : Visibility.Visible;
         // Without the patch the tick can only be switched off.
         eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
+        // The AI patch tick is shown only when its folder is there.
+        aipatch.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
         // Seven new weapons are hidden without their files in files\mods.
         seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
         WeaponSettings chosen = WeaponSettings.Load(files);
@@ -404,6 +415,7 @@ internal sealed class SettingsWindow : DarkWindow {
         saved["ammo"] = YN(ammo); saved["sinai"] = Sinai; saved["cooldown"] = YN(cooldown);
         saved["kits"] = YN(kits); saved["respawn"] = Respawn; saved["elite"] = YN(eliteDeploy); saved["armor"] = YN(eliteArmor);
         saved["ebots"] = YN(eliteBots); saved["c96"] = YN(custom); saved["quick"] = YN(quick); saved["jugg"] = YN(juggernaut); saved["seven"] = YN(seven);
+        saved["aipatch"] = YN(aipatch);
         foreach (string old in new[] { "tanks", "planes", "cavalry", "limit" }) saved.Remove(old);
         saved["score"] = Score;
         saved["weather"] = Weather;
@@ -458,6 +470,30 @@ internal sealed class SettingsWindow : DarkWindow {
     internal static bool HasBotMod(string game) { return File.Exists(Path.Combine(game, "bf1_no_drm.exe")) || File.Exists(Path.Combine(game, "BF1OFFLINE.exe")); }
     // The AI patch (v0.3). Its bf1bot.dll and bf1bot_tweaks.ini are left next to the v0.4 files, so they count only without bf1_no_drm.exe.
     internal static bool HasAiPatch(string game) { return !NewBotMod(game) && File.Exists(Path.Combine(game, "bf1bot.dll")); }
+    // The AI patch for v0.4 (BF1BOT_Alpha_Solo) lives in its own folder inside the game folder.
+    internal static string PatchFolder(string game) { return Path.Combine(game, "BF1BOT_Alpha_Solo"); }
+    internal static bool HasAlphaPatch(string game) {
+        if (!NewBotMod(game)) return false;
+        string patch = PatchFolder(game);
+        return File.Exists(Path.Combine(patch, ".bf1bot-alpha-solo")) && File.Exists(Path.Combine(patch, "bf1_no_drm.exe"))
+            && File.Exists(Path.Combine(patch, "dinput8.dll")) && File.Exists(Path.Combine(patch, "bf1bot.dll"));
+    }
+    // True when the game or the bot mod changed after the AI patch was installed (its copies no longer match), or a file is missing.
+    static bool PatchOutdated(string game) {
+        string patch = PatchFolder(game);
+        try {
+            foreach (string name in new[] { "bf1_no_drm.exe", "navigation.bf1pack" }) {
+                FileInfo a = new FileInfo(Path.Combine(game, name));
+                FileInfo b = new FileInfo(Path.Combine(patch, name));
+                if (!a.Exists || !b.Exists) return true;
+                if (a.Length != b.Length || a.LastWriteTimeUtc != b.LastWriteTimeUtc) return true;
+            }
+            byte[] dinput = File.ReadAllBytes(Path.Combine(game, "dinput8.dll"));
+            return !dinput.SequenceEqual(File.ReadAllBytes(Path.Combine(patch, "bf1bot.dll")));
+        }
+        catch (IOException) { return true; }
+        catch (UnauthorizedAccessException) { return true; }
+    }
 
     // The game build from version.json, "" if unknown.
     string GameBuild() {
@@ -531,9 +567,57 @@ internal sealed class SettingsWindow : DarkWindow {
         Changed();
     }
 
+    // The AI patch is used when its tick is on and its folder is there.
+    internal bool UsesAiPatch { get { return HasAlphaPatch(game.Text) && Ui.On(aipatch); } }
+
+    // What is started: the file, its folder and the arguments. The game's own exe, or the AI patch's exe when patch is true.
+    internal string[] LaunchTarget(string arguments, bool patch) {
+        if (patch) return new[] { Path.Combine(PatchFolder(game.Text), "bf1_no_drm.exe"), PatchFolder(game.Text), arguments };
+        return new[] { Path.Combine(game.Text, GameExe(game.Text)), game.Text, arguments };
+    }
+
+    // What PLAY would start now, for checks: nothing is copied or started.
+    internal string[] PreviewStart() { return LaunchTarget(CurrentOptions().LaunchArguments(Pack), UsesAiPatch); }
+
+    // A start with -dataPath needs the game's CryptBase.dll next to the patch and the patch's own ModData folder.
+    bool PrepareAiPatch() {
+        string patch = PatchFolder(game.Text);
+        try {
+            FileInfo from = new FileInfo(Path.Combine(game.Text, "CryptBase.dll"));
+            FileInfo to = new FileInfo(Path.Combine(patch, "CryptBase.dll"));
+            if (!to.Exists || from.Length != to.Length || from.LastWriteTimeUtc != to.LastWriteTimeUtc) File.Copy(from.FullName, to.FullName, true);
+            if (!Directory.Exists(Path.Combine(patch, "ModData"))) {
+                Message(this, T("ИИ-патч не видит папку модов. Поставьте патч заново его установщиком.", "The AI patch cannot see the mods folder. Install the patch again with its installer.", "El parche de IA no ve la carpeta de mods. Instala el parche otra vez con su instalador."));
+                return false;
+            }
+        }
+        catch (IOException e) { return CopyFailed(e.Message); }
+        catch (UnauthorizedAccessException e) { return CopyFailed(e.Message); }
+        return true;
+    }
+
+    bool CopyFailed(string why) {
+        Message(this, T("Не получилось положить CryptBase.dll в папку ИИ-патча. Без него моды там не включатся.\n\n" + why,
+            "Could not put CryptBase.dll into the AI patch folder. Without it the mods do not load there.\n\n" + why,
+            "No se pudo copiar CryptBase.dll a la carpeta del parche de IA. Sin él los mods no se cargan allí.\n\n" + why));
+        return false;
+    }
+
     void Start(string arguments) {
-        Process.Start(new ProcessStartInfo(Path.Combine(game.Text, GameExe(game.Text)), arguments) { WorkingDirectory = game.Text, UseShellExecute = false });
-        StartWatchdog();
+        bool patch = UsesAiPatch;
+        if (patch && PatchOutdated(game.Text)) {
+            if (!Dialog.Show(this, Say(T("Файлы игры или бот-мода изменились после установки ИИ-патча. Поставьте патч заново его установщиком. Запустить сейчас без патча?",
+                "The game or bot mod files changed after the AI patch was installed. Install the patch again with its installer. Start now without the patch?",
+                "Los archivos del juego o del mod de bots cambiaron después de instalar el parche de IA. Instala el parche otra vez con su instalador. ¿Iniciar ahora sin el parche?")), "BF1 Bots Extra", DialogKind.YesNo)) return;
+            patch = false;
+        }
+        if (patch && arguments.Contains("-dataPath") && !PrepareAiPatch()) return;
+        string[] target = LaunchTarget(arguments, patch);
+        ProcessStartInfo start = new ProcessStartInfo(target[0], target[2]) { WorkingDirectory = target[1], UseShellExecute = false };
+        if (patch) start.EnvironmentVariables["BF1BOT_ALPHA_SOLO"] = "1";
+        Process.Start(start);
+        // The watchdog reads the bot mod's log, which the AI patch start does not use.
+        if (!patch) StartWatchdog();
     }
 
     // Closes the game when it freezes on the way to the main menu (see watchdog.ps1). It only reads the bot mod's log.

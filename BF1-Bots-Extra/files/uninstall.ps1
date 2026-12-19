@@ -52,6 +52,11 @@ if ($Only) {
 if ((Test-Path -LiteralPath "$Game\ModData") -and -not (Get-ChildItem -LiteralPath "$Game\ModData" -Force)) { cmd /c "rmdir `"$Game\ModData`"" }
 
 $crypt = "$Game\CryptBase.dll"
+# The menu puts the same file next to the AI patch so that the mods load there: the copy goes too.
+$patchCrypt = "$Game\BF1BOT_Alpha_Solo\CryptBase.dll"
+if ((Test-Path -LiteralPath $patchCrypt) -and (Test-Path -LiteralPath $crypt) -and ((Get-FileHash -LiteralPath $patchCrypt).Hash -eq (Get-FileHash -LiteralPath $crypt).Hash)) {
+    Remove-Item -LiteralPath $patchCrypt -Force
+}
 if ($settings -and $settings.addedCryptBase -and (Test-Path -LiteralPath $crypt) -and ((Get-FileHash -LiteralPath $crypt).Hash -eq $settings.cryptHash)) {
     Remove-Item -LiteralPath $crypt -Force
 }
