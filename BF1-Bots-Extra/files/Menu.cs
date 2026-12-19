@@ -75,7 +75,7 @@ internal sealed class SettingsWindow : DarkWindow {
     CheckBox ammo, cooldown, kits, eliteDeploy, juggernaut, eliteArmor, eliteBots, custom, seven, quick, aipatch;
     TextBox game;
     Border statusBox;
-    TextBlock status, weaponsNote, vehiclesNote, patchNote;
+    TextBlock status, weaponsNote, vehiclesNote;
     Button behaviour;
 
     // Russian, English, Spanish.
@@ -245,9 +245,6 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится отдельно его установщиком, настройки самого патча меняются в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
             "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed separately with its own installer; its settings are changed in its console. It has no bot speech. Without the tick the game starts as before.",
             "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala aparte con su instalador; sus ajustes se cambian en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
-        patchNote = Caption(Ui.Note(""), T("С патчем не действуют очки, погода и быстрое возрождение техники: он их не принимает.",
-            "With the patch the score, the weather and the fast vehicle respawn do not work: it does not take them.",
-            "Con el parche no funcionan los puntos, el clima ni la reaparición rápida de vehículos: no los admite."));
         score = new ScorePicker(130) { Margin = new Thickness(0, 8, 0, 0), Value = Read("score", "1") };
         translate.Add(() => score.SetLanguage(language));
         score.Changed += Changed;
@@ -277,7 +274,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
             "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
             "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, patchNote, respawnRow, score, weatherRow));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, respawnRow, score, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -385,8 +382,6 @@ internal sealed class SettingsWindow : DarkWindow {
         eliteBots.IsEnabled = EliteBotsReady || Ui.On(eliteBots);
         // The AI patch tick is shown only when its folder is there.
         aipatch.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
-        patchNote.Visibility = UsesAiPatch ? Visibility.Visible : Visibility.Collapsed;
-        score.IsEnabled = weather.IsEnabled = !UsesAiPatch;
         // Seven new weapons are hidden without their files in files\mods.
         seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
         WeaponSettings chosen = WeaponSettings.Load(files);
@@ -583,6 +578,20 @@ internal sealed class SettingsWindow : DarkWindow {
             .Where(m => PatchArguments.Contains(m.Groups[1].Value)).Select(m => m.Value).ToArray());
     }
 
+    // The patch ignores these start arguments, so they are written to its user.cfg instead (lines "Key value").
+    static readonly string[] CfgKeys = { "Server.VehicleRespawnTimeScale", "Game.DisablePreRound", "GameSettings.DisablePreRound", "SyncedBFSettings.TicketCountScale", "SyncedBFSettings.WeatherSequencerState" };
+    internal static string[] UserCfg(string arguments, string[] existing) {
+        List<string> lines = existing.Where(line => {
+            string[] words = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            return words.Length > 0 && !CfgKeys.Contains(words[0], StringComparer.OrdinalIgnoreCase);
+        }).ToList();
+        foreach (Match m in Regex.Matches(arguments, "(-\\S+)\\s+(\"[^\"]*\"|\\S+)")) {
+            string key = m.Groups[1].Value.Substring(1);
+            if (CfgKeys.Contains(key, StringComparer.OrdinalIgnoreCase)) lines.Add(key + " " + m.Groups[2].Value);
+        }
+        return lines.ToArray();
+    }
+
     // What is started: the file, its folder and the arguments. The game's own exe, or the AI patch's exe when patch is true.
     internal string[] LaunchTarget(string arguments, bool patch) {
         if (patch) return new[] { Path.Combine(PatchFolder(game.Text), "bf1_no_drm.exe"), PatchFolder(game.Text), PatchOnly(arguments) };
@@ -616,6 +625,29 @@ internal sealed class SettingsWindow : DarkWindow {
         return false;
     }
 
+    // Writes the settings the patch takes from user.cfg in its folder; the file is removed when nothing is left for it.
+    bool WritePatchSettings(string arguments) {
+        string path = Path.Combine(PatchFolder(game.Text), "user.cfg");
+        try {
+            string[] existing = File.Exists(path) ? File.ReadAllLines(path) : new string[0];
+            string[] lines = UserCfg(arguments, existing);
+            if (lines.Length == 0) {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            else File.WriteAllLines(path, lines, new UTF8Encoding(false));
+        }
+        catch (IOException e) { return CfgFailed(e.Message); }
+        catch (UnauthorizedAccessException e) { return CfgFailed(e.Message); }
+        return true;
+    }
+
+    bool CfgFailed(string why) {
+        Message(this, T("Не получилось записать user.cfg в папку ИИ-патча.\n\n" + why,
+            "Could not write user.cfg into the AI patch folder.\n\n" + why,
+            "No se pudo escribir user.cfg en la carpeta del parche de IA.\n\n" + why));
+        return false;
+    }
+
     void Start(string arguments) {
         bool patch = UsesAiPatch;
         if (patch && PatchOutdated(game.Text)) {
@@ -625,6 +657,7 @@ internal sealed class SettingsWindow : DarkWindow {
             patch = false;
         }
         if (patch && arguments.Contains("-dataPath") && !PrepareAiPatch()) return;
+        if (patch && !WritePatchSettings(arguments)) return;
         string[] target = LaunchTarget(arguments, patch);
         ProcessStartInfo start = new ProcessStartInfo(target[0], target[2]) { WorkingDirectory = target[1], UseShellExecute = false };
         if (patch) start.EnvironmentVariables["BF1BOT_ALPHA_SOLO"] = "1";

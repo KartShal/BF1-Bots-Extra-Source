@@ -57,6 +57,14 @@ $patchCrypt = "$Game\BF1BOT_Alpha_Solo\CryptBase.dll"
 if ((Test-Path -LiteralPath $patchCrypt) -and (Test-Path -LiteralPath $crypt) -and ((Get-FileHash -LiteralPath $patchCrypt).Hash -eq (Get-FileHash -LiteralPath $crypt).Hash)) {
     Remove-Item -LiteralPath $patchCrypt -Force
 }
+# The menu writes these game settings into the patch's user.cfg: only those lines go, the rest of the file stays.
+$patchCfg = "$Game\BF1BOT_Alpha_Solo\user.cfg"
+$cfgKeys = 'Server.VehicleRespawnTimeScale', 'Game.DisablePreRound', 'GameSettings.DisablePreRound', 'SyncedBFSettings.TicketCountScale', 'SyncedBFSettings.WeatherSequencerState'
+if (Test-Path -LiteralPath $patchCfg) {
+    $kept = @(Get-Content -LiteralPath $patchCfg | Where-Object { $cfgKeys -notcontains (($_.Trim() -split '\s+')[0]) })
+    if (@($kept | Where-Object { $_.Trim() -ne '' }).Count -eq 0) { Remove-Item -LiteralPath $patchCfg -Force }
+    else { [IO.File]::WriteAllLines($patchCfg, [string[]]$kept, (New-Object Text.UTF8Encoding($false))) }
+}
 if ($settings -and $settings.addedCryptBase -and (Test-Path -LiteralPath $crypt) -and ((Get-FileHash -LiteralPath $crypt).Hash -eq $settings.cryptHash)) {
     Remove-Item -LiteralPath $crypt -Force
 }
