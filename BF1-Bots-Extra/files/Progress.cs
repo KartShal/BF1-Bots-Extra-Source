@@ -57,6 +57,7 @@ internal sealed class ProgressWindow : DarkWindow {
 
         Button toggle = Ui.Button(T("Подробности", "Details", "Detalles"), () => {
             details.Visibility = details.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            Refit();
         });
         toggle.Margin = new Thickness(0, 0, 8, 0);
         close = Ui.Primary(T("Закрыть", "Close", "Cerrar"), () => Close());
@@ -164,5 +165,14 @@ internal sealed class ProgressWindow : DarkWindow {
         close.Visibility = Visibility.Visible;
         close.IsDefault = true;
         close.Focus();
+        Refit();
+    }
+
+    // A shown window that follows its content does not grow by itself when parts of it appear: switch it off and on.
+    void Refit() {
+        if (!IsLoaded) return;
+        UpdateLayout();
+        SizeToContent = SizeToContent.Manual;
+        SizeToContent = SizeToContent.WidthAndHeight;
     }
 }
