@@ -1471,7 +1471,7 @@ $run = '<run>'; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
   - `Invoke-ScriptAnalyzer -Path BF1-Bots-Extra\files\install.ps1,BF1-Bots-Extra\files\uninstall.ps1 -Severity Error,Warning`: новых предупреждений нет (сравнить с `git stash` версией).
 - Готово, когда: все четыре проверки дают ожидаемое.
 
-## [ ] З2. Окно хода работы в меню
+## [x] З2. Окно хода работы в меню
 - Файлы: `BF1-Bots-Extra/files/Progress.cs` (создать), `BF1-Bots-Extra/files/Menu.cs` (изменить).
 - `Progress.cs`: те же `using`, что в начале `AiPatch.cs` (плюс `System.Diagnostics`, `System.IO`, `System.Text`, `System.Windows.Threading`). Класс `internal sealed class ProgressWindow : DarkWindow`, конструктор `ProgressWindow(Window owner, string heading, string log, Process process, int language)`, база `: base(false, true, false)`.
   - Тексты по `language` (0 ru, 1 en, 2 es): «Подготовка…»/«Preparing…»/«Preparando…»; «Подробности»/«Details»/«Detalles»; «Закрыть»/«Close»/«Cerrar»; «Прошло»/«Elapsed»/«Tiempo».

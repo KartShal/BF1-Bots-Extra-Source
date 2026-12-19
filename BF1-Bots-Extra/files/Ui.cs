@@ -366,7 +366,7 @@ internal static class Ui {
       <Setter.Value>
         <ControlTemplate TargetType='TextBox'>
           <Border x:Name='b' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' CornerRadius='5'>
-            <ScrollViewer x:Name='PART_ContentHost' Margin='{TemplateBinding Padding}' VerticalAlignment='Center'/>
+            <ScrollViewer x:Name='PART_ContentHost' Margin='{TemplateBinding Padding}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property='IsKeyboardFocused' Value='True'>

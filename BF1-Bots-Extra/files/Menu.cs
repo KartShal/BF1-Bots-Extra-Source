@@ -62,6 +62,7 @@ internal static class Program {
                 shot = vehicles;
             }
             if (args[0] == "--screenshot-network") shot = new NetworkWindow(menu, 0);
+            if (args[0] == "--screenshot-progress") shot = new ProgressWindow(null, "Установка", args[2], null, 0);
             if (args[0] == "--screenshot-aipatch") {
                 AiPatchWindow aiPatch = new AiPatchWindow(files, menu.AiPackage(), menu.GameFolder, 0);
                 if (args.Length > 2) aiPatch.ShowTab(int.Parse(args[2]));
@@ -546,25 +547,30 @@ internal sealed class SettingsWindow : DarkWindow {
 
     static string Quote(string value) { return "\"" + value.TrimEnd('\\') + "\""; }
 
-    // Returns the script's exit code, or -1 if administrator rights were refused.
-    int Elevated(string script, string arguments, Window owner) {
+    // Returns the script's exit code, or -1 if administrator rights were refused. The script runs hidden with -Log;
+    // the progress window reads the log file while it works.
+    int Elevated(string script, string arguments, Window owner, string[] heading) {
+        string log = Path.Combine(files, "work", Path.GetFileNameWithoutExtension(script) + ".log");
+        try { File.Delete(log); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         var start = new ProcessStartInfo("powershell.exe",
-            "-NoProfile -ExecutionPolicy Bypass -File " + Quote(Path.Combine(files, script)) + arguments) { UseShellExecute = true, Verb = "runas" };
+            "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(Path.Combine(files, script)) + arguments + " -Log " + Quote(log))
+            { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        Process process;
+        try { process = Process.Start(start); }
+        catch (Win32Exception) { return -1; }
         try {
-            using (Process process = Process.Start(start)) {
-                owner.IsEnabled = false;
-                while (!process.WaitForExit(100)) Ui.DoEvents();
+            using (process) {
+                new ProgressWindow(owner, Say(heading), log, process, language).ShowDialog();
                 return process.ExitCode;
             }
         }
-        catch (Win32Exception) { return -1; }
-        finally { owner.IsEnabled = true; owner.Activate(); }
+        finally { owner.Activate(); }
     }
 
     int RunInstall(Options options, string pack, Window owner) {
         string arguments = " -Lang " + new[] { "ru", "en", "es" }[language] + " -Game " + Quote(game.Text)
-            + options.InstallFlags + " -Pack " + pack + " -Hold";
-        return Elevated("install.ps1", arguments, owner);
+            + options.InstallFlags + " -Pack " + pack;
+        return Elevated("install.ps1", arguments, owner, T("Установка", "Installation", "Instalación"));
     }
 
     void Install() {
@@ -581,7 +587,7 @@ internal sealed class SettingsWindow : DarkWindow {
         if (!Dialog.Show(this, Say(T("Убрать мод из папки игры? Наборы серверов в игре тоже удалятся, их настройки в меню останутся.",
             "Remove the mod from the game folder? The built server sets are removed too; their settings stay in the menu.",
             "¿Quitar el mod de la carpeta del juego? También se borran los conjuntos de servidores; sus ajustes quedan en el menú.")), "BF1 Bots Extra", DialogKind.YesNo)) return;
-        if (Elevated("uninstall.ps1", " -Game " + Quote(game.Text) + " -Hold", this) == 0) {
+        if (Elevated("uninstall.ps1", " -Game " + Quote(game.Text), this, T("Удаление", "Removal", "Desinstalación")) == 0) {
             saved["installed"] = "";
             foreach (string key in saved.Keys.Where(k => k.StartsWith("built.")).ToList()) saved.Remove(key);
         }

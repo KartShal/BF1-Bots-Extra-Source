@@ -8,7 +8,7 @@ out = os.path.join(work, 'BF1-Bots-Extra.zip')
 names = ['README_EN.txt', 'README_ES.txt', 'START.bat', 'UNINSTALL.bat',
          'files/Apply.cs', 'files/AntMaps.cs', 'files/install.ps1', 'files/Ui.cs', 'files/Menu.cs', 'files/Servers.cs',
          'files/Behaviour.cs', 'files/WeaponsMenu.cs', 'files/Weapons.cs', 'files/VehiclesMenu.cs', 'files/VehiclesCatalog.cs', 'files/Vehicles.cs', 'files/Juggernaut.cs',
-         'files/AiPatch.cs', 'files/AiPatchFields.cs', 'files/Network.cs', 'files/aipatch.py', 'files/uninstall.ps1', 'files/watchdog.ps1']
+         'files/AiPatch.cs', 'files/AiPatchFields.cs', 'files/Network.cs', 'files/Progress.cs', 'files/aipatch.py', 'files/uninstall.ps1', 'files/watchdog.ps1']
 # Frosty Mod Manager 1.0.6.3 files the installer uses (unchanged copies, see files/frosty/LICENSES.txt).
 names += ['files/frosty/LICENSES.txt', 'files/frosty/FrostyControls.dll', 'files/frosty/FrostyCore.dll', 'files/frosty/FrostyHash.dll',
           'files/frosty/FrostyModSupport.dll', 'files/frosty/FrostySdk.dll', 'files/frosty/Plugins/FsLocalizationPlugin.dll',
