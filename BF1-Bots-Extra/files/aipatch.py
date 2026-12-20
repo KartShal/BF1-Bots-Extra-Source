@@ -171,7 +171,8 @@ def _server(engine, game, profile_set):
 
 def _join_local(game, profile_set):
     from gui.server import join_friend
-    join_friend(game, None, "custom:" + profile_set, local=True)
+    # The console passes the game folder as a resolved Path: join_friend joins paths with "/".
+    join_friend(Path(game).resolve(), None, "custom:" + profile_set, local=True)
     return ["ok"]
 
 
