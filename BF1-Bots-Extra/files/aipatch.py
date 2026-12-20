@@ -28,6 +28,7 @@
 # Ключи: mod.<поле>, switch.<имя>, ops.<поле>, names.
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -161,7 +162,25 @@ def _set(engine, game, changes_path):
     return ["\t".join(["ok"] + written)]
 
 
+def _with_cryptbase(engine, game):
+    """Frosty's CryptBase.dll must lie next to the exe, or the game rejects -dataPath "ModData/..." and asks to be
+    started from Steam/EA. The patch makes its server and client folders itself, so the file is put there just
+    before each start: engine._launch_alpha is the one place both starts go through."""
+    original = engine._launch_alpha
+
+    def launch(exe, args, mode, **kwargs):
+        source = Path(game) / "CryptBase.dll"
+        target = Path(exe).parent / "CryptBase.dll"
+        if source.is_file() and (not target.is_file() or target.stat().st_size != source.stat().st_size
+                                 or int(target.stat().st_mtime) != int(source.stat().st_mtime)):
+            shutil.copy2(source, target)
+        return original(exe, args, mode, **kwargs)
+
+    engine._launch_alpha = launch
+
+
 def _server(engine, game, profile_set):
+    _with_cryptbase(engine, game)
     engine.install_alpha_server(game)
     # The console sends the server's saved settings back with the launch; an empty config would reset them to defaults.
     config = engine.load_game_config(game, server=True)["config"]
@@ -169,8 +188,9 @@ def _server(engine, game, profile_set):
     return ["\t".join(["ok", _clean(result.get("arguments", ""))])]
 
 
-def _join_local(game, profile_set):
+def _join_local(engine, game, profile_set):
     from gui.server import join_friend
+    _with_cryptbase(engine, game)
     # The console passes the game folder as a resolved Path: join_friend joins paths with "/".
     join_friend(Path(game).resolve(), None, "custom:" + profile_set, local=True)
     return ["ok"]
@@ -196,7 +216,7 @@ def main(argv):
         elif mode == "server":
             lines = _server(engine, game, argv[3])
         else:
-            lines = _join_local(game, argv[3])
+            lines = _join_local(engine, game, argv[3])
         _write(out, lines)
         return 0
     except Exception as exc:
