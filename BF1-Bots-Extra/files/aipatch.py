@@ -2,15 +2,27 @@
 # Читает и пишет настройки только через движок самого патча (gui/engine.py).
 # Файлы настроек бот-мода здесь не открываются.
 #
+# Режимы:
+#   get          - прочитать настройки (вывод: version, field, cap, names)
+#   set          - записать изменённые настройки (вывод: ok)
+#   server       - подготовить и запустить отдельный сервер без окна с набором <набор>
+#                  (engine.install_alpha_server, затем deploy_and_launch с профилем custom:<набор>; вывод: ok)
+#   join-local   - подключиться к своему отдельному серверу на этом ПК (gui.server.join_friend, local=True; вывод: ok)
+#
 # Запуск (из папки пакета патча):
 #   gui\runtime\python.exe -I -B -X utf8 aipatch.py <пакет> <игра> get <out>
 #   gui\runtime\python.exe -I -B -X utf8 aipatch.py <пакет> <игра> set <changes> <out>
+#   gui\runtime\python.exe -I -B -X utf8 aipatch.py <пакет> <игра> server <набор> <out>
+#   gui\runtime\python.exe -I -B -X utf8 aipatch.py <пакет> <игра> join-local <набор> <out>
 #
 # Формат <out>: строки UTF-8, поля через табуляцию.
 #   version\t<версия>
 #   field\t<ключ>\t<тип>\t<min>\t<max>\t<default>\t<value>\t<1|0 доступно>
+#   cap\tserver_ai\t<1|0 доступно>  (отдельный сервер с ИИ-патчем)
 #   names\t<имя1>\t<имя2>...
 #   ok\t<записанные файлы>        (для set)
+#   ok\t<аргументы запуска>       (для server; пусто, если аргументов нет)
+#   ok                            (для join-local)
 #   error\t<текст>                (при ошибке, код выхода 1)
 # Формат <changes>: строки "<ключ>\t<значение>", для names: "names\t<имя1>\t<имя2>...".
 # Ключи: mod.<поле>, switch.<имя>, ops.<поле>, names.
@@ -78,6 +90,7 @@ def _get(engine, game, package):
         available = caps.get(name, {}).get("available")
         lines.append("\t".join(["field", key, kind, _text(low), _text(high), _text(default),
                                 _text(value), "1" if available else "0"]))
+    lines.append("\t".join(["cap", "server_ai", "1" if caps.get("server_ai", {}).get("available") else "0"]))
     names = config.get("bot_names") or []
     lines.append("\t".join(["names"] + [_clean(n) for n in names]))
     return lines
@@ -148,9 +161,26 @@ def _set(engine, game, changes_path):
     return ["\t".join(["ok"] + written)]
 
 
+def _server(engine, game, profile_set):
+    engine.install_alpha_server(game)
+    # The console sends the server's saved settings back with the launch; an empty config would reset them to defaults.
+    config = engine.load_game_config(game, server=True)["config"]
+    result = engine.deploy_and_launch(config, game, {"headless": True, "alpha_server": True}, profile="custom:" + profile_set)
+    return ["\t".join(["ok", _clean(result.get("arguments", ""))])]
+
+
+def _join_local(game, profile_set):
+    from gui.server import join_friend
+    join_friend(game, None, "custom:" + profile_set, local=True)
+    return ["ok"]
+
+
+MODES = ("get", "set", "server", "join-local")
+
+
 def main(argv):
-    if len(argv) < 4 or argv[2] not in ("get", "set") or len(argv) != (4 if argv[2] == "get" else 5):
-        sys.stderr.write("usage: aipatch.py <пакет> <игра> get <out> | set <changes> <out>\n")
+    if len(argv) < 4 or argv[2] not in MODES or len(argv) != (4 if argv[2] == "get" else 5):
+        sys.stderr.write("usage: aipatch.py <пакет> <игра> get <out> | set <changes> <out> | server <набор> <out> | join-local <набор> <out>\n")
         return 2
     package, game, mode, out = argv[0], argv[1], argv[2], argv[-1]
     try:
@@ -160,8 +190,12 @@ def main(argv):
             return 1
         if mode == "get":
             lines = _get(engine, game, package)
-        else:
+        elif mode == "set":
             lines = _set(engine, game, argv[3])
+        elif mode == "server":
+            lines = _server(engine, game, argv[3])
+        else:
+            lines = _join_local(game, argv[3])
         _write(out, lines)
         return 0
     except Exception as exc:

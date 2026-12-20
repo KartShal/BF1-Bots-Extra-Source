@@ -125,16 +125,19 @@
     }
   }
 
-  // Переключатель языка внизу справа. Не переводится (data-no-i18n).
+  // Переключатель языка внизу боковой панели, над строкой «служба подключена». Не переводится (data-no-i18n).
   function addSwitch() {
     const box = document.createElement("div");
     box.setAttribute("data-no-i18n", "");
-    box.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:9999;display:flex;gap:4px;font-size:12px";
+    box.style.cssText = "display:flex;gap:4px;font-size:12px;margin:0 0 8px;align-self:flex-start";
     const items = [["ru", "RU"], ["en", "EN"], ["zh", "中文"]];
     for (const item of items) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = item[1];
+      // Own look on the element itself: the side panel styles its buttons as menu rows.
+      btn.style.cssText = "flex:0 0 auto;width:auto;min-width:0;height:auto;padding:2px 8px;margin:0;"
+        + "background:#fff;color:#1d2b2a;border:1px solid #c8d2d0;border-radius:4px;font-size:12px;cursor:pointer";
       btn.style.fontWeight = item[0] === lang ? "bold" : "normal";
       btn.addEventListener("click", function () {
         try { localStorage.setItem(KEY, item[0]); } catch (e) {}
@@ -142,7 +145,17 @@
       });
       box.appendChild(btn);
     }
-    document.body.appendChild(box);
+    // In the side panel's flow, so it pushes the status line down instead of covering it.
+    const conn = document.querySelector("aside .connection");
+    if (conn) {
+      // The status line sits at the bottom by an automatic top margin: the switch takes it over.
+      box.style.margin = "auto 0 8px";
+      conn.style.marginTop = "0";
+      conn.parentNode.insertBefore(box, conn);
+    } else {
+      box.style.cssText += ";position:fixed;left:12px;bottom:8px;z-index:9999";
+      document.body.appendChild(box);
+    }
   }
 
   function start() {

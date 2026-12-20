@@ -1733,7 +1733,7 @@ internal static class Firewall {
 - Имена файлов, ключи настроек, числа, латиницу не менять. Ни одного иероглифа и китайской пунктуации в переводе.
 - Проверка после всех семи: `python -I -X utf8 tools/console-ru/merge.py "<i18n>\en" "<i18n>\en-out" tools/console-ru/dict-en` печатает `merged 1921`.
 
-## [ ] Л4. Кнопки отдельного сервера в окне «Игра по сети»
+## [x] Л4. Кнопки отдельного сервера в окне «Игра по сети»
 - Файлы (изменить): `BF1-Bots-Extra/files/aipatch.py`, `BF1-Bots-Extra/files/Menu.cs`, `BF1-Bots-Extra/files/Network.cs`.
 - `aipatch.py`:
   1) Новые режимы `server` и `join-local`: `aipatch.py <пакет> <игра> server <набор> <out>` и `... join-local <набор> <out>` (5 аргументов, как у `set`). Проверку числа аргументов в `main` поправить.
@@ -1755,6 +1755,6 @@ internal static class Firewall {
 - Не трогать: остальное поведение `Start`, `StartNetwork`, `PlayServer`.
 - Проверка: сборка меню (ключи и список файлов из `files/start.ps1`, вывод во временную папку) без ошибок; `Menu.exe --screenshot-network <png>` из сборки, где рядом с `work\Menu.exe` лежат `aipatch.py` и копия `menu.ini` (как делали для `--screenshot-aipatch`); `python -I -m py_compile BF1-Bots-Extra/files/aipatch.py`; `ruff check BF1-Bots-Extra/files/aipatch.py`, если `ruff` доступен. Игру и сервер не запускать.
 
-## [ ] Л5. Проверка и записи (главная сессия)
+## [x] Л5. Проверка и записи (главная сессия)
 - Собрать копию пульта в новую папку рядом с пакетом (путь в `CLAUDE.local.md`), открыть во встроенном браузере (ничего не применять и не запускать), обойти вкладки на RU и EN, `window.__i18nMissing`.
 - Снимок окна «Игра по сети», diff, `docs/NOTES.md`, коммит. В игре сервер проверяет пользователь.

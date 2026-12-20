@@ -247,7 +247,7 @@
  "请填写": "Please fill in",
  "至": "to",
  "，步长": ", step",
- "选择想改的行为，拖动滑块或输入数字。点「部署配置」后，下次启动游戏生效。": "Choose the behavior to change, drag the slider or type a number. After clicking “Deploy config”, it takes effect on next game launch.",
+ "选择想改的行为，拖动滑块或输入数字。点「部署配置」后，下次启动游戏生效。": "Choose the behavior to change, drag the slider or type a number. After clicking “Apply settings”, it takes effect on next game launch.",
  "项待部署": "items pending deployment",
  "/ 5 组使用优化": "/ 5 groups use optimization",
  "开启人机功能": "Enable bot feature",

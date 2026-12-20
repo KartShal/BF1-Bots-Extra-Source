@@ -7,5 +7,12 @@
  "ools\\\\一键检查更新.bat -CheckOnly": null,
  "请安装新版 Python 后重试；或直接使用发布包，双击包内的「参数控制台.bat」": "Install a newer Python and try again, or use the release package directly: double-click “参数控制台.bat” inside the package",
  "请先运行发布包内的「一键安装.bat」，或从配置台扫描游戏目录。也可传入 --game-dir 指定目录。": "Run “一键安装.bat” in the release package first, or scan the game folder from the console. You can also pass --game-dir to specify the folder.",
- "tools/一键检查更新.bat": null
+ "tools/一键检查更新.bat": null,
+ "小队": "squad",
+ "第": "No.",
+ "搜索设置": "Search settings",
+ "全局搜索设置": "Search all settings",
+ "防守方主动反击": "Defender counterattacks",
+ "处": "changes",
+ "按输入帧统计，不能据此推算命中率": "Counted per input frame; hit rate cannot be derived from this"
 }

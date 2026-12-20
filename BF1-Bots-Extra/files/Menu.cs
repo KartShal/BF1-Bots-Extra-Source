@@ -500,6 +500,8 @@ internal sealed class SettingsWindow : DarkWindow {
     internal static bool HasAiPatch(string game) { return !NewBotMod(game) && File.Exists(Path.Combine(game, "bf1bot.dll")); }
     // The AI patch for v0.4 (BF1BOT_Alpha_Solo) lives in its own folder inside the game folder.
     internal static string PatchFolder(string game) { return Path.Combine(game, "BF1BOT_Alpha_Solo"); }
+    // The AI patch's dedicated server (BF1BOT_Alpha_Server), made by its engine.install_alpha_server.
+    internal static string ServerFolder(string game) { return Path.Combine(game, "BF1BOT_Alpha_Server"); }
     internal static bool HasAlphaPatch(string game) {
         if (!NewBotMod(game)) return false;
         string patch = PatchFolder(game);
@@ -613,14 +615,16 @@ internal sealed class SettingsWindow : DarkWindow {
 
     // The patch ignores these start arguments, so they are written to its user.cfg instead (lines "Key value").
     static readonly string[] CfgKeys = { "Server.VehicleRespawnTimeScale", "Game.DisablePreRound", "GameSettings.DisablePreRound", "SyncedBFSettings.TicketCountScale", "SyncedBFSettings.WeatherSequencerState" };
-    internal static string[] UserCfg(string arguments, string[] existing) {
+    // The dedicated server takes these two from user.cfg too.
+    static readonly string[] ServerCfgKeys = CfgKeys.Concat(new[] { "Server.SoldierRespawnTimeScale", "SyncedGame.ManDownTimeModifier" }).ToArray();
+    internal static string[] UserCfg(string arguments, string[] existing, string[] keys) {
         List<string> lines = existing.Where(line => {
             string[] words = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            return words.Length > 0 && !CfgKeys.Contains(words[0], StringComparer.OrdinalIgnoreCase);
+            return words.Length > 0 && !keys.Contains(words[0], StringComparer.OrdinalIgnoreCase);
         }).ToList();
         foreach (Match m in Regex.Matches(arguments, "(-\\S+)\\s+(\"[^\"]*\"|\\S+)")) {
             string key = m.Groups[1].Value.Substring(1);
-            if (CfgKeys.Contains(key, StringComparer.OrdinalIgnoreCase)) lines.Add(key + " " + m.Groups[2].Value);
+            if (keys.Contains(key, StringComparer.OrdinalIgnoreCase)) lines.Add(key + " " + m.Groups[2].Value);
         }
         return lines.ToArray();
     }
@@ -659,11 +663,14 @@ internal sealed class SettingsWindow : DarkWindow {
     }
 
     // Writes the settings the patch takes from user.cfg in its folder; the file is removed when nothing is left for it.
-    bool WritePatchSettings(string arguments) {
-        string path = Path.Combine(PatchFolder(game.Text), "user.cfg");
+    // The dedicated server's folder gets its own keys (ServerCfgKeys); the single-player folder gets CfgKeys.
+    bool WritePatchSettings(string arguments, string folder) {
+        string path = Path.Combine(folder, "user.cfg");
         try {
+            Directory.CreateDirectory(folder);
             string[] existing = File.Exists(path) ? File.ReadAllLines(path) : new string[0];
-            string[] lines = UserCfg(arguments, existing);
+            string[] keys = folder == ServerFolder(game.Text) ? ServerCfgKeys : CfgKeys;
+            string[] lines = UserCfg(arguments, existing, keys);
             if (lines.Length == 0) {
                 if (File.Exists(path)) File.Delete(path);
             }
@@ -690,7 +697,7 @@ internal sealed class SettingsWindow : DarkWindow {
             patch = false;
         }
         if (patch && arguments.Contains("-dataPath") && !PrepareAiPatch()) return;
-        if (patch && !WritePatchSettings(arguments)) return;
+        if (patch && !WritePatchSettings(arguments, PatchFolder(game.Text))) return;
         string[] target = LaunchTarget(arguments, patch);
         ProcessStartInfo start = new ProcessStartInfo(target[0], target[2]) { WorkingDirectory = target[1], UseShellExecute = false };
         if (patch) start.EnvironmentVariables["BF1BOT_ALPHA_SOLO"] = "1";
@@ -837,6 +844,61 @@ internal sealed class SettingsWindow : DarkWindow {
         string chosen = Read("patchpkg", "");
         if (AiPatchTool.IsPackage(chosen) && AiPatchTool.Installed(chosen, game.Text)) return chosen;
         return AiPatchTool.Find(files, game.Text);
+    }
+
+    // The dedicated server needs v0.4 or v0.5 of the bot mod with the AI patch installed, and a package whose engine has install_alpha_server.
+    internal bool HasServerPatch {
+        get {
+            try {
+                string package = AiPackage();
+                if (string.IsNullOrEmpty(package) || !NewBotMod(game.Text) || !HasAlphaPatch(game.Text)) return false;
+                return File.ReadAllText(Path.Combine(package, "gui", "engine.py")).Contains("def install_alpha_server");
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+    }
+
+    // Starts the dedicated server without a window (aipatch.py server): its own folder and user.cfg, the same checks as StartNetwork.
+    internal void StartServer(Window owner) {
+        if (!GameOk() || !GameClosed()) return;
+        if (!Installed) {
+            Message(owner, T("Сначала нажмите «Установить».", "Press Install first.", "Pulsa primero Instalar."));
+            return;
+        }
+        Options options = CurrentOptions();
+        options.ApplyPatch(game.Text);
+        if (!WritePatchSettings(options.LaunchArguments(Pack), ServerFolder(game.Text))) return;
+        string[] answer = AiPatchTool.Run(AiPackage(), game.Text, files, "server", Pack);
+        if (answer == null) {
+            Message(owner, T("Сервер не ответил за минуту.", "The server did not answer within a minute.", "El servidor no respondió en un minuto."));
+            return;
+        }
+        string error = AiPatchTool.ErrorOf(answer);
+        if (error != null) {
+            Message(owner, T("Сервер не запустился.\n\n" + error, "The server did not start.\n\n" + error, "El servidor no se inició.\n\n" + error));
+            return;
+        }
+        Message(owner, T("Сервер запускается без окна, это до минуты. Потом нажмите «Войти на свой сервер». Друзья подключаются к вашему адресу как обычно. Панель сервера: http://127.0.0.1:10721",
+            "The server starts without a window, it takes up to a minute. Then press \"Join my own server\". Friends connect to your address as usual. Server panel: http://127.0.0.1:10721",
+            "El servidor se inicia sin ventana, tarda hasta un minuto. Después pulsa «Entrar a mi servidor». Los amigos se conectan a tu dirección como siempre. Panel del servidor: http://127.0.0.1:10721"));
+    }
+
+    // Connects this PC to its own dedicated server (aipatch.py join-local). The server is the game process, so the game is not checked as closed.
+    internal void JoinOwnServer(Window owner) {
+        if (!GameOk()) return;
+        string[] answer = AiPatchTool.Run(AiPackage(), game.Text, files, "join-local", Pack);
+        if (answer == null) {
+            Message(owner, T("Не получилось подключиться к своему серверу: он не ответил за минуту.", "Could not connect to your own server: it did not answer within a minute.", "No se pudo conectar a tu servidor: no respondió en un minuto."));
+            return;
+        }
+        string error = AiPatchTool.ErrorOf(answer);
+        if (error != null) Message(owner, T("Не получилось подключиться к своему серверу.\n\n" + error, "Could not connect to your own server.\n\n" + error, "No se pudo conectar a tu servidor.\n\n" + error));
+    }
+
+    // The server panel in the browser (the dedicated server listens on this address on this PC).
+    internal void OpenServerPanel() {
+        Process.Start(new ProcessStartInfo("http://127.0.0.1:10721/") { UseShellExecute = true });
     }
 
     void AiSettings() {

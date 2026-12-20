@@ -1,6 +1,7 @@
-// The window «Игра по сети» (play with friends) for the bot mod v0.4. Nothing is installed here: the window shows the
+// The window «Игра по сети» (play with friends) for the bot mod v0.4 and v0.5. Nothing is installed here: the window shows the
 // addresses of this PC and starts bf1_no_drm.exe the way PLAY does, the friend's start gets the host's address.
-// The AI patch is not used on the network: its own network part is not part of this build.
+// Ordinary network play runs without the AI patch. With v0.5 and AI patch 0.8.0 there is also its dedicated server
+// (BF1BOT_Alpha_Server), started through the patch's own engine (aipatch.py server / join-local).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -132,15 +133,7 @@ internal sealed class NetworkWindow : DarkWindow {
             "Give your friend the address from the network you both share (home or Radmin VPN / ZeroTier).",
             "Dale a tu amigo la dirección de la red que compartís (la de casa o Radmin VPN / ZeroTier).")), 0, 4, 0, 10));
         string exe = Path.Combine(menu.GameFolder, "bf1_no_drm.exe");
-        if (Firewall.Blocks(exe)) {
-            TextBlock alarm = Ui.Note(Say("Брандмауэр Windows блокирует подключения к игре: друг зависнет на чёрном экране. Нажмите кнопку ниже, откройте PowerShell от имени администратора (правой кнопкой по «Пуск», затем «Терминал (Администратор)» или «PowerShell (администратор)»), вставьте (Ctrl+V), нажмите Enter и откройте это окно снова. Команды пускают только локальную сеть, Tailscale и Radmin VPN.",
-                "Windows Firewall blocks connections to the game: your friend would hang on a black screen. Press the button below, open PowerShell as administrator (right-click Start, then Terminal (Admin) or PowerShell (Admin)), paste (Ctrl+V), press Enter and open this window again. The commands let in only the local network, Tailscale and Radmin VPN.",
-                "El cortafuegos de Windows bloquea las conexiones al juego: tu amigo se quedaría en una pantalla negra. Pulsa el botón de abajo, abre PowerShell como administrador (clic derecho en Inicio y luego Terminal (Administrador) o PowerShell (Administrador)), pega (Ctrl+V), pulsa Intro y vuelve a abrir esta ventana. Los comandos solo dejan entrar a la red local, Tailscale y Radmin VPN."));
-            alarm.Foreground = Ui.Hex("#F5B48A");
-            host.Children.Add(Ui.Margin(alarm, 0, 0, 0, 8));
-            host.Children.Add(Ui.Margin(Ui.Button(Say("Скопировать команды исправления", "Copy the fix commands", "Copiar los comandos"),
-                () => Clipboard.SetText(Firewall.FixCommands(exe))), 0, 0, 0, 10));
-        }
+        AddFirewallAlarm(host, exe);
         Button start = Ui.Primary(Say("Запустить как хозяин", "Start as host", "Iniciar como anfitrión"), () => menu.StartNetwork(null, this));
         start.Height = 40;
         host.Children.Add(start);
@@ -172,13 +165,53 @@ internal sealed class NetworkWindow : DarkWindow {
             + Say(". У друга должен быть такой же: те же галочки и те же настройки оружия и техники.",
                 ". The friend must have the same: the same ticks and the same weapon and vehicle settings.",
                 ". El amigo debe tener el mismo: las mismas casillas y los mismos ajustes de armas y vehículos."));
-        TextBlock warn = Ui.Note(Say("Каждому нужна своя купленная Battlefield 1, та же версия игры и бот-мод v0.4. ИИ-патч по сети не работает. На серверы EA с этим не заходить.",
-            "Each player needs their own bought Battlefield 1, the same game version and bot mod v0.4. The AI patch does not work over the network. Do not join EA servers with this.",
-            "Cada uno necesita su Battlefield 1 comprado, la misma versión del juego y el mod de bots v0.4. El parche de IA no funciona en red. No entres con esto a servidores de EA."));
+        TextBlock warn = Ui.Note(Say("Каждому нужна своя купленная Battlefield 1, та же версия игры и тот же бот-мод (v0.4 или v0.5). Обычная игра по сети идёт без ИИ-патча. На серверы EA с этим не заходить.",
+            "Each player needs their own bought Battlefield 1, the same game version and the same bot mod (v0.4 or v0.5). Ordinary network play runs without the AI patch. Do not join EA servers with this.",
+            "Cada uno necesita su Battlefield 1 comprado, la misma versión del juego y el mismo mod de bots (v0.4 o v0.5). El juego en red normal va sin parche de IA. No entres con esto a servidores de EA."));
 
         GrowStack body = new GrowStack { Width = 780 };
-        body.Add(cards).Add(Ui.Margin(sets, 12, 10, 12, 0)).Add(Ui.Margin(warn, 12, 4, 12, 12));
+        body.Add(cards);
+        if (menu.HasServerPatch) body.Add(Ui.Margin(Ui.Card(Say("Отдельный сервер (бот-мод v0.5 + ИИ-патч 0.8.0)", "Dedicated server (bot mod v0.5 + AI patch 0.8.0)", "Servidor dedicado (mod de bots v0.5 + parche de IA 0.8.0)"), ServerBody()), 12, 10, 12, 0));
+        body.Add(Ui.Margin(sets, 12, 10, 12, 0)).Add(Ui.Margin(warn, 12, 4, 12, 12));
         Body = body;
+    }
+
+    // The warning and the fix button when Windows Firewall blocks the game exe (for the host and for the dedicated server).
+    void AddFirewallAlarm(StackPanel panel, string exe) {
+        if (Firewall.Blocks(exe)) {
+            TextBlock alarm = Ui.Note(Say("Брандмауэр Windows блокирует подключения к игре: друг зависнет на чёрном экране. Нажмите кнопку ниже, откройте PowerShell от имени администратора (правой кнопкой по «Пуск», затем «Терминал (Администратор)» или «PowerShell (администратор)»), вставьте (Ctrl+V), нажмите Enter и откройте это окно снова. Команды пускают только локальную сеть, Tailscale и Radmin VPN.",
+                "Windows Firewall blocks connections to the game: your friend would hang on a black screen. Press the button below, open PowerShell as administrator (right-click Start, then Terminal (Admin) or PowerShell (Admin)), paste (Ctrl+V), press Enter and open this window again. The commands let in only the local network, Tailscale and Radmin VPN.",
+                "El cortafuegos de Windows bloquea las conexiones al juego: tu amigo se quedaría en una pantalla negra. Pulsa el botón de abajo, abre PowerShell como administrador (clic derecho en Inicio y luego Terminal (Administrador) o PowerShell (Administrador)), pega (Ctrl+V), pulsa Intro y vuelve a abrir esta ventana. Los comandos solo dejan entrar a la red local, Tailscale y Radmin VPN."));
+            alarm.Foreground = Ui.Hex("#F5B48A");
+            panel.Children.Add(Ui.Margin(alarm, 0, 0, 0, 8));
+            panel.Children.Add(Ui.Margin(Ui.Button(Say("Скопировать команды исправления", "Copy the fix commands", "Copiar los comandos"),
+                () => Clipboard.SetText(Firewall.FixCommands(exe))), 0, 0, 0, 10));
+        }
+    }
+
+    // The card of the dedicated server: its own folder, its firewall check, and three buttons in one row.
+    StackPanel ServerBody() {
+        StackPanel body = new StackPanel();
+        body.Children.Add(Ui.Margin(Ui.Note(Say("Боты считаются в отдельном процессе без окна: игра не тормозит. На сервере наши моды и настройки ИИ-патча для сервера; друзья подключаются к вашему адресу кнопкой «Подключиться».",
+            "The bots are counted in a separate process with no window: the game does not slow down. The server runs our mods and the AI patch settings for the server; friends connect to your address with the «Connect» button.",
+            "Los bots se calculan en un proceso aparte sin ventana: el juego no se ralentiza. El servidor usa nuestros mods y los ajustes del parche de IA para servidor; los amigos se conectan a tu dirección con el botón «Conectar».")), 0, 0, 0, 8));
+        string serverExe = Path.Combine(SettingsWindow.ServerFolder(menu.GameFolder), "bf1_no_drm.exe");
+        if (File.Exists(serverExe)) AddFirewallAlarm(body, serverExe);
+        StackPanel row = new StackPanel { Orientation = Orientation.Horizontal };
+        Button run = Ui.Primary(Say("Запустить сервер", "Start server", "Iniciar servidor"), () => menu.StartServer(this));
+        run.Height = 40;
+        run.MinWidth = 240;
+        run.Margin = new Thickness(0, 0, 8, 0);
+        row.Children.Add(run);
+        Button join = Ui.Button(Say("Войти на свой сервер", "Join my own server", "Entrar a mi servidor"), () => menu.JoinOwnServer(this));
+        join.Height = 40;
+        join.Margin = new Thickness(0, 0, 8, 0);
+        row.Children.Add(join);
+        Button panelButton = Ui.Button(Say("Панель сервера", "Server panel", "Panel del servidor"), () => menu.OpenServerPanel());
+        panelButton.Height = 40;
+        row.Children.Add(panelButton);
+        body.Children.Add(row);
+        return body;
     }
 
     string Say(string ru, string en, string es) { return language == 0 ? ru : language == 1 ? en : es; }
