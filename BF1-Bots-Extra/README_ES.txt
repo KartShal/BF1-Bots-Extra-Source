@@ -134,10 +134,12 @@ Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
    El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
    archivo. Cada mod de bots necesita su versión del parche:
    * mod de bots v0.4: parche 0.7.9;
-   * mod de bots v0.5: parche 0.8.0. El 20 de diciembre de 2026 solo estaba en el código fuente del
-     parche, sin publicar; probamos una compilación de ese código: el juego, los mods de este
-     complemento y la ventana de ajustes funcionaron. Espera a que se publique: la 0.7.9 no
-     funciona con la v0.5.
+   * mod de bots v0.5: parche 0.8.0 (la 0.7.9 no funciona con la v0.5). El 20 de diciembre de 2026
+     solo estaba en el código fuente del parche, sin publicar. Nuestra página de versiones tiene
+     una COMPILACIÓN DE PRUEBA, hecha por nosotros sin cambios desde el código del autor (no es
+     oficial; al lado está su licencia MIT). Probada en un solo ordenador: el juego, los mods de
+     este complemento y la ventana de ajustes funcionaron; no sabemos cómo va en otros, cuéntanos
+     en Issues. En cuanto el autor publique su 0.8.0, usa la suya.
    1. Cierra el juego. Abre https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
       y descarga BF1BOT-AI-Patch-v<versión>-win-x64.zip de la versión correcta.
    2. Extrae todo el zip en una carpeta nueva en Descargas o en el Escritorio.

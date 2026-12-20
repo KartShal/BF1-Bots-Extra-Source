@@ -125,9 +125,12 @@ AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
    The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.
    Each bot mod needs its own patch version:
    * bot mod v0.4: patch 0.7.9;
-   * bot mod v0.5: patch 0.8.0. On 20 December 2026 it was only in the patch's source code, not
-     released yet; we tried a build of it from that source: the game, this add-on's mods and the
-     settings window worked. Wait for its release, the older 0.7.9 does not work with v0.5.
+   * bot mod v0.5: patch 0.8.0 (the older 0.7.9 does not work with v0.5). On 20 December 2026 it
+     was only in the patch's source code, not released. Our release page has a TEST BUILD of it,
+     made by us unchanged from the author's source (not official, MIT license file next to it).
+     Tested on one computer only: the game, this add-on's mods and the settings window worked; we
+     do not know how it works elsewhere, tell us in the Issues. Use the author's own 0.8.0 as soon
+     as it is released.
    1. Close the game. Open https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
       and download BF1BOT-AI-Patch-v<version>-win-x64.zip of the right version.
    2. Extract the whole zip into a new folder in Downloads or on the Desktop.
