@@ -1,7 +1,7 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Versión 2.0. Es una versión de prueba: probada en un solo ordenador, en el mapa Desierto del Sinaí,
-modo Conquista.
+Versión 2.3. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
+del Sinaí, modo Conquista.
 
 
 !!! LEE ESTO PRIMERO !!!
@@ -12,8 +12,9 @@ modo Conquista.
 2. NO incluye el juego ni el mod de bots. Es solo un complemento.
 
 3. Sobre el mod de bots (no es nuestro): en el ordenador donde se probó, Windows Defender
-   marcó su archivo dinput8.dll como troyano (Trojan:Win32/Ravartar!rfn). No pudimos
-   averiguar si es una falsa alarma. Instalar el mod de bots es decisión tuya.
+   marcó su archivo dinput8.dll como troyano (v0.3: Trojan:Win32/Ravartar!rfn; v0.5 al
+   descomprimir: Trojan:Win32/Wacatac.B!ml). No pudimos averiguar si es una falsa alarma.
+   Instalar el mod de bots es decisión tuya.
 
 4. El mod de bots guarda tu correo y contraseña de EA en texto sin cifrar en el archivo
    config.txt de la carpeta del juego. Nunca envíes ese archivo ni la carpeta del juego a
@@ -22,15 +23,16 @@ modo Conquista.
 
 QUÉ NECESITAS
 
-- Battlefield 1 y una de las dos versiones del mod de bots, instalada y funcionando:
-  * v0.4 (BF1BOT 5161504 Alpha, en la carpeta del juego está bf1_no_drm.exe): necesita el
-    juego CON la actualización de diciembre de 2026;
+- Battlefield 1 y una de estas versiones del mod de bots, instalada y funcionando:
+  * v0.5 o v0.4 (BF1BOT 5161504 Alpha, en la carpeta del juego está bf1_no_drm.exe): necesitan
+    el juego CON la actualización de diciembre de 2026. La v0.5 solo cambia el dinput8.dll del
+    mod; sus partidas guardadas no pasan desde la v0.4 (nota del propio mod);
   * v0.3 (BF1BOT 3779779 PRE-ALPHA, en la carpeta del juego está BF1OFFLINE.exe): necesita
     el juego ANTERIOR a esa actualización.
-  El menú detecta qué versión tienes. Si están los dos programas, inicia la v0.4.
+  El menú detecta qué versión tienes. Si están los dos programas, inicia la v0.5/v0.4.
   Después de actualizar el juego pulsa "Instalar" otra vez: los mods ya montados no sirven.
   "Bots de élite" y "Conducta bots" de este menú solo funcionan con el parche IA de la v0.3.
-  La v0.4 tiene su propio parche IA: mira "Parche de IA para los bots" más abajo.
+  La v0.4 y la v0.5 tienen su propio parche IA: mira "Parche de IA para los bots" más abajo.
   Para que Steam no actualice solo: Steam > Battlefield 1 > Propiedades > Actualizaciones >
   actualizar solo al iniciar el juego, e inicia la partida con el botón "JUGAR", no desde
   Steam.
@@ -111,10 +113,10 @@ Armadura de las clases de élite x2 (opcional, desactivado al principio)
    multiplicador de daño en los materiales de cada mapa) se probó en el juego; el valor x2
    todavía no se ha jugado mucho tiempo.
 
-Jugar con amigos (solo v0.4; probado entre dos jugadores con Tailscale)
+Jugar con amigos (v0.4 y v0.5; probado entre dos jugadores en la v0.4 con Tailscale)
    Uno es el anfitrión y los demás se conectan a su dirección. No se crea ningún servidor: lo
    hace el propio mod de bots. Cada jugador necesita su propio Battlefield 1 comprado, de la
-   misma versión, el mod de bots v0.4 y este complemento con las mismas casillas y los mismos
+   misma versión, la misma versión del mod de bots y este complemento con las mismas casillas y los mismos
    ajustes de armas y vehículos (la ventana muestra el nombre del conjunto de mods: debe ser el
    mismo; después pulsa "Instalar").
    Anfitrión: "Jugar con amigos..." abajo en el menú, copia tu dirección, "Iniciar como
@@ -128,11 +130,16 @@ Jugar con amigos (solo v0.4; probado entre dos jugadores con Tailscale)
    Si tu amigo ve una pantalla negra y una carga muy larga, el anfitrión abre "Jugar con amigos...": el menú
    indica si el cortafuegos de Windows bloquea el juego y da los comandos para arreglarlo.
 
-Parche de IA: bots más listos y bots de élite (solo v0.4)
+Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
    El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
-   archivo. Instala la versión 0.7.9, la probada con este complemento:
-   1. Cierra el juego. Abre https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases/tag/v0.7.9
-      y descarga BF1BOT-AI-Patch-v0.7.9-win-x64.zip.
+   archivo. Cada mod de bots necesita su versión del parche:
+   * mod de bots v0.4: parche 0.7.9;
+   * mod de bots v0.5: parche 0.8.0. El 20 de diciembre de 2026 solo estaba en el código fuente del
+     parche, sin publicar; probamos una compilación de ese código: el juego, los mods de este
+     complemento y la ventana de ajustes funcionaron. Espera a que se publique: la 0.7.9 no
+     funciona con la v0.5.
+   1. Cierra el juego. Abre https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
+      y descarga BF1BOT-AI-Patch-v<versión>-win-x64.zip de la versión correcta.
    2. Extrae todo el zip en una carpeta nueva en Descargas o en el Escritorio.
    3. Doble clic en 一键安装.bat ("instalación en un clic"). Su ventana está en chino. Normalmente
       funciona solo; si pregunta algo, pulsa Intro. Si dice que no tiene permisos, clic derecho en el
@@ -141,9 +148,11 @@ Parche de IA: bots más listos y bots de élite (solo v0.4)
    4. Abre START.bat de este complemento: la casilla "Parche de IA para los bots" ya aparece marcada.
    5. Pulsa "Ajustes del parche IA..." arriba, cambia lo que quieras, "Guardar" y luego "JUGAR".
    En la ventana de ajustes: número de bots, bots de élite (sí o no, clases, cuántos por equipo),
-   puntería, médicos y apoyo, daño, clases y prohibiciones, granadas, vehículos, conducta. Los
-   cambios se aplican la próxima vez que inicies el juego. La ventana busca la carpeta del parche en
-   Descargas o en el Escritorio; si no la encuentra, la pide.
+   puntería, médicos y apoyo, daño, clases y prohibiciones, granadas, vehículos, conducta y, con el
+   parche 0.8.0, clases de élite también para ti (al desplegar). Los cambios se aplican la próxima
+   vez que inicies el juego. Los ajustes que el parche no admite con tu mod de bots salen en gris.
+   La ventana usa la carpeta desde la que instalaste el parche: la busca en Descargas o en el
+   Escritorio; si no la encuentra, la pide.
    Los bots de élite usan el equipo del mapa: no hacen falta mods extra.
    Los ajustes valen solo para un jugador, no al jugar con amigos.
    En cada guardado el parche deja una copia de sus ajustes en su carpeta, y la copia tiene tu correo

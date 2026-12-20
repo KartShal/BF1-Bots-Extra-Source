@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-Version 2.0. This is a test release: tried on one computer, on the Sinai Desert map, Conquest mode.
+Version 2.3. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -11,8 +11,9 @@ Version 2.0. This is a test release: tried on one computer, on the Sinai Desert 
 2. The game and the bot mod are NOT included. This is only an add-on.
 
 3. About the bot mod (not ours): on the computer where this was tested, Windows Defender
-   flagged its file dinput8.dll as a trojan (Trojan:Win32/Ravartar!rfn). We could not find
-   out whether that is a false alarm. Installing the bot mod is your own decision.
+   flagged its file dinput8.dll as a trojan (v0.3: Trojan:Win32/Ravartar!rfn; v0.5 when unpacked:
+   Trojan:Win32/Wacatac.B!ml). We could not find out whether that is a false alarm. Installing
+   the bot mod is your own decision.
 
 4. The bot mod keeps your EA email and password as plain text in config.txt in the game
    folder. Never send that file or your game folder to anyone. Use a separate password for
@@ -21,15 +22,16 @@ Version 2.0. This is a test release: tried on one computer, on the Sinai Desert 
 
 WHAT YOU NEED
 
-- Battlefield 1 and one of two versions of the bot mod, installed and already working:
-  * v0.4 (BF1BOT 5161504 Alpha, the game folder has bf1_no_drm.exe): needs the game WITH
-    the December 2026 update;
+- Battlefield 1 and one of these versions of the bot mod, installed and already working:
+  * v0.5 or v0.4 (BF1BOT 5161504 Alpha, the game folder has bf1_no_drm.exe): need the game
+    WITH the December 2026 update. v0.5 only changes the bot mod's dinput8.dll; its saves do
+    not carry over from v0.4 (the bot mod's own note);
   * v0.3 (BF1BOT 3779779 PRE-ALPHA, the game folder has BF1OFFLINE.exe): needs the game
     BEFORE that update.
-  The menu sees which version you have. If both programs are there, it starts v0.4.
+  The menu sees which version you have. If both programs are there, it starts v0.5/v0.4.
   After a game update press "Install" again: the old build of the mods does not fit.
-  "Elite bots" and "Bot behaviour" in this menu work with the v0.3 AI patch only. v0.4 has
-  its own AI patch: see "AI patch for bots" below.
+  "Elite bots" and "Bot behaviour" in this menu work with the v0.3 AI patch only. v0.4 and
+  v0.5 have their own AI patch: see "AI patch for bots" below.
   To keep Steam from updating by itself: Steam > Battlefield 1 > Properties > Updates >
   update only when you launch the game, and start the game with the "PLAY" button, not
   from Steam.
@@ -104,10 +106,10 @@ Elite class armor x2 (optional, off at first)
    The mechanism (the armor is a damage multiplier in the materials of every map) was tested in
    game; the value x2 has not been played for long yet.
 
-Play with friends (v0.4 only; tried with two players over Tailscale)
+Play with friends (v0.4 and v0.5; tried with two players on v0.4 over Tailscale)
    One of you is the host, the others connect to the host's address. No server is set up: the
    bot mod does it itself. Each player needs their own bought Battlefield 1 of the same version,
-   the bot mod v0.4 and this add-on with the same ticks, weapon and vehicle settings (the window
+   the same bot mod version and this add-on with the same ticks, weapon and vehicle settings (the window
    shows the name of the mod set: it must be the same, then press "Install").
    Host: "Play with friends..." at the bottom of the menu, copy your address, "Start as host",
    then enter a map as usual.
@@ -119,11 +121,15 @@ Play with friends (v0.4 only; tried with two players over Tailscale)
    If your friend sees a black screen and a long loading, the host opens "Play with friends...": the menu
    shows whether Windows Firewall blocks the game and gives the fix commands.
 
-AI patch for bots: smarter bots and elite bots (v0.4 only)
+AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
    The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.
-   Install version 0.7.9, the one tested with this add-on:
-   1. Close the game. Open https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases/tag/v0.7.9
-      and download BF1BOT-AI-Patch-v0.7.9-win-x64.zip.
+   Each bot mod needs its own patch version:
+   * bot mod v0.4: patch 0.7.9;
+   * bot mod v0.5: patch 0.8.0. On 20 December 2026 it was only in the patch's source code, not
+     released yet; we tried a build of it from that source: the game, this add-on's mods and the
+     settings window worked. Wait for its release, the older 0.7.9 does not work with v0.5.
+   1. Close the game. Open https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
+      and download BF1BOT-AI-Patch-v<version>-win-x64.zip of the right version.
    2. Extract the whole zip into a new folder in Downloads or on the Desktop.
    3. Double-click 一键安装.bat ("one-click install"). Its window is in Chinese. It normally runs by
       itself; if it asks something, press Enter. If it says it has no permission, right-click the
@@ -132,9 +138,11 @@ AI patch for bots: smarter bots and elite bots (v0.4 only)
    4. Open START.bat of this add-on: the tick "AI patch for bots" is now shown and on.
    5. Press "AI patch settings..." at the top, set what you like, "Save", then "PLAY".
    In the settings window: number of bots, elite bots (on or off, classes, how many per team),
-   accuracy, medics and support, damage, classes and bans, grenades, vehicles, behaviour. Changes
-   apply the next time the game starts. The window finds the patch folder in Downloads or on the
-   Desktop, otherwise it asks for it.
+   accuracy, medics and support, damage, classes and bans, grenades, vehicles, behaviour, and with
+   patch 0.8.0 elite classes for you too (chosen when you deploy). Changes apply the next time the
+   game starts. Settings the patch does not support for your bot mod are grey. The window uses the
+   patch folder you installed the patch from: it looks in Downloads and on the Desktop, otherwise
+   it asks for it.
    Elite bots come with the kits of the map: no extra mods are needed.
    The settings act in single player only, not when you play with friends.
    At every save the patch keeps a copy of its settings in its folder, and the copy holds your EA
