@@ -1,4 +1,4 @@
-// The settings window of the AI patch (BF1BOT AI Patch 0.7.9 for bot mod v0.4). The patch does all the reading and
+// The settings window of the AI patch (BF1BOT AI Patch 0.7.9 for bot mod v0.4, 0.8.0 for v0.5). The patch does all the reading and
 // writing: files\aipatch.py runs the patch's own Python with its engine. This window shows the table of AiPatchFields.cs
 // with the values the patch reports and sends only the values the player changed.
 using System;
@@ -19,9 +19,22 @@ internal static class AiPatchTool {
         return File.Exists(Path.Combine(dir, "gui", "engine.py")) && File.Exists(Path.Combine(dir, "gui", "runtime", "python.exe"));
     }
 
-    // A folder named BF1BOT* one or two levels down from Downloads, the Desktop or the folder two levels above the menu.
-    // The name sorted from the largest. "" = none found.
-    internal static string Find(string files) {
+    // True when this package is the one installed in the game: its files\dinput8.dll is the one in BF1BOT_Alpha_Solo.
+    // An older package next to a newer install would read the settings of a bot mod it does not know (all of them grey).
+    internal static bool Installed(string dir, string game) {
+        try {
+            FileInfo own = new FileInfo(Path.Combine(dir, "files", "dinput8.dll"));
+            FileInfo used = new FileInfo(Path.Combine(game, "BF1BOT_Alpha_Solo", "dinput8.dll"));
+            if (!own.Exists || !used.Exists || own.Length != used.Length) return false;
+            return File.ReadAllBytes(own.FullName).SequenceEqual(File.ReadAllBytes(used.FullName));
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    // A folder named BF1BOT* one or two levels down from Downloads, the Desktop or the folder two levels above the menu,
+    // whose patch is the one installed in the game. The name sorted from the largest. "" = none found.
+    internal static string Find(string files, string game) {
         string[] roots = {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
@@ -29,7 +42,7 @@ internal static class AiPatchTool {
         List<string> found = new List<string>();
         foreach (string root in roots) Collect(root, found, 2);
         found.Sort((a, b) => string.Compare(Path.GetFileName(b), Path.GetFileName(a), StringComparison.OrdinalIgnoreCase));
-        foreach (string dir in found) if (IsPackage(dir)) return dir;
+        foreach (string dir in found) if (IsPackage(dir) && Installed(dir, game)) return dir;
         return "";
     }
 
@@ -133,7 +146,7 @@ internal sealed class AiPatchWindow : DarkWindow {
         Subtitle(Say("Настройки ИИ-патча. Действуют при следующем запуске игры.",
             "Settings of the AI patch. They apply the next time the game starts.",
             "Ajustes del parche de IA. Se aplican la próxima vez que inicies el juego.")
-            + (version == "0.7.9" ? "" : Say(" Проверено только с версией 0.7.9.", " Tested only with version 0.7.9.", " Probado solo con la versión 0.7.9.")), Ui.Muted);
+            + (version == "0.7.9" || version == "0.8.0" ? "" : Say(" Проверено только с версиями 0.7.9 и 0.8.0.", " Tested only with versions 0.7.9 and 0.8.0.", " Probado solo con las versiones 0.7.9 y 0.8.0.")), Ui.Muted);
 
         // One tab per T line; the cards of the table go into its three columns.
         List<AiRow> rows = ParseTable();

@@ -1,4 +1,4 @@
-// What the AI patch settings window shows (BF1BOT AI Patch 0.7.9 for bot mod v0.4). One line, one thing:
+// What the AI patch settings window shows (BF1BOT AI Patch 0.7.9 for bot mod v0.4, 0.8.0 for v0.5). One line, one thing:
 //   T|ru|en|es                  a tab
 //   C|ru|en|es|column           a card in column 0, 1 or 2 of the tab
 //   N|ru|en|es                  a grey note in the card
@@ -26,6 +26,7 @@ C|Элитные боты|Elite bots|Bots de élite|1
 F|mod.EliteBots|Включить элитных ботов|Elite bots on|Activar bots de élite
 F|mod.ElitePerTeam|Сколько на команду|Per team|Por equipo
 F|mod.EliteCooldown|Пауза перед новым, с|Cooldown before a new one, s|Espera hasta el siguiente, s|step=10
+F|mod.ElitePlayers|Элитные классы и для вас (выбор при развёртывании, бот-мод v0.5)|Elite classes for you too (chosen when deploying, bot mod v0.5)|Clases de élite también para ti (al desplegar, mod de bots v0.5)
 N|Классы (только те, что есть на карте)|Classes (only those the map has)|Clases (solo las del mapa)
 F|bit:EliteMask:1|часовой|Sentry|Centinela
 F|bit:EliteMask:32|часовой с пистолетом-пулемётом|Sentry with SMG|Centinela con subfusil

@@ -831,18 +831,19 @@ internal sealed class SettingsWindow : DarkWindow {
 
     internal string GameFolder { get { return game.Text; } }
 
-    // The AI patch package: the folder saved as patchpkg in menu.ini if it is one, else the one found next to the menu. "" = none.
+    // The AI patch package installed in the game: the folder saved as patchpkg in menu.ini if it is that one,
+    // else the one found next to the menu. "" = none.
     internal string AiPackage() {
         string chosen = Read("patchpkg", "");
-        if (AiPatchTool.IsPackage(chosen)) return chosen;
-        return AiPatchTool.Find(files);
+        if (AiPatchTool.IsPackage(chosen) && AiPatchTool.Installed(chosen, game.Text)) return chosen;
+        return AiPatchTool.Find(files, game.Text);
     }
 
     void AiSettings() {
         if (!GameOk()) return;
         string package = AiPackage();
         if (package.Length == 0) {
-            Message(this, T("Папка ИИ-патча не найдена. Укажите её сейчас.", "The AI patch folder was not found. Choose it now.", "No se encontró la carpeta del parche de IA. Elígela ahora."));
+            Message(this, T("Папка ИИ-патча, который стоит в игре, не найдена. Укажите папку, из которой запускали его установщик (一键安装.bat).", "The folder of the AI patch installed in the game was not found. Choose the folder you ran its installer (一键安装.bat) from.", "No se encontró la carpeta del parche de IA instalado en el juego. Elija la carpeta desde la que ejecutó su instalador (一键安装.bat)."));
             using (System.Windows.Forms.FolderBrowserDialog dialog = new System.Windows.Forms.FolderBrowserDialog {
                 Description = Say(T("Укажите папку пакета ИИ-патча: в ней лежит ПУЛЬТ.bat или 参数控制台.bat", "Choose the AI patch package folder: it holds ПУЛЬТ.bat or 参数控制台.bat", "Elija la carpeta del paquete del parche de IA: en ella está ПУЛЬТ.bat o 参数控制台.bat")),
                 ShowNewFolderButton = false }) {
@@ -851,6 +852,10 @@ internal sealed class SettingsWindow : DarkWindow {
             }
             if (!AiPatchTool.IsPackage(package)) {
                 Message(this, T("В этой папке нет ИИ-патча: нужны gui\\engine.py и gui\\runtime\\python.exe.", "This folder has no AI patch: it needs gui\\engine.py and gui\\runtime\\python.exe.", "Esta carpeta no tiene el parche de IA: hacen falta gui\\engine.py y gui\\runtime\\python.exe."));
+                return;
+            }
+            if (!AiPatchTool.Installed(package, game.Text)) {
+                Message(this, T("В игре стоит другая версия ИИ-патча, не из этой папки. Укажите папку, из которой запускали его установщик, или поставьте патч заново из этой.", "The game has another version of the AI patch, not the one from this folder. Choose the folder you ran its installer from, or install the patch again from this one.", "El juego tiene otra versión del parche de IA, no la de esta carpeta. Elija la carpeta desde la que ejecutó su instalador o instale el parche otra vez desde esta."));
                 return;
             }
             saved["patchpkg"] = package;
