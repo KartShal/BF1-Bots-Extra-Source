@@ -1694,3 +1694,67 @@ internal static class Firewall {
 - Проверка: собрать меню тем же списком файлов и ключами, что в `files/start.ps1`, во временную папку (вне репозитория), без предупреждений; меню не запускать без `--print-…`/`--screenshot-…`.
 - Готово, когда: csc без ошибок и предупреждений.
 - Итог (20 декабря): сделано. Формулировку «как открыть PowerShell администратором» поправила главная сессия. Сборка без предупреждений; `--print-firewall` на ПК хозяина: основная игра `clear` (правила выключены), копия ИИ-патча `blocked`; адреса разрешающего правила Windows принимает; вид окна проверен по снимку. Команды из кнопки целиком не запускались (запускались такие же, но только с адресами Tailscale).
+
+# Пульт ИИ-патча 0.8.0 на русском и английском, кнопка отдельного сервера в меню (просьба пользователя, 20 декабря)
+
+Разбор (главная сессия):
+- Пульт 0.8.0: 1921 кусок текста (`extract.py`), из них 1644 уже есть в `tools/console-ru/dict`, новых 277. Английского словаря нет: переводить все 1921.
+- Куски подготовлены в `<scratchpad сессии>\i18n`: `ru-new\zh_07.json` (277 новых для русского), `en\zh_01.json` … `en\zh_07.json` (все для английского). Ниже эта папка = `<i18n>`.
+- Сервер пульт запускает так (`gui/engine.py` 0.8.0): `install_alpha_server(game)`, затем `deploy_and_launch({}, game, {"headless": True, "alpha_server": True}, profile=...)`; вход на свой сервер: `gui.server.join_friend(game, None, profile, local=True)`. Наш набор модов патч видит как профиль `custom:BF1_Extra` (проверено чтением: `ready=True`, `ModData/BF1_Extra`). Сервер запускается из `<игра>\BF1BOT_Alpha_Server\bf1_no_drm.exe`.
+
+## [x] Л1. Два языка в наложении пульта
+- Файлы: `tools/console-ru/overlay.js`, `tools/console-ru/build.py`, `tools/console-ru/README.md` (изменить); `tools/console-ru/dict-en/fixes.json` (создать, содержимое `{}`).
+- `build.py`:
+  1) Вынести сборку словаря в `def load_dict(folder, pkg)`: все `folder/dict_*.json` по имени, затем `catalog_names(pkg)`, удалить `None`, затем `folder/fixes.json` (`None` удаляет ключ), затем добавление коротких ключей «name（Key）» — ровно как сейчас. Если `folder` нет или в ней нет `dict_*.json`, вернуть то, что получилось (без ошибки).
+  2) Словари: `ru = load_dict(HERE / "dict", pkg)`, `en = load_dict(HERE / "dict-en", pkg)`.
+  3) Писать `<куда>/gui/static/i18n.js` = `"const LANG_DICTS = " + json.dumps({"ru": ru, "en": en}, ensure_ascii=False, indent=1) + ";\n" + overlay`. Файл `ru.js` больше не создаётся. `TAG_NEW = '<script defer src="./i18n.js"></script>'`.
+  4) Bat-файлы: `ПУЛЬТ.bat` и `CONSOLE.bat` (строка `BAT_MENU`), `ИГРАТЬ.bat` и `PLAY.bat` (строка `BAT_GAME`).
+  5) Печатать `built: ru N entries, en M entries`.
+- `overlay.js`:
+  1) Вместо `RU_DICT` везде `DICT`. В начале IIFE: `const KEY = "bf1extra-lang";` `let lang = null; try { lang = localStorage.getItem(KEY); } catch (e) {}` если `lang` не `"ru"`, `"en"`, `"zh"`, то `lang = (navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en";` `const DICT = lang === "zh" ? {} : (LANG_DICTS[lang] || {});`
+  2) `window.__i18nMissing = new Set(); window.__ruMissing = window.__i18nMissing;` и пополнять `__i18nMissing`.
+  3) `alnum` дополнить не нужно (латиница, кириллица, цифры уже есть).
+  4) Пропуск: элемент с атрибутом `data-no-i18n` и всё внутри не переводить (в `walk`, `fixText` по родителю через `closest("[data-no-i18n]")`, `fixAttr`).
+  5) Переключатель: функция `addSwitch()` создаёт `<div data-no-i18n>` с `position:fixed;right:8px;bottom:8px;z-index:9999;display:flex;gap:4px;font-size:12px` и тремя кнопками `RU`, `EN`, `中文` (значения `ru`, `en`, `zh`); у текущей `font-weight:bold`. По щелчку `try { localStorage.setItem(KEY, value) } catch (e) {}` и `location.reload()`. Вызывать в `start()` до обхода (кнопки получают `style` на самих элементах, без классов страницы).
+  6) При `lang === "zh"`: только `addSwitch()`, ни словаря, ни `MutationObserver`, ни обёрток `confirm`/`alert`, ни стиля, `lang` страницы не менять. Иначе `document.documentElement.lang = lang`.
+- README: два языка, `dict-en/`, четыре bat-файла, переключатель внизу справа, `window.__i18nMissing`.
+- Не трогать: `extract.py`, `merge.py`, `dict/*.json`.
+- Проверка: `node --check tools/console-ru/overlay.js` (если `node` есть); `python -I -X utf8 tools/console-ru/build.py "<пакет 0.8.0>" "<i18n>\build-test"` печатает `built: ru N entries, en 0 entries` (en пока пуст, fixes `{}`); в `build-test\gui\static\index.html` ровно одна строка с `i18n.js`; в папке есть четыре bat-файла.
+- Готово, когда: проверки выше прошли; папку `build-test` после проверки удалить.
+
+## [x] Л2. Русский: 277 новых кусков
+- Вход `<i18n>\ru-new\zh_07.json`, выход `<i18n>\ru-new\ru_07.json` (`{"номер": "перевод"}`, все номера).
+- Правила и словарь как в П2 выше, плюс: 独立服/独立服务器=отдельный сервер; 开服=запуск сервера; 优化独立服=сервер с ИИ-патчем; 玩家精英兵=элитные классы игрока; 换边=смена команды; 联机=игра по сети; 客户端=клиент; 服务端=сервер; MSK=бот-мод (если стоит отдельно как имя мода, оставить MSK).
+- Проверка: `python -I -X utf8 tools/console-ru/merge.py "<i18n>\ru-new" "<i18n>\ru-new" tools/console-ru/dict` печатает `merged 277`, создан `tools/console-ru/dict/dict_07.json`.
+
+## [x] Л3. Английский: 7 кусков (по одному куску на поручение, номер куска в поручении)
+- Вход `<i18n>\en\zh_NN.json`, выход `<i18n>\en-out\ru_NN.json` (имя с `ru_`, его ждёт `merge.py`; внутри английский), все номера.
+- Надписи пульта ботов Battlefield 1: коротко, как на кнопках; обрывки переводить так, чтобы склейка с числами читалась. Словарь: 人机=bot; 精英兵=elite soldier; 部署=apply (настройки) / deploy (в игре: экран развёртывания); 一键部署并启动=Apply and start; 载具=vehicle; 兵种=class; 突击=Assault; 医疗=Medic; 支援=Support; 侦察=Scout; 征服=Conquest; 行动=Operations; 突袭=Rush; 团队死斗=Team Deathmatch; 抢攻=Domination; 前线=Frontlines; 战争信鸽=War Pigeons; 空降突击/空中突击=Air Assault; 空投=Supply Drop; 哨兵=Sentry; 喷火兵=Flame Trooper; 坦克猎手=Tank Hunter; 战壕奇兵=Trench Raider; 入侵者=Infiltrator; 资源方案=mod set; 原游戏资源=No mods; 房主=host; 独立服=dedicated server; 开服=start server; 换边=switch team; 预设=preset; 回退=rollback; 上游=bot mod; 宿主=game exe; 补丁=patch; MSK оставить MSK.
+- Имена файлов, ключи настроек, числа, латиницу не менять. Ни одного иероглифа и китайской пунктуации в переводе.
+- Проверка после всех семи: `python -I -X utf8 tools/console-ru/merge.py "<i18n>\en" "<i18n>\en-out" tools/console-ru/dict-en` печатает `merged 1921`.
+
+## [ ] Л4. Кнопки отдельного сервера в окне «Игра по сети»
+- Файлы (изменить): `BF1-Bots-Extra/files/aipatch.py`, `BF1-Bots-Extra/files/Menu.cs`, `BF1-Bots-Extra/files/Network.cs`.
+- `aipatch.py`:
+  1) Новые режимы `server` и `join-local`: `aipatch.py <пакет> <игра> server <набор> <out>` и `... join-local <набор> <out>` (5 аргументов, как у `set`). Проверку числа аргументов в `main` поправить.
+  2) `server`: `engine.install_alpha_server(game)`, затем `result = engine.deploy_and_launch({}, game, {"headless": True, "alpha_server": True}, profile="custom:" + набор)`; вывод `ok\t<result.get("arguments", "")>`.
+  3) `join-local`: `from gui.server import join_friend`; `join_friend(game, None, "custom:" + набор, local=True)`; вывод `ok`.
+  4) В `_get` добавить строку `cap\tserver_ai\t1|0` по `caps.get("server_ai", {}).get("available")`.
+  5) Шапку файла дополнить описанием режимов.
+- `Menu.cs` (рядом с `StartNetwork`):
+  1) `internal bool HasServerPatch` : `NewBotMod(game.Text) && HasAlphaPatch(game.Text)`, пакет `AiPackage()` не пуст и его `gui\engine.py` содержит `def install_alpha_server` (при ошибке чтения false).
+  2) `internal static string ServerFolder(string game)` = `Path.Combine(game, "BF1BOT_Alpha_Server")`.
+  3) `WritePatchSettings(string arguments)` переделать в `WritePatchSettings(string arguments, string folder)` (пишет `folder\user.cfg`); прежний вызов передаёт `PatchFolder(game.Text)`. Для сервера ключи `user.cfg`: `CfgKeys` плюс `Server.SoldierRespawnTimeScale` и `SyncedGame.ManDownTimeModifier` (сделать `UserCfg(arguments, existing, keys)` с массивом ключей; для одиночной игры прежний `CfgKeys`).
+  4) `internal void StartServer(Window owner)`: `GameOk()`, `GameClosed()`, `Installed` (как в `StartNetwork`); `options = CurrentOptions(); options.ApplyPatch(game.Text);` `WritePatchSettings(options.LaunchArguments(Pack), ServerFolder(game.Text))` с серверными ключами; `AiPatchTool.Run(AiPackage(), game.Text, files, "server", Pack)`; ошибка (`ErrorOf` или null) → `Message(owner, ...)` с текстом; иначе сообщение: «Сервер запускается без окна, это до минуты. Потом нажмите «Войти на свой сервер». Друзья подключаются к вашему адресу как обычно. Панель сервера: http://127.0.0.1:10721» (ru/en/es).
+  5) `internal void JoinOwnServer(Window owner)`: `GameOk()`, без `GameClosed()` (сервер сам процесс игры); `AiPatchTool.Run(AiPackage(), game.Text, files, "join-local", Pack)`; ошибка → сообщение с текстом.
+  6) `internal void OpenServerPanel()`: `Process.Start(new ProcessStartInfo("http://127.0.0.1:10721/") { UseShellExecute = true })`.
+- `Network.cs`:
+  1) Блок предупреждения брандмауэра вынести в `void AddFirewallAlarm(StackPanel panel, string exe)` без изменения текстов; для хозяина вызывать как сейчас.
+  2) Если `menu.HasServerPatch`: под двумя карточками третья во всю ширину «Отдельный сервер (бот-мод v0.5 + ИИ-патч 0.8.0)» / «Dedicated server (bot mod v0.5 + AI patch 0.8.0)» / «Servidor dedicado (mod de bots v0.5 + parche de IA 0.8.0)». Внутри: пояснение (боты считаются в отдельном процессе без окна, игра не тормозит; на сервере наши моды и настройки ИИ-патча для сервера; друзья подключаются к вашему адресу кнопкой «Подключиться»); `AddFirewallAlarm(panel, <ServerFolder>\bf1_no_drm.exe)`, если этот файл есть; ряд из трёх кнопок: `Ui.Primary` «Запустить сервер» → `menu.StartServer(this)`, `Ui.Button` «Войти на свой сервер» → `menu.JoinOwnServer(this)`, `Ui.Button` «Панель сервера» → `menu.OpenServerPanel()`.
+  3) Текст `warn`: вместо «бот-мод v0.4. ИИ-патч по сети не работает.» — «тот же бот-мод (v0.4 или v0.5). Обычная игра по сети идёт без ИИ-патча.» (и en/es так же).
+- Не трогать: остальное поведение `Start`, `StartNetwork`, `PlayServer`.
+- Проверка: сборка меню (ключи и список файлов из `files/start.ps1`, вывод во временную папку) без ошибок; `Menu.exe --screenshot-network <png>` из сборки, где рядом с `work\Menu.exe` лежат `aipatch.py` и копия `menu.ini` (как делали для `--screenshot-aipatch`); `python -I -m py_compile BF1-Bots-Extra/files/aipatch.py`; `ruff check BF1-Bots-Extra/files/aipatch.py`, если `ruff` доступен. Игру и сервер не запускать.
+
+## [ ] Л5. Проверка и записи (главная сессия)
+- Собрать копию пульта в новую папку рядом с пакетом (путь в `CLAUDE.local.md`), открыть во встроенном браузере (ничего не применять и не запускать), обойти вкладки на RU и EN, `window.__i18nMissing`.
+- Снимок окна «Игра по сети», diff, `docs/NOTES.md`, коммит. В игре сервер проверяет пользователь.

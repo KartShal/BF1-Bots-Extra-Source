@@ -1,9 +1,10 @@
-"""Собирает пульт ИИ-патча с русским переводом в новую папку.
+"""Собирает пульт ИИ-патча с русским и английским переводом в новую папку.
 
 Использование: python -I -X utf8 build.py <пакет> <куда>
 <куда> не должна существовать. Пакет не меняется: копируется целиком.
-Словарь берётся из dict/*.json рядом с этим скриптом (по имени, fixes.json последним);
-названия оружия из каталога пакета заменяются на игровые латинские (поле short).
+Словари берутся из dict/ (русский) и dict-en/ (английский) рядом с этим скриптом:
+dict_*.json по имени, затем fixes.json последним; названия оружия из каталога пакета
+заменяются на игровые латинские (поле short).
 """
 import json
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 HAN = re.compile(r"[\u4e00-\u9fff]")
 TAG_OLD = '<script defer src="./app.js"></script>'
-TAG_NEW = '<script defer src="./ru.js"></script>'
+TAG_NEW = '<script defer src="./i18n.js"></script>'
 BAT_MENU = '@call "%~dp0gui\\launch_gui.bat" %*'
 BAT_GAME = '@call "%~dp0gui\\launch_gui.bat" --launch-game %*'
 
@@ -40,6 +41,32 @@ def catalog_names(pkg):
     return names
 
 
+def load_dict(folder, pkg):
+    """Словарь одного языка из папки folder. Если папки или dict_*.json нет, возвращает что есть."""
+    dictionary = {}
+    if folder.is_dir():
+        for path in sorted(folder.glob("dict_*.json"), key=lambda p: p.name):
+            with open(path, encoding="utf-8") as f:
+                dictionary.update(json.load(f))
+    dictionary.update(catalog_names(pkg))
+    # null in fixes.json removes an entry: the original text stays (commands, file names).
+    dictionary = {k: v for k, v in dictionary.items() if v is not None}
+    fixes = folder / "fixes.json"
+    if fixes.is_file():
+        for k, v in json.loads(fixes.read_text(encoding="utf-8")).items():
+            if v is None:
+                dictionary.pop(k, None)
+            else:
+                dictionary[k] = v
+    # The page also shows "name（Key）" without the part in brackets.
+    for k, v in list(dictionary.items()):
+        base = re.fullmatch(r"([^（）]+)（[A-Za-z]+）", k)
+        short = re.fullmatch(r"(.+?)\s*[（(][A-Za-z]+[)）]", v)
+        if base and short:
+            dictionary.setdefault(base.group(1).strip(), short.group(1))
+    return dictionary
+
+
 def main():
     if len(sys.argv) != 3:
         print("usage: build.py <пакет> <куда>")
@@ -62,31 +89,13 @@ def main():
         return 1
     shutil.copytree(pkg, dest)
 
-    dictionary = {}
-    for path in sorted((HERE / "dict").glob("*.json"), key=lambda p: p.name):
-        with open(path, encoding="utf-8") as f:
-            dictionary.update(json.load(f))
-    dictionary.update(catalog_names(pkg))
-    # null in fixes.json removes an entry: the original text stays (commands, file names).
-    dictionary = {k: v for k, v in dictionary.items() if v is not None}
-    fixes = HERE / "dict" / "fixes.json"
-    if fixes.is_file():
-        for k, v in json.loads(fixes.read_text(encoding="utf-8")).items():
-            if v is None:
-                dictionary.pop(k, None)
-            else:
-                dictionary[k] = v
+    ru = load_dict(HERE / "dict", pkg)
+    en = load_dict(HERE / "dict-en", pkg)
     with open(HERE / "overlay.js", encoding="utf-8") as f:
         overlay = f.read()
-    # The page also shows "name（Key）" without the part in brackets.
-    for k, v in list(dictionary.items()):
-        base = re.fullmatch(r"([^（）]+)（[A-Za-z]+）", k)
-        short = re.fullmatch(r"(.+?)\s*[（(][A-Za-z]+[)）]", v)
-        if base and short:
-            dictionary.setdefault(base.group(1).strip(), short.group(1))
-    ru_js = "const RU_DICT = " + json.dumps(dictionary, ensure_ascii=False, indent=1) + ";\n" + overlay
-    with open(dest / "gui" / "static" / "ru.js", "w", encoding="utf-8", newline="") as f:
-        f.write(ru_js)
+    i18n_js = "const LANG_DICTS = " + json.dumps({"ru": ru, "en": en}, ensure_ascii=False, indent=1) + ";\n" + overlay
+    with open(dest / "gui" / "static" / "i18n.js", "w", encoding="utf-8", newline="") as f:
+        f.write(i18n_js)
 
     pos = index_text.index(TAG_OLD)
     line_start = index_text.rfind("\n", 0, pos) + 1
@@ -96,11 +105,16 @@ def main():
     with open(dest / "gui" / "static" / "index.html", "w", encoding="utf-8", newline="") as f:
         f.write(new_text)
 
-    for name, line in (("ПУЛЬТ.bat", BAT_MENU), ("ИГРАТЬ.bat", BAT_GAME)):
+    for name, line in (
+        ("ПУЛЬТ.bat", BAT_MENU),
+        ("CONSOLE.bat", BAT_MENU),
+        ("ИГРАТЬ.bat", BAT_GAME),
+        ("PLAY.bat", BAT_GAME),
+    ):
         with open(dest / name, "w", encoding="ascii", newline="") as f:
             f.write(line + "\r\n")
 
-    print(f"built: dictionary {len(dictionary)} entries")
+    print(f"built: ru {len(ru)} entries, en {len(en)} entries")
     return 0
 
 
