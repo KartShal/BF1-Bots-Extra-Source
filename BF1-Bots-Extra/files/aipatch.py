@@ -28,6 +28,7 @@
 # Ключи: mod.<поле>, switch.<имя>, ops.<поле>, names.
 
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -174,9 +175,20 @@ def _with_cryptbase(engine, game):
         if source.is_file() and (not target.is_file() or target.stat().st_size != source.stat().st_size
                                  or int(target.stat().st_mtime) != int(source.stat().st_mtime)):
             shutil.copy2(source, target)
-        return original(exe, args, mode, **kwargs)
+        return original(exe, _server_ip_first(args), mode, **kwargs)
 
     engine._launch_alpha = launch
+
+
+def _server_ip_first(args):
+    """The patch's dinput8.dll (0.8.0) checks the -dataPath value for ':' up to the end of the whole command line, so
+    "-dataPath "ModData/X" -Client.ServerIp 127.0.0.1:25200" is rejected and the game falls back to the EA app.
+    The order of the keys does not matter to the game: the address goes first."""
+    match = re.search(r"\s*(-Client\.ServerIp\s+\S+)", args)
+    if not match or "-dataPath" not in args or args.index("-dataPath") > match.start():
+        return args
+    rest = (args[:match.start()] + args[match.end():]).strip()
+    return (match.group(1) + " " + rest).strip()
 
 
 def _server(engine, game, profile_set):
