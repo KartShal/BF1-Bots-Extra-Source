@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-Version 2.3. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
+Version 2.4. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -121,6 +121,20 @@ Play with friends (v0.4 and v0.5; tried with two players on v0.4 over Tailscale)
    If your friend sees a black screen and a long loading, the host opens "Play with friends...": the menu
    shows whether Windows Firewall blocks the game and gives the fix commands.
 
+Dedicated server (bot mod v0.5 with AI patch 0.8.0 only; tried on one computer)
+   The bots run in a separate server program with no window, so your own game does not slow
+   down. "Play with friends..." shows the card "Dedicated server" when the patch 0.8.0 is
+   installed. Press "Start server" (it takes up to a minute), then "Join my own server".
+   Friends press "Connect" with your address as usual. "Server panel" opens the server's page
+   in the browser (http://127.0.0.1:10721). The server uses the AI patch settings and the mods
+   of this add-on.
+   Start the server from this menu, not from the patch's console: patch 0.8.0 starts its client
+   in a way it then refuses itself when mods are on ("Please launch the game from your
+   distribution platform" and EA App opens), and it does not put Frosty's CryptBase.dll next to
+   its server and client. The menu works around both.
+   Tested: the server starts and you can join it from the same computer. Not tested yet: friends
+   on the dedicated server, and whether every mod of this add-on is on the server.
+
 AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
    The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.
    Each bot mod needs its own patch version:
@@ -138,6 +152,9 @@ AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
       itself; if it asks something, press Enter. If it says it has no permission, right-click the
       file and choose "Run as administrator". Close the patch's console if it opens.
       (一键卸载还原.bat removes the patch again.)
+      The patch's own console is in Chinese. For patch 0.8.0 our release page also has
+      BF1BOT-AI-Patch-v0.8.0-console-RU-EN.zip: the same console in English and Russian. Install
+      the patch from the patch's own zip, then open CONSOLE.bat from the console zip's folder.
    4. Open START.bat of this add-on: the tick "AI patch for bots" is now shown and on.
    5. Press "AI patch settings..." at the top, set what you like, "Save", then "PLAY".
    In the settings window: number of bots, elite bots (on or off, classes, how many per team),

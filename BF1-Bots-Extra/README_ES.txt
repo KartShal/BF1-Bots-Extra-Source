@@ -1,6 +1,6 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Versión 2.3. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
+Versión 2.4. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
 del Sinaí, modo Conquista.
 
 
@@ -130,6 +130,20 @@ Jugar con amigos (v0.4 y v0.5; probado entre dos jugadores en la v0.4 con Tailsc
    Si tu amigo ve una pantalla negra y una carga muy larga, el anfitrión abre "Jugar con amigos...": el menú
    indica si el cortafuegos de Windows bloquea el juego y da los comandos para arreglarlo.
 
+Servidor dedicado (solo mod de bots v0.5 con parche de IA 0.8.0; probado en un ordenador)
+   Los bots se ejecutan en un programa de servidor aparte, sin ventana, así tu juego no se
+   ralentiza. "Jugar con amigos..." muestra la tarjeta "Servidor dedicado" si el parche 0.8.0
+   está instalado. Pulsa "Iniciar servidor" (tarda hasta un minuto) y luego "Entrar a mi
+   servidor". Tus amigos pulsan "Conectar" con tu dirección como siempre. "Panel del servidor"
+   abre la página del servidor en el navegador (http://127.0.0.1:10721). El servidor usa los
+   ajustes del parche de IA y los mods de este complemento.
+   Inicia el servidor desde este menú, no desde la consola del parche: el parche 0.8.0 inicia su
+   cliente de una forma que luego él mismo rechaza si hay mods ("Please launch the game from
+   your distribution platform" y se abre EA App), y no pone el CryptBase.dll de Frosty junto a
+   su servidor y su cliente. El menú evita los dos problemas.
+   Probado: el servidor arranca y se puede entrar desde el mismo ordenador. Sin probar todavía:
+   amigos en el servidor dedicado y si todos los mods de este complemento están en el servidor.
+
 Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
    El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
    archivo. Cada mod de bots necesita su versión del parche:
@@ -147,6 +161,9 @@ Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
       funciona solo; si pregunta algo, pulsa Intro. Si dice que no tiene permisos, clic derecho en el
       archivo y "Ejecutar como administrador". Cierra la consola del parche si se abre.
       (一键卸载还原.bat quita el parche.)
+      La consola del parche está en chino. Para el parche 0.8.0 nuestra página de versiones tiene
+      también BF1BOT-AI-Patch-v0.8.0-console-RU-EN.zip: la misma consola en inglés y ruso. Instala
+      el parche desde su propio zip y luego abre CONSOLE.bat desde la carpeta del zip de la consola.
    4. Abre START.bat de este complemento: la casilla "Parche de IA para los bots" ya aparece marcada.
    5. Pulsa "Ajustes del parche IA..." arriba, cambia lo que quieras, "Guardar" y luego "JUGAR".
    En la ventana de ajustes: número de bots, bots de élite (sí o no, clases, cuántos por equipo),
