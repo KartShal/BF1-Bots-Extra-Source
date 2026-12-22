@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-Version 2.4. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
+Version 2.5. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -139,30 +139,35 @@ AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
    The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.
    Each bot mod needs its own patch version:
    * bot mod v0.4: patch 0.7.9;
-   * bot mod v0.5: patch 0.8.0 (the older 0.7.9 does not work with v0.5). On 20 December 2026 it
-     was only in the patch's source code, not released. Our release page has a TEST BUILD of it,
-     made by us unchanged from the author's source (not official, MIT license file next to it).
-     Tested on one computer only: the game, this add-on's mods and the settings window worked; we
-     do not know how it works elsewhere, tell us in the Issues. Use the author's own 0.8.0 as soon
-     as it is released.
-   * bot mod v0.5.1: patch 0.8.1 (0.8.0 does not know v0.5.1). On 22 December 2026 it was not on
-     the author's releases page yet. Tried on one computer: the bots, elite bots and this add-on's
-     mods work; the dedicated server was not tried with it.
+   * bot mod v0.5: patch 0.8.0 (the older 0.7.9 does not work with v0.5);
+   * bot mod v0.5.1: patch 0.8.1 (0.8.0 does not know v0.5.1).
+     The author's releases page had only 0.7.9 on 22 December 2026. TEST BUILDS of the other two
+     are on our release pages (MIT license file next to them, not official): 0.8.1 on the page of
+     v2.5, 0.8.0 on the page of v2.4. We built 0.8.0 ourselves from the author's source. 0.8.1 is
+     a development build we did not make: its source is not published, we compared its files with
+     0.8.0 and found only the support of v0.5.1 and repairs. Each was tried on one or two computers
+     only: the bots, elite bots and this add-on's mods work. Tell us in the Issues how it works for
+     you. Use the author's own release as soon as there is one.
      If you had OUR test build of 0.8.0: before installing 0.8.1 rename dinput8.dll to
      dinput8.dll.old in the folders BF1BOT_Alpha_Solo, BF1BOT_Alpha_Server and BF1BOT_Alpha_Client
      inside the game folder (those you have), otherwise 0.8.1 stops with an error. Do not rename
      the dinput8.dll in the game folder itself: that one is the bot mod.
-   1. Close the game. Open https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
-      and download BF1BOT-AI-Patch-v<version>-win-x64.zip of the right version.
+   1. Close the game. Download the patch of the right version: 0.7.9 from
+      https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
+      0.8.1 (BF1BOT-AI-Patch-v0.8.1-win-x64-development.zip) or 0.8.0 from
+      https://github.com/KartShal/BF1-Bots-Extra-Download/releases
    2. Extract the whole zip into a new folder in Downloads or on the Desktop.
    3. Double-click 一键安装.bat ("one-click install"). Its window is in Chinese. It normally runs by
       itself; if it asks something, press Enter. If it says it has no permission, right-click the
       file and choose "Run as administrator". Close the patch's console if it opens.
       (一键卸载还原.bat removes the patch again.)
-      The patch's own console is in Chinese. For patch 0.8.0 our release page also has
-      BF1BOT-AI-Patch-v0.8.0-console-RU-EN.zip: the same console in English and Russian. Install
+      The patch's own console is in Chinese. Next to 0.8.0 and 0.8.1 our release pages also have
+      BF1BOT-AI-Patch-v<version>-console-RU-EN.zip: the same console in English and Russian. Install
       the patch from the patch's own zip, then open CONSOLE.bat from the console zip's folder.
    4. Open START.bat of this add-on: the tick "AI patch for bots" is now shown and on.
+      Not shown? Then the patch is not installed in this game folder: its version does not match
+      the bot mod, 一键安装.bat was not run or stopped with an error, the antivirus removed a file
+      from BF1BOT_Alpha_Solo, or the menu points to another game folder.
    5. Press "AI patch settings..." at the top, set what you like, "Save", then "PLAY".
    In the settings window: number of bots, elite bots (on or off, classes, how many per team),
    accuracy, medics and support, damage, classes and bans, grenades, vehicles, behaviour, and with
@@ -171,6 +176,8 @@ AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
    patch folder you installed the patch from: it looks in Downloads and on the Desktop, otherwise
    it asks for it.
    Elite bots come with the kits of the map: no extra mods are needed.
+   Known problem of patch 0.8.1: after leaving a match to the main menu the next match can have no
+   bots. Restart the game before the next match.
    The settings act in single player only, not when you play with friends.
    At every save the patch keeps a copy of its settings in its folder, and the copy holds your EA
    mail and password: do not share that folder or the game folder.

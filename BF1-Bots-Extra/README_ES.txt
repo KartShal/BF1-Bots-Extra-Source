@@ -1,6 +1,6 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Versión 2.4. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
+Versión 2.5. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
 del Sinaí, modo Conquista.
 
 
@@ -148,30 +148,36 @@ Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
    El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
    archivo. Cada mod de bots necesita su versión del parche:
    * mod de bots v0.4: parche 0.7.9;
-   * mod de bots v0.5: parche 0.8.0 (la 0.7.9 no funciona con la v0.5). El 20 de diciembre de 2026
-     solo estaba en el código fuente del parche, sin publicar. Nuestra página de versiones tiene
-     una COMPILACIÓN DE PRUEBA, hecha por nosotros sin cambios desde el código del autor (no es
-     oficial; al lado está su licencia MIT). Probada en un solo ordenador: el juego, los mods de
-     este complemento y la ventana de ajustes funcionaron; no sabemos cómo va en otros, cuéntanos
-     en Issues. En cuanto el autor publique su 0.8.0, usa la suya.
-   * mod de bots v0.5.1: parche 0.8.1 (la 0.8.0 no conoce la v0.5.1). El 22 de diciembre de 2026
-     aún no estaba en la página de versiones del autor. Probado en un ordenador: los bots, los bots
-     de élite y los mods de este complemento funcionan; el servidor dedicado no se probó con él.
+   * mod de bots v0.5: parche 0.8.0 (la 0.7.9 no funciona con la v0.5);
+   * mod de bots v0.5.1: parche 0.8.1 (la 0.8.0 no conoce la v0.5.1).
+     El 22 de diciembre de 2026 la página del autor solo tenía la 0.7.9. En nuestras páginas de
+     versiones hay COMPILACIONES DE PRUEBA de las otras dos (con su licencia MIT al lado, no son
+     oficiales): la 0.8.1 en la página de la v2.5 y la 0.8.0 en la de la v2.4. La 0.8.0 la
+     compilamos nosotros desde el código del autor. La 0.8.1 es una compilación de desarrollo que
+     no hicimos nosotros: su código no está publicado; comparamos sus archivos con la 0.8.0 y solo
+     vimos la compatibilidad con la v0.5.1 y arreglos. Cada una se probó en uno o dos ordenadores:
+     los bots, los bots de élite y los mods de este complemento funcionan. Cuéntanos en Issues cómo
+     te va. En cuanto el autor publique la suya, usa esa.
      Si tenías NUESTRA compilación de prueba 0.8.0: antes de instalar la 0.8.1 cambia el nombre de
      dinput8.dll a dinput8.dll.old en las carpetas BF1BOT_Alpha_Solo, BF1BOT_Alpha_Server y
      BF1BOT_Alpha_Client de la carpeta del juego (las que tengas); si no, la 0.8.1 se detiene con un
      error. No cambies el dinput8.dll de la propia carpeta del juego: ese es el mod de bots.
-   1. Cierra el juego. Abre https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
-      y descarga BF1BOT-AI-Patch-v<versión>-win-x64.zip de la versión correcta.
+   1. Cierra el juego. Descarga el parche de la versión correcta: la 0.7.9 de
+      https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
+      la 0.8.1 (BF1BOT-AI-Patch-v0.8.1-win-x64-development.zip) o la 0.8.0 de
+      https://github.com/KartShal/BF1-Bots-Extra-Download/releases
    2. Extrae todo el zip en una carpeta nueva en Descargas o en el Escritorio.
    3. Doble clic en 一键安装.bat ("instalación en un clic"). Su ventana está en chino. Normalmente
       funciona solo; si pregunta algo, pulsa Intro. Si dice que no tiene permisos, clic derecho en el
       archivo y "Ejecutar como administrador". Cierra la consola del parche si se abre.
       (一键卸载还原.bat quita el parche.)
-      La consola del parche está en chino. Para el parche 0.8.0 nuestra página de versiones tiene
-      también BF1BOT-AI-Patch-v0.8.0-console-RU-EN.zip: la misma consola en inglés y ruso. Instala
+      La consola del parche está en chino. Junto a la 0.8.0 y la 0.8.1 nuestras páginas de versiones
+      tienen también BF1BOT-AI-Patch-v<versión>-console-RU-EN.zip: la misma consola en inglés y ruso. Instala
       el parche desde su propio zip y luego abre CONSOLE.bat desde la carpeta del zip de la consola.
    4. Abre START.bat de este complemento: la casilla "Parche de IA para los bots" ya aparece marcada.
+      ¿No aparece? Entonces el parche no está instalado en esta carpeta del juego: su versión no
+      corresponde al mod de bots, no se ejecutó 一键安装.bat o se detuvo con un error, el antivirus
+      quitó un archivo de BF1BOT_Alpha_Solo, o el menú apunta a otra carpeta del juego.
    5. Pulsa "Ajustes del parche IA..." arriba, cambia lo que quieras, "Guardar" y luego "JUGAR".
    En la ventana de ajustes: número de bots, bots de élite (sí o no, clases, cuántos por equipo),
    puntería, médicos y apoyo, daño, clases y prohibiciones, granadas, vehículos, conducta y, con el
@@ -180,6 +186,8 @@ Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
    La ventana usa la carpeta desde la que instalaste el parche: la busca en Descargas o en el
    Escritorio; si no la encuentra, la pide.
    Los bots de élite usan el equipo del mapa: no hacen falta mods extra.
+   Problema conocido del parche 0.8.1: tras salir de una partida al menú principal, la siguiente
+   puede quedarse sin bots. Reinicia el juego antes de la siguiente partida.
    Los ajustes valen solo para un jugador, no al jugar con amigos.
    En cada guardado el parche deja una copia de sus ajustes en su carpeta, y la copia tiene tu correo
    y contraseña de EA: no compartas esa carpeta ni la del juego.
