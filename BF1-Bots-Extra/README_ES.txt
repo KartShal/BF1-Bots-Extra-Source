@@ -130,9 +130,9 @@ Jugar con amigos (v0.4 y v0.5; probado entre dos jugadores en la v0.4 con Tailsc
    Si tu amigo ve una pantalla negra y una carga muy larga, el anfitrión abre "Jugar con amigos...": el menú
    indica si el cortafuegos de Windows bloquea el juego y da los comandos para arreglarlo.
 
-Servidor dedicado (solo mod de bots v0.5 con parche de IA 0.8.0; probado en un ordenador)
+Servidor dedicado (mod de bots v0.5 con parche de IA 0.8.0, o v0.5.1 con 0.8.1; probado en un ordenador)
    Los bots se ejecutan en un programa de servidor aparte, sin ventana, así tu juego no se
-   ralentiza. "Jugar con amigos..." muestra la tarjeta "Servidor dedicado" si el parche 0.8.0
+   ralentiza. "Jugar con amigos..." muestra la tarjeta "Servidor dedicado" si el parche
    está instalado. Pulsa "Iniciar servidor" (tarda hasta un minuto) y luego "Entrar a mi
    servidor". Tus amigos pulsan "Conectar" con tu dirección como siempre. "Panel del servidor"
    abre la página del servidor en el navegador (http://127.0.0.1:10721). El servidor usa los
@@ -154,6 +154,13 @@ Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
      oficial; al lado está su licencia MIT). Probada en un solo ordenador: el juego, los mods de
      este complemento y la ventana de ajustes funcionaron; no sabemos cómo va en otros, cuéntanos
      en Issues. En cuanto el autor publique su 0.8.0, usa la suya.
+   * mod de bots v0.5.1: parche 0.8.1 (la 0.8.0 no conoce la v0.5.1). El 22 de diciembre de 2026
+     aún no estaba en la página de versiones del autor. Probado en un ordenador: los bots, los bots
+     de élite y los mods de este complemento funcionan; el servidor dedicado no se probó con él.
+     Si tenías NUESTRA compilación de prueba 0.8.0: antes de instalar la 0.8.1 cambia el nombre de
+     dinput8.dll a dinput8.dll.old en las carpetas BF1BOT_Alpha_Solo, BF1BOT_Alpha_Server y
+     BF1BOT_Alpha_Client de la carpeta del juego (las que tengas); si no, la 0.8.1 se detiene con un
+     error. No cambies el dinput8.dll de la propia carpeta del juego: ese es el mod de bots.
    1. Cierra el juego. Abre https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
       y descarga BF1BOT-AI-Patch-v<versión>-win-x64.zip de la versión correcta.
    2. Extrae todo el zip en una carpeta nueva en Descargas o en el Escritorio.

@@ -1,6 +1,6 @@
 // The window «Игра по сети» (play with friends) for the bot mod v0.4 and v0.5. Nothing is installed here: the window shows the
 // addresses of this PC and starts bf1_no_drm.exe the way PLAY does, the friend's start gets the host's address.
-// Ordinary network play runs without the AI patch. With v0.5 and AI patch 0.8.0 there is also its dedicated server
+// Ordinary network play runs without the AI patch. With v0.5 and AI patch 0.8.0 or v0.5.1 and 0.8.1 there is also its dedicated server
 // (BF1BOT_Alpha_Server), started through the patch's own engine (aipatch.py server / join-local).
 using System;
 using System.Collections;
@@ -171,7 +171,7 @@ internal sealed class NetworkWindow : DarkWindow {
 
         GrowStack body = new GrowStack { Width = 780 };
         body.Add(cards);
-        if (menu.HasServerPatch) body.Add(Ui.Margin(Ui.Card(Say("Отдельный сервер (бот-мод v0.5 + ИИ-патч 0.8.0)", "Dedicated server (bot mod v0.5 + AI patch 0.8.0)", "Servidor dedicado (mod de bots v0.5 + parche de IA 0.8.0)"), ServerBody()), 12, 10, 12, 0));
+        if (menu.HasServerPatch) body.Add(Ui.Margin(Ui.Card(Say("Отдельный сервер (бот-мод v0.5 + ИИ-патч 0.8)", "Dedicated server (bot mod v0.5 + AI patch 0.8)", "Servidor dedicado (mod de bots v0.5 + parche de IA 0.8)"), ServerBody()), 12, 10, 12, 0));
         body.Add(Ui.Margin(sets, 12, 10, 12, 0)).Add(Ui.Margin(warn, 12, 4, 12, 12));
         Body = body;
     }

@@ -1,4 +1,4 @@
-// The settings window of the AI patch (BF1BOT AI Patch 0.7.9 for bot mod v0.4, 0.8.0 for v0.5). The patch does all the reading and
+// The settings window of the AI patch (BF1BOT AI Patch 0.7.9 for bot mod v0.4, 0.8.0 for v0.5, 0.8.1 for v0.5.1). The patch does all the reading and
 // writing: files\aipatch.py runs the patch's own Python with its engine. This window shows the table of AiPatchFields.cs
 // with the values the patch reports and sends only the values the player changed.
 using System;
@@ -146,7 +146,7 @@ internal sealed class AiPatchWindow : DarkWindow {
         Subtitle(Say("Настройки ИИ-патча. Действуют при следующем запуске игры.",
             "Settings of the AI patch. They apply the next time the game starts.",
             "Ajustes del parche de IA. Se aplican la próxima vez que inicies el juego.")
-            + (version == "0.7.9" || version == "0.8.0" ? "" : Say(" Проверено только с версиями 0.7.9 и 0.8.0.", " Tested only with versions 0.7.9 and 0.8.0.", " Probado solo con las versiones 0.7.9 y 0.8.0.")), Ui.Muted);
+            + (version == "0.7.9" || version == "0.8.0" || version == "0.8.1" ? "" : Say(" Проверено только с версиями 0.7.9, 0.8.0 и 0.8.1.", " Tested only with versions 0.7.9, 0.8.0 and 0.8.1.", " Probado solo con las versiones 0.7.9, 0.8.0 y 0.8.1.")), Ui.Muted);
 
         // One tab per T line; the cards of the table go into its three columns.
         List<AiRow> rows = ParseTable();

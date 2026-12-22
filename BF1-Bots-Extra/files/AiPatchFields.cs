@@ -1,4 +1,4 @@
-// What the AI patch settings window shows (BF1BOT AI Patch 0.7.9 for bot mod v0.4, 0.8.0 for v0.5). One line, one thing:
+// What the AI patch settings window shows (BF1BOT AI Patch 0.7.9 for bot mod v0.4, 0.8.0 for v0.5, 0.8.1 for v0.5.1). One line, one thing:
 //   T|ru|en|es                  a tab
 //   C|ru|en|es|column           a card in column 0, 1 or 2 of the tab
 //   N|ru|en|es                  a grey note in the card

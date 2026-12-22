@@ -121,9 +121,9 @@ Play with friends (v0.4 and v0.5; tried with two players on v0.4 over Tailscale)
    If your friend sees a black screen and a long loading, the host opens "Play with friends...": the menu
    shows whether Windows Firewall blocks the game and gives the fix commands.
 
-Dedicated server (bot mod v0.5 with AI patch 0.8.0 only; tried on one computer)
+Dedicated server (bot mod v0.5 with AI patch 0.8.0, or v0.5.1 with 0.8.1; tried on one computer)
    The bots run in a separate server program with no window, so your own game does not slow
-   down. "Play with friends..." shows the card "Dedicated server" when the patch 0.8.0 is
+   down. "Play with friends..." shows the card "Dedicated server" when the patch is
    installed. Press "Start server" (it takes up to a minute), then "Join my own server".
    Friends press "Connect" with your address as usual. "Server panel" opens the server's page
    in the browser (http://127.0.0.1:10721). The server uses the AI patch settings and the mods
@@ -145,6 +145,13 @@ AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
      Tested on one computer only: the game, this add-on's mods and the settings window worked; we
      do not know how it works elsewhere, tell us in the Issues. Use the author's own 0.8.0 as soon
      as it is released.
+   * bot mod v0.5.1: patch 0.8.1 (0.8.0 does not know v0.5.1). On 22 December 2026 it was not on
+     the author's releases page yet. Tried on one computer: the bots, elite bots and this add-on's
+     mods work; the dedicated server was not tried with it.
+     If you had OUR test build of 0.8.0: before installing 0.8.1 rename dinput8.dll to
+     dinput8.dll.old in the folders BF1BOT_Alpha_Solo, BF1BOT_Alpha_Server and BF1BOT_Alpha_Client
+     inside the game folder (those you have), otherwise 0.8.1 stops with an error. Do not rename
+     the dinput8.dll in the game folder itself: that one is the bot mod.
    1. Close the game. Open https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
       and download BF1BOT-AI-Patch-v<version>-win-x64.zip of the right version.
    2. Extract the whole zip into a new folder in Downloads or on the Desktop.
