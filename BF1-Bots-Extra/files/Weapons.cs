@@ -283,6 +283,7 @@ internal static class Tool {
         int start = table + 16 * count;
         byte[] header = new byte[table];
         Array.Copy(mod, header, table);
+        cache.Begin(header, weapons.Select(w => w.Entry.Name));
         var blobs = new List<byte[]>();
         for (int i = 0; i < count; i++) {
             int offset = (int)BitConverter.ToInt64(mod, table + 16 * i), size = (int)BitConverter.ToInt64(mod, table + 16 * i + 8);
@@ -297,6 +298,7 @@ internal static class Tool {
             byte[] blob = Utils.CompressFile(weapon.Patched);
             int at = IndexOf(header, Utils.GenerateSha1(old).ToByteArray(), header.Length);
             Need(at >= 0 && BitConverter.ToInt64(header, at + 20) == plain.Length, "resource record not found for " + weapon.Entry.Name);
+            cache.Block(weapon.Entry.Name, at);
             Utils.GenerateSha1(blob).ToByteArray().CopyTo(header, at);
             BitConverter.GetBytes((long)weapon.Patched.Length).CopyTo(header, at + 20);
             blobs.Add(blob);
@@ -431,7 +433,7 @@ internal static class Tool {
     }
 
     // OwnFirst: the gun keeps its own first fire mode; functions whose first mode equals Number are left alone.
-    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double Only = double.NaN; public bool OwnFirst; }
+    static readonly EditCache cache = new EditCache();
 
     static readonly double Half55 = Math.Tan(27.5 * Math.PI / 180);
     static double Num(string text) { return double.Parse(text, CultureInfo.InvariantCulture); }
@@ -526,6 +528,8 @@ internal static class Tool {
             try {
                 // The other kind of line is skipped without a word; Z, A and F belong to the game's own guns only.
                 if (p[0] == "W" ? IsPorted(p[1]) != ported : ported) continue;
+                if (cache.Restore(line, rules)) continue;
+                int start = rules.Count;
                 if (p[0] == "W") {
                     string asset = p[1];
                     string[] sways = p[2].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
@@ -636,6 +640,7 @@ internal static class Tool {
                     foreach (string s in new[] { "", "_SP_Player" })
                         Add(rules, "Gameplay/Weapons/FieldKits/FlameThrower/FlameThrower_projectile" + s, @"\.(DoTTickDamage|BlastDamage)$", "mul", v);
                 }
+                cache.Remember(line, rules, start);
             }
             catch (Exception problem) { Console.WriteLine("skipped line: " + line + " (" + problem.Message + ")"); }
         }
@@ -756,6 +761,7 @@ internal static class Tool {
     }
 
     internal static int Run(string[] args) {
+        cache.Open(ref args, "Weapons");
         // --free-tank-rifle, --ported <New.fbmod> and --unlimited may come anywhere after weapons.txt; they are taken out, so args[4] stays the base mod.
         bool freeTankRifle = false, unlimited = false;
         string ported = null;
@@ -781,6 +787,13 @@ internal static class Tool {
             try {
                 EbxAssetEntry entry = am.GetEbxEntry(byAsset.Key);
                 Need(entry != null, "no such file");
+                string key = cache.Key(byAsset);
+                byte[] cached;
+                if (cache.Get(key, out cached)) {
+                    if (cached.Length == 0) continue;
+                    files.Add(new Weapon { Entry = entry, Patched = cached });
+                    continue;
+                }
                 byte[] original;
                 var held = source == null ? null : source.Resources.SingleOrDefault(r => r.Type != ModResourceType.Embedded && String.Equals(r.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
                 if (held != null) {
@@ -791,18 +804,28 @@ internal static class Tool {
                 }
                 EbxAsset result;
                 byte[] patched = Change(entry.Name, original, byAsset, out result);
-                if (patched == null) continue;
+                if (patched == null) { cache.Put(key, new byte[0]); continue; }
+                cache.Put(key, patched);
                 files.Add(new Weapon { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid });
             }
             catch (Exception problem) { Console.WriteLine("skipped {0}: {1}", byAsset.Key.Split('/').Last(), problem.Message); }
         }
         if (files.Count == 0) { Console.WriteLine("nothing to change"); return 0; }
 
-        foreach (Weapon w in files) am.ModifyEbx(w.Entry.Name, w.Asset);
-        ModSettings settings = new ModSettings { Title = "BF1 Bots Extra Weapons", Author = "BF1 Bots Extra", Category = "Gameplay", Version = "1.0",
-            Description = "Weapon settings chosen in the menu. Bots too." };
-        new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
-        Replace(path, files);
+        if (!cache.Pack(path, files.Select(w => w.Entry.Name), files.ToDictionary(w => w.Entry.Name, w => w.Patched))) {
+            foreach (Weapon w in files) {
+                if (w.Asset == null) {
+                    IList classes, fields;
+                    w.Asset = Parse(w.Patched, out classes, out fields);
+                    w.File = w.Asset.FileGuid;
+                }
+                am.ModifyEbx(w.Entry.Name, w.Asset);
+            }
+            ModSettings settings = new ModSettings { Title = "BF1 Bots Extra Weapons", Author = "BF1 Bots Extra", Category = "Gameplay", Version = "1.0",
+                Description = "Weapon settings chosen in the menu. Bots too." };
+            new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
+            Replace(path, files);
+        }
 
         FrostyMod mod = new FrostyMod(path);
         var stored = mod.Resources.Where(r => r.Type != ModResourceType.Embedded).ToList();
@@ -813,6 +836,7 @@ internal static class Tool {
             using (CasReader cas = new CasReader(new MemoryStream(blob))) Need(cas.Read().SequenceEqual(w.Patched), "stored bytes differ for " + w.Entry.Name);
             Need(file.Sha1 == Utils.GenerateSha1(blob) && file.Size == w.Patched.Length, "resource record is wrong for " + w.Entry.Name);
         }
+        cache.Save();
         Console.WriteLine("weapon mod: {0} files", stored.Count);
         return 0;
     }

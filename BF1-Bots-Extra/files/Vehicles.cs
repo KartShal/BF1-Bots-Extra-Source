@@ -278,6 +278,7 @@ internal static class Tool {
         int start = table + 16 * count;
         byte[] header = new byte[table];
         Array.Copy(mod, header, table);
+        cache.Begin(header, weapons.Select(w => w.Entry.Name));
         var blobs = new List<byte[]>();
         for (int i = 0; i < count; i++) {
             int offset = (int)BitConverter.ToInt64(mod, table + 16 * i), size = (int)BitConverter.ToInt64(mod, table + 16 * i + 8);
@@ -292,6 +293,7 @@ internal static class Tool {
             byte[] blob = Utils.CompressFile(weapon.Patched);
             int at = IndexOf(header, Utils.GenerateSha1(old).ToByteArray(), header.Length);
             Need(at >= 0 && BitConverter.ToInt64(header, at + 20) == plain.Length, "resource record not found for " + weapon.Entry.Name);
+            cache.Block(weapon.Entry.Name, at);
             Utils.GenerateSha1(blob).ToByteArray().CopyTo(header, at);
             BitConverter.GetBytes((long)weapon.Patched.Length).CopyTo(header, at + 20);
             blobs.Add(blob);
@@ -425,7 +427,7 @@ internal static class Tool {
         return BitConverter.GetBytes((float)v);
     }
 
-    sealed class Rule { public string Asset; public Regex Path; public string How; public double Number; public double Only = double.NaN; }
+    static readonly EditCache cache = new EditCache();
 
     static double Num(string text) { return double.Parse(text, CultureInfo.InvariantCulture); }
 
@@ -489,6 +491,8 @@ internal static class Tool {
             if (line.Length == 0 || line.StartsWith("#")) continue;
             string[] p = line.Split('\t');
             try {
+                if (cache.Restore(line, rules)) continue;
+                int start = rules.Count;
                 string kind = p[0];
                 string[] assets = p[1].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
                 Need(assets.Length > 0, "no file in line");
@@ -575,6 +579,7 @@ internal static class Tool {
                         case "Pturn": AddAll(rules, assets, @"^WingPhysicsData#\d+\.FlapLift$", "mul", v); break;
                     }
                 }
+                cache.Remember(line, rules, start);
             }
             catch (Exception problem) { Console.WriteLine("skipped line: " + line + " (" + problem.Message + ")"); }
         }
@@ -606,6 +611,7 @@ internal static class Tool {
     }
 
     internal static int Run(string[] args) {
+        cache.Open(ref args, "Vehicles");
         Load(args[1]);
         AssetManager am = App.AssetManager;
         string path = Path.GetFullPath(args[3]);
@@ -616,6 +622,13 @@ internal static class Tool {
             try {
                 EbxAssetEntry entry = am.GetEbxEntry(byAsset.Key);
                 Need(entry != null, "no such file");
+                string key = cache.Key(byAsset);
+                byte[] cached;
+                if (cache.Get(key, out cached)) {
+                    if (cached.Length == 0) continue;
+                    files.Add(new Patch1 { Entry = entry, Patched = cached });
+                    continue;
+                }
                 byte[] original;
                 using (Stream s = am.GetEbxStream(entry))
                 using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); original = copy.ToArray(); }
@@ -632,7 +645,7 @@ internal static class Tool {
                         if (!value.Equals(old)) target[pair.Key] = value; else target.Remove(pair.Key);
                     }
                 }
-                if (target.Count == 0) continue;
+                if (target.Count == 0) { cache.Put(key, new byte[0]); continue; }
                 // The places come from the file's own field tables; if that fails, the values are searched for.
                 Dictionary<string, int> quick = QuickPlaces(original, before, target.Keys);
                 byte[] patched = null;
@@ -651,17 +664,27 @@ internal static class Tool {
                     patched = Patched(original, before, target, places, out result);
                 }
                 Console.WriteLine("{0}: {1} values", entry.Name.Split('/').Last(), target.Count);
+                cache.Put(key, patched);
                 files.Add(new Patch1 { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid });
             }
             catch (Exception problem) { Console.WriteLine("skipped {0}: {1}", byAsset.Key.Split('/').Last(), problem.Message); }
         }
         if (files.Count == 0) { Console.WriteLine("nothing to change"); return 0; }
 
-        foreach (Patch1 w in files) am.ModifyEbx(w.Entry.Name, w.Asset);
-        ModSettings settings = new ModSettings { Title = "BF1 Bots Extra Vehicles", Author = "BF1 Bots Extra", Category = "Gameplay", Version = "1.0",
-            Description = "Vehicle settings chosen in the menu. Bots too." };
-        new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
-        Replace(path, files);
+        if (!cache.Pack(path, files.Select(w => w.Entry.Name), files.ToDictionary(w => w.Entry.Name, w => w.Patched))) {
+            foreach (Patch1 w in files) {
+                if (w.Asset == null) {
+                    IList classes, fields;
+                    w.Asset = Parse(w.Patched, out classes, out fields);
+                    w.File = w.Asset.FileGuid;
+                }
+                am.ModifyEbx(w.Entry.Name, w.Asset);
+            }
+            ModSettings settings = new ModSettings { Title = "BF1 Bots Extra Vehicles", Author = "BF1 Bots Extra", Category = "Gameplay", Version = "1.0",
+                Description = "Vehicle settings chosen in the menu. Bots too." };
+            new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
+            Replace(path, files);
+        }
 
         FrostyMod mod = new FrostyMod(path);
         var stored = mod.Resources.Where(r => r.Type != ModResourceType.Embedded).ToList();
@@ -672,6 +695,7 @@ internal static class Tool {
             using (CasReader cas = new CasReader(new MemoryStream(blob))) Need(cas.Read().SequenceEqual(w.Patched), "stored bytes differ for " + w.Entry.Name);
             Need(file.Sha1 == Utils.GenerateSha1(blob) && file.Size == w.Patched.Length, "resource record is wrong for " + w.Entry.Name);
         }
+        cache.Save();
         Console.WriteLine("vehicle mod: {0} files", stored.Count);
         return 0;
     }

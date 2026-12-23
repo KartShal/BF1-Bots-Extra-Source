@@ -218,12 +218,25 @@ function Save-Ready($keyFile, $mod, [string[]]$inputs) {
 
 # Inputs of the whole profile (ModData\<pack>): the game and Frosty it is made from, the game layout (it changes after a game
 # update), the Apply tool and the mods in their order. If one of them changed, the profile is made again; otherwise it is kept.
+# Seven Weapons Set was just verified by Get-Ready. Reuse that checksum
+# for the remaining consumers in this run only, while the file is unchanged.
+function Get-ModSum($name) {
+    $path = Join-Path $files "mods\$name"
+    if ($verifiedSeven -and $name -ceq $sevenSetMod) {
+        $info = [IO.FileInfo]::new($path)
+        if ($info.Length -eq $verifiedSeven.Length -and $info.LastWriteTimeUtc -eq $verifiedSeven.Time) {
+            return $verifiedSeven.Sum
+        }
+    }
+    return Get-Sum $path
+}
+
 function Get-ProfileInput($game, $frosty, $files, $pack, [string[]]$mods) {
     $inputs = @("game $game", "pack $pack", "layout $(Get-Sum "$game\Patch\layout.toc")", "frosty $frosty $(Get-Sum "$frosty\FrostySdk.dll")", "apply $(Get-Sum (Join-Path $files 'Apply.cs'))")
     # A mod with an .anim next to it (weapon animations for the maps) adds its own inputs; mods without one add nothing new.
     $hasAnim = $false
     foreach ($m in $mods) {
-        $inputs += "mod $m $(Get-Sum (Join-Path $files "mods\$m"))"
+        $inputs += "mod $m $(Get-ModSum $m)"
         $animPath = [IO.Path]::ChangeExtension((Join-Path $files "mods\$m"), '.anim')
         if (Test-Path -LiteralPath $animPath) { $inputs += "anim $m $(Get-Sum $animPath)"; $hasAnim = $true }
     }
@@ -377,14 +390,42 @@ if ($mods.Count -gt 0) {
     $refs = @("$Frosty\FrostyCore.dll", "$Frosty\FrostySdk.dll", "$Frosty\FrostyModSupport.dll", "$Frosty\FrostyControls.dll",
         "$fw\System.Core.dll", "$fw\Microsoft.CSharp.dll", "$fw\WPF\WindowsBase.dll", "$fw\WPF\PresentationCore.dll",
         "$fw\WPF\PresentationFramework.dll", "$fw\System.Xaml.dll") | ForEach-Object { "/reference:$_" }
-    & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Apply.exe" $refs (Join-Path $files 'Apply.cs')
-    if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+    # Compare the old key with current inputs. Only one menu-generated mod
+    # may differ. Its original bytes must still match the recorded checksum.
+    function Get-ChangedEdit($keyText, $target, [string[]]$current, $kind) {
+        if ($DryRun -or -not $keyText) { return }
+        $previous = @($keyText -split "\x0D?\x0A" | Where-Object { $_ } | Select-Object -Skip 1)
+        if ($previous.Count -ne $current.Count) { return }
+        $diff = @(for ($i = 0; $i -lt $previous.Count; $i++) {
+            if ($previous[$i] -cne $current[$i]) { $i }
+        })
+        if ($diff.Count -ne 1) { return }
+        $index = $diff[0]
+        if ($previous[$index] -cnotmatch "^$kind (BF1-Bots-Extra-(Weapons|Vehicles)\.fbmod) ([A-F0-9]{64})$") { return }
+        $name = $Matches[1]
+        $oldSum = $Matches[3]
+        if (-not $current[$index].StartsWith("$kind $name ")) { return }
+        if ((Get-Sum "$work\$name.previous") -cne $oldSum) { return }
+        if ((Get-Ready $keyText $target $previous) -ne 'ready') { return }
+        if (-not $script:fastCompiled) {
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\FastProfile.exe" (Join-Path $files 'FastProfile.cs') | Out-Host
+            if ($LASTEXITCODE -ne 0) { return }
+            $script:fastCompiled = $true
+        }
+        return $name
+    }
+    $script:fastCompiled = $false
 
+    $editSource = Join-Path $files 'EditCache.cs'
+    # Exclude only the settings file. The cache tracks individual lines and their ordered effects.
+    function Get-EditStamp([string[]]$inputs) {
+        return (($inputs | Where-Object { $_ -notlike 'settings *' }) -join '|')
+    }
     if ($customWeapons -or $freeTankRifle) {
         $weaponsKey = Join-Path $work 'Weapons.key'
         $weaponsModPath = Join-Path $files "mods\$weaponsMod"
         # Inputs of the weapon mod: if none of them changed since the last build, the ready mod is kept.
-        $weaponsInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Weapons.cs'))", "settings $(Get-Sum $weaponsFile)")
+        $weaponsInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Weapons.cs'))", "cache $(Get-Sum $editSource)", "settings $(Get-Sum $weaponsFile)")
         if ($weaponsBase) { $weaponsBaseSum = Get-Sum (Join-Path $files "mods\$weaponsBase"); $weaponsInputs += "base $weaponsBase $weaponsBaseSum" }
         $weaponsInputs += "rifle $freeTankRifle"
         $weaponsOld = if (Test-Path -LiteralPath $weaponsKey) { [IO.File]::ReadAllText($weaponsKey) } else { '' }
@@ -392,17 +433,20 @@ if ($mods.Count -gt 0) {
             Write-Host ""
             Write-Mark step "$($t.reused) $weaponsMod" White
         } else {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs') $editSource
             if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
             Write-Host ""
             Write-Mark step $t.weapons Cyan
+            if (-not $DryRun -and (Test-Path -LiteralPath $weaponsModPath)) {
+                Copy-Item -LiteralPath $weaponsModPath -Destination "$work\$weaponsMod.previous" -Force
+            }
             Remove-Item -LiteralPath $weaponsKey, $weaponsModPath -ErrorAction SilentlyContinue
             # The base mod is added only if there is one (an empty string argument would be lost in PowerShell 5.1).
             $weaponArgs = @($Frosty, $Game, $weaponsFile, $weaponsModPath)
             if ($weaponsBase) { $weaponArgs += (Join-Path $files "mods\$weaponsBase") }
             if ($freeTankRifle) { $weaponArgs += '--free-tank-rifle' }
             Push-Location $work
-            & "$work\Weapons.exe" @weaponArgs | Tee-Object -Variable weaponsSaid
+            & "$work\Weapons.exe" @weaponArgs --cache (Get-EditStamp $weaponsInputs) | Tee-Object -Variable weaponsSaid
             $code = $LASTEXITCODE
             Pop-Location
             if ($code -ne 0) { Stop-Install $t.weaponsFailed }
@@ -413,6 +457,7 @@ if ($mods.Count -gt 0) {
         if (-not (Test-Path -LiteralPath $weaponsModPath)) { $mods = @($mods | Where-Object { $_ -ne $weaponsMod }) }
     }
 
+    $verifiedSeven = $null
     # Set: New with the chosen settings of the seven guns (Weapons.exe --ported, --unlimited with unlimited ammo).
     if ($sevenSet) {
         $sevenKey = Join-Path $work 'SevenWeapons.key'
@@ -420,13 +465,18 @@ if ($mods.Count -gt 0) {
         $sevenNew = Join-Path $files 'mods\BF1-SevenWeapons-New.fbmod'
         $sevenUnlimited = if ($Ammo -eq 'y') { 'y' } else { 'n' }
         # Inputs of Set: if none of them changed since the last build, the ready mod is kept.
-        $sevenInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Weapons.cs'))", "new $(Get-Sum $sevenNew)", "unlimited $sevenUnlimited")
+        $sevenInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Weapons.cs'))", "cache $(Get-Sum $editSource)", "new $(Get-Sum $sevenNew)", "unlimited $sevenUnlimited")
         $sevenInputs += @($sevenPorts | ForEach-Object { "line $_" })
         $sevenOld = if (Test-Path -LiteralPath $sevenKey) { [IO.File]::ReadAllText($sevenKey) } else { '' }
-        if (Get-Ready $sevenOld $sevenModPath $sevenInputs) {
+        $sevenReady = Get-Ready $sevenOld $sevenModPath $sevenInputs
+        if ($sevenReady) {
+            if ($sevenReady -eq 'ready') {
+                $info = [IO.FileInfo]::new($sevenModPath)
+                $verifiedSeven = @{ Sum = ($sevenOld -split "\r?\n")[0]; Time = $info.LastWriteTimeUtc; Length = $info.Length }
+            }
             Write-Information "`n$($t.reused) $sevenSetMod" -InformationAction Continue
         } else {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs')
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs') $editSource
             if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
             Write-Information "`n$($t.weapons)" -InformationAction Continue
             Remove-Item -LiteralPath $sevenKey, $sevenModPath -ErrorAction SilentlyContinue
@@ -456,18 +506,21 @@ if ($mods.Count -gt 0) {
         $vehiclesKey = Join-Path $work 'Vehicles.key'
         $vehiclesModPath = Join-Path $files "mods\$vehiclesMod"
         # Inputs of the vehicle mod: if none of them changed since the last build, the ready mod is kept.
-        $vehiclesInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Vehicles.cs'))", "settings $(Get-Sum $vehiclesFile)")
+        $vehiclesInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Vehicles.cs'))", "cache $(Get-Sum $editSource)", "settings $(Get-Sum $vehiclesFile)")
         $vehiclesOld = if (Test-Path -LiteralPath $vehiclesKey) { [IO.File]::ReadAllText($vehiclesKey) } else { '' }
         if (Get-Ready $vehiclesOld $vehiclesModPath $vehiclesInputs) {
             Write-Information "`n$($t.reused) $vehiclesMod" -InformationAction Continue
         } else {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Vehicles.exe" $refs (Join-Path $files 'Vehicles.cs')
+            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Vehicles.exe" $refs (Join-Path $files 'Vehicles.cs') $editSource
             if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
             Write-Host ""
             Write-Mark step $t.vehiclesBuild Cyan
+            if (-not $DryRun -and (Test-Path -LiteralPath $vehiclesModPath)) {
+                Copy-Item -LiteralPath $vehiclesModPath -Destination "$work\$vehiclesMod.previous" -Force
+            }
             Remove-Item -LiteralPath $vehiclesKey, $vehiclesModPath -ErrorAction SilentlyContinue
             Push-Location $work
-            & "$work\Vehicles.exe" $Frosty $Game $vehiclesFile $vehiclesModPath | Tee-Object -Variable vehiclesSaid
+            & "$work\Vehicles.exe" $Frosty $Game $vehiclesFile $vehiclesModPath --cache (Get-EditStamp $vehiclesInputs) | Tee-Object -Variable vehiclesSaid
             $code = $LASTEXITCODE
             Pop-Location
             if ($code -ne 0) { Stop-Install $t.vehiclesBuildFailed }
@@ -488,11 +541,22 @@ if ($mods.Count -gt 0) {
         foreach ($m in $mods) {
             if ($m -eq $juggernautMod) { break }
             $juggernautArgs += (Join-Path $files "mods\$m")
-            $juggernautBaseSum = Get-Sum (Join-Path $files "mods\$m")
+            $juggernautBaseSum = Get-ModSum $m
             $juggernautInputs += "base $m $juggernautBaseSum"
         }
         $juggernautOld = if (Test-Path -LiteralPath $juggernautKey) { [IO.File]::ReadAllText($juggernautKey) } else { '' }
-        if (Get-Ready $juggernautOld $juggernautModPath $juggernautInputs) {
+        $jugReady = Get-Ready $juggernautOld $juggernautModPath $juggernautInputs
+        if (-not $jugReady) {
+            $edit = Get-ChangedEdit $juggernautOld $juggernautModPath $juggernautInputs 'base'
+            if ($edit) {
+                & "$work\FastProfile.exe" "$work\$edit.previous" "$files\mods\$edit" --independent $juggernautModPath
+                if ($LASTEXITCODE -eq 0) {
+                    Save-Ready $juggernautKey $juggernautModPath $juggernautInputs
+                    $jugReady = 'ready'
+                }
+            }
+        }
+        if ($jugReady) {
             Write-Host ""
             Write-Mark step "$($t.reused) $juggernautMod" White
         } else {
@@ -516,10 +580,24 @@ if ($mods.Count -gt 0) {
     $profileOld = if (Test-Path -LiteralPath $profileKey) { [IO.File]::ReadAllText($profileKey) } else { '' }
     # The profile is kept only if its links are on the disk and its key matches the mods and the game now.
     $keep = (Test-Path -LiteralPath "$profileDir\Data") -and ((Get-Ready $profileOld "$profileDir\Patch\layout.toc" $profileInputs) -eq 'ready')
+    # Only one changed menu mod is eligible. Require the previous build to
+    # match the installed profile, including every other input and mod order.
+    $partial = $false
+    if (-not $DryRun -and -not $keep -and $profileOld -and (Test-Path -LiteralPath "$profileDir\Data")) {
+        $edit = Get-ChangedEdit $profileOld "$profileDir\Patch\layout.toc" $profileInputs 'mod'
+        if ($edit) {
+            Write-Mark step $t.working Cyan
+            & "$work\FastProfile.exe" "$work\$edit.previous" "$files\mods\$edit" $profileDir $profileKey
+            $partial = $LASTEXITCODE -eq 0
+            if ($LASTEXITCODE -gt 1 -or (-not $partial -and -not (Test-Path -LiteralPath $profileKey))) { Stop-Install $t.failed }
+        }
+    }
     if ($keep) {
         Write-Host ""
         Write-Mark step $t.profileReused Cyan
-    } else {
+    } elseif (-not $partial) {
+        & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Apply.exe" $refs (Join-Path $files 'Apply.cs')
+        if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
         # The .anim files of the mods (weapon animations for the maps). Checked against the game before the old profile is removed.
         $anims = @($mods | ForEach-Object { [IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim') } | Where-Object { Test-Path -LiteralPath $_ })
         if ($anims.Count -gt 0) {
@@ -559,7 +637,7 @@ if ($mods.Count -gt 0) {
     if (-not $DryRun) {
         if (-not (Test-Path -LiteralPath "$profileDir\Patch\layout.toc")) { Stop-Install $t.partial }
         # A profile with weapon animations is compressed (also one that was kept). Failing to compress does not stop the install.
-        if (@($mods | Where-Object { Test-Path -LiteralPath ([IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim')) }).Count -gt 0) {
+        if (-not $partial -and @($mods | Where-Object { Test-Path -LiteralPath ([IO.Path]::ChangeExtension((Join-Path $files "mods\$_"), '.anim')) }).Count -gt 0) {
             Write-Mark step $t.compress Cyan
             if (-not (Compress-Profile $profileDir)) { Write-Mark warn $t.compressFailed Yellow }
         }
