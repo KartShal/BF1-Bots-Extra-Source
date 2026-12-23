@@ -192,7 +192,24 @@ function Compress-Profile($path) {
 # SHA256 of a file, empty text if the file is not there.
 function Get-Sum($path) {
     if (-not (Test-Path -LiteralPath $path)) { return '' }
-    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    # Large sequential reads avoid the small stream buffer in Windows PowerShell.
+    $stream = [IO.File]::OpenRead($path)
+    try {
+        $hash = [Security.Cryptography.SHA256]::Create()
+        try {
+            if ($stream.Length -lt 1MB) { $digest = $hash.ComputeHash($stream) }
+            else {
+                if (!$script:sumBuffer) { $script:sumBuffer = [byte[]]::new(1MB) }
+                $buf = $script:sumBuffer
+                while ($n = $stream.Read($buf, 0, $buf.Length)) {
+                    $null = $hash.TransformBlock($buf, 0, $n, $null, 0)
+                }
+                $null = $hash.TransformFinalBlock($buf, 0, 0)
+                $digest = $hash.Hash
+            }
+            return [BitConverter]::ToString($digest).Replace('-', '')
+        } finally { $hash.Dispose() }
+    } finally { $stream.Dispose() }
 }
 
 # $keyFile is the TEXT of a key file (not its path). The first line is the sum of the ready mod, or 'none'
@@ -390,6 +407,47 @@ if ($mods.Count -gt 0) {
     $refs = @("$Frosty\FrostyCore.dll", "$Frosty\FrostySdk.dll", "$Frosty\FrostyModSupport.dll", "$Frosty\FrostyControls.dll",
         "$fw\System.Core.dll", "$fw\Microsoft.CSharp.dll", "$fw\WPF\WindowsBase.dll", "$fw\WPF\PresentationCore.dll",
         "$fw\WPF\PresentationFramework.dll", "$fw\System.Xaml.dll") | ForEach-Object { "/reference:$_" }
+    # Recompile on a source, compiler or output change. The Frosty references
+    # have already been verified against the fixed manifest above.
+    function Build-EditorTool($name) {
+        $exe = "$work\$name.exe"
+        $key = "$exe.key"
+        $sources = @("$files\$name.cs")
+        $references = @()
+        if ($name -ne 'FastProfile') {
+            $sources += "$files\EditCache.cs"
+            $references = $refs
+        }
+        $stamp = @('x64-v1', (Get-Sum "$fw\csc.exe")) + @($sources | ForEach-Object { Get-Sum $_ })
+        if ((Test-Path -LiteralPath $key) -and (Get-Ready ([IO.File]::ReadAllText($key)) $exe $stamp) -eq 'ready') { return $true }
+        & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$exe" @references @sources | Out-Host
+        if ($LASTEXITCODE -ne 0) { return $false }
+        Save-Ready $key $exe $stamp
+        return $true
+    }
+
+    # The previous mod is already needed for FastProfile. Keep its original
+    # key too, so reverting an edit can swap the two verified builds.
+    function Restore-Edit($mod, $key, $old, [string[]]$wanted) {
+        if ($DryRun -or !$old -or !(Test-Path -LiteralPath $mod)) { return $false }
+        $prev = Join-Path $work ([IO.Path]::GetFileName($mod) + '.previous')
+        if (Test-Path -LiteralPath "$prev.key") {
+            $saved = [IO.File]::ReadAllText("$prev.key")
+            if ((Get-Ready $saved $prev $wanted) -eq 'ready') {
+                $tmp = "$prev.$([guid]::NewGuid()).tmp"
+                try {
+                    [IO.File]::Copy($prev, $tmp)
+                    [IO.File]::Replace($tmp, $mod, $prev)
+                } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
+                [IO.File]::WriteAllText("$prev.key", $old)
+                [IO.File]::WriteAllText($key, $saved)
+                return $true
+            }
+        }
+        [IO.File]::WriteAllText("$prev.key", $old)
+        return $false
+    }
+
     # Compare the old key with current inputs. Only one menu-generated mod
     # may differ. Its original bytes must still match the recorded checksum.
     function Get-ChangedEdit($keyText, $target, [string[]]$current, $kind) {
@@ -408,8 +466,7 @@ if ($mods.Count -gt 0) {
         if ((Get-Sum "$work\$name.previous") -cne $oldSum) { return }
         if ((Get-Ready $keyText $target $previous) -ne 'ready') { return }
         if (-not $script:fastCompiled) {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\FastProfile.exe" (Join-Path $files 'FastProfile.cs') | Out-Host
-            if ($LASTEXITCODE -ne 0) { return }
+            if (!(Build-EditorTool 'FastProfile')) { return }
             $script:fastCompiled = $true
         }
         return $name
@@ -429,12 +486,12 @@ if ($mods.Count -gt 0) {
         if ($weaponsBase) { $weaponsBaseSum = Get-Sum (Join-Path $files "mods\$weaponsBase"); $weaponsInputs += "base $weaponsBase $weaponsBaseSum" }
         $weaponsInputs += "rifle $freeTankRifle"
         $weaponsOld = if (Test-Path -LiteralPath $weaponsKey) { [IO.File]::ReadAllText($weaponsKey) } else { '' }
-        if (Get-Ready $weaponsOld $weaponsModPath $weaponsInputs) {
+        if ((Get-Ready $weaponsOld $weaponsModPath $weaponsInputs) -or
+            (Restore-Edit $weaponsModPath $weaponsKey $weaponsOld $weaponsInputs)) {
             Write-Host ""
             Write-Mark step "$($t.reused) $weaponsMod" White
         } else {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs') $editSource
-            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            if (!(Build-EditorTool 'Weapons')) { Stop-Install $t.noBuild }
             Write-Host ""
             Write-Mark step $t.weapons Cyan
             if (-not $DryRun -and (Test-Path -LiteralPath $weaponsModPath)) {
@@ -476,8 +533,7 @@ if ($mods.Count -gt 0) {
             }
             Write-Information "`n$($t.reused) $sevenSetMod" -InformationAction Continue
         } else {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Weapons.exe" $refs (Join-Path $files 'Weapons.cs') $editSource
-            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            if (!(Build-EditorTool 'Weapons')) { Stop-Install $t.noBuild }
             Write-Information "`n$($t.weapons)" -InformationAction Continue
             Remove-Item -LiteralPath $sevenKey, $sevenModPath -ErrorAction SilentlyContinue
             $sevenArgs = @($Frosty, $Game, $weaponsFile, $sevenModPath, '--ported', $sevenNew)
@@ -508,11 +564,11 @@ if ($mods.Count -gt 0) {
         # Inputs of the vehicle mod: if none of them changed since the last build, the ready mod is kept.
         $vehiclesInputs = @($common) + @("source $(Get-Sum (Join-Path $files 'Vehicles.cs'))", "cache $(Get-Sum $editSource)", "settings $(Get-Sum $vehiclesFile)")
         $vehiclesOld = if (Test-Path -LiteralPath $vehiclesKey) { [IO.File]::ReadAllText($vehiclesKey) } else { '' }
-        if (Get-Ready $vehiclesOld $vehiclesModPath $vehiclesInputs) {
+        if ((Get-Ready $vehiclesOld $vehiclesModPath $vehiclesInputs) -or
+            (Restore-Edit $vehiclesModPath $vehiclesKey $vehiclesOld $vehiclesInputs)) {
             Write-Information "`n$($t.reused) $vehiclesMod" -InformationAction Continue
         } else {
-            & "$fw\csc.exe" /nologo /target:exe /platform:x64 "/out:$work\Vehicles.exe" $refs (Join-Path $files 'Vehicles.cs') $editSource
-            if ($LASTEXITCODE -ne 0) { Stop-Install $t.noBuild }
+            if (!(Build-EditorTool 'Vehicles')) { Stop-Install $t.noBuild }
             Write-Host ""
             Write-Mark step $t.vehiclesBuild Cyan
             if (-not $DryRun -and (Test-Path -LiteralPath $vehiclesModPath)) {

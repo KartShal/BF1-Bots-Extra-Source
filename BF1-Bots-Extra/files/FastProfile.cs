@@ -148,15 +148,31 @@ internal sealed class FastProfile {
             end = checked(end+size);
         }
         Require(end == new FileInfo(cas).Length && end < 512*1024*1024, "archive size");
-        byte[] bytes = File.ReadAllBytes(cas);
-        Require(Latin.GetString(bytes,offset,before.Length) == Latin.GetString(before), "old CAS bytes");
-        byte[] updated = new byte[end+after.Length-before.Length];
-        Buffer.BlockCopy(bytes,0,updated,0,offset);
-        after.CopyTo(updated,offset);
-        Buffer.BlockCopy(bytes,offset+before.Length,updated,offset+after.Length,end-offset-before.Length);
+        // Keep the original open while validating and staging. Stream both
+        // unchanged ranges instead of allocating two whole CAS archives.
+        string temp = cas + suffix;
+        using (var input = File.OpenRead(cas)) {
+            input.Position = offset;
+            byte[] check = new BinaryReader(input).ReadBytes(before.Length);
+            Require(check.SequenceEqual(before), "old CAS bytes");
+            input.Position = 0;
+            using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write)) {
+                staged.Add(cas, temp);
+                byte[] buffer = new byte[1024 * 1024];
+                while (input.Position < offset) {
+                    int n = input.Read(buffer, 0, Math.Min(buffer.Length, offset - (int)input.Position));
+                    if (n == 0) throw new EndOfStreamException();
+                    output.Write(buffer, 0, n);
+                }
+                input.Position += before.Length;
+                output.Write(after, 0, after.Length);
+                input.CopyTo(output, buffer.Length);
+                Require(output.Length == end + after.Length - before.Length, "changed CAS length");
+                output.Flush(true);
+            }
+        }
         newHash.CopyTo(data,pos);
         BitConverter.GetBytes(after.Length).CopyTo(data,pos+24);
-        Stage(cas,updated);
         Stage(file,data);
         copies++;
     }
