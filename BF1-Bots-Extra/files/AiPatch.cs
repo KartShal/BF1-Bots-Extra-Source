@@ -315,7 +315,7 @@ internal sealed class AiPatchWindow : DarkWindow {
         AiField f;
         if (!fields.TryGetValue(item.Field, out f)) f = new AiField { Type = "", Min = "", Max = "", Default = "", Value = "", Available = false };
         item.Present = fields.ContainsKey(item.Field);
-        bool usable = item.Present && f.Available;
+        bool usable = item.Present && f.Available && (!extra.ContainsKey("needs") || fields.ContainsKey(extra["needs"]));
         item.Type = f.Type;
         if (item.Kind == null) {
             if (options.Count > 0) item.Kind = "option";

@@ -156,6 +156,17 @@ internal static class Tool {
         return v;
     }
 
+    // Avoid LINQ's per-byte enumerators on large map buffers in .NET Framework.
+    internal static bool SameBytes(byte[] a, byte[] b) {
+        if (a.Length != b.Length) return false;
+        int i = 0;
+        for (; i <= a.Length - 8; i += 8)
+            if (BitConverter.ToInt64(a, i) != BitConverter.ToInt64(b, i)) return false;
+        for (; i < a.Length; i++)
+            if (a[i] != b[i]) return false;
+        return true;
+    }
+
     static int IndexOfBytes(byte[] d, byte[] pattern) {
         for (int i = 0; i + pattern.Length <= d.Length; i++) {
             if (d[i] != pattern[0]) continue;
@@ -597,7 +608,7 @@ internal static class Tool {
             byte[] source = Concat(GamePlain(m.GameSha1), back.Tail);
             byte[] plain = Rebuild(source, m.Patch);
             byte[] wanted = ModPlain(mod, modByName[m.Name]);
-            if (plain.SequenceEqual(wanted)) ok++;
+            if (SameBytes(plain, wanted)) ok++;
             else Console.WriteLine("mismatch: {0}", m.Name);
         }
         Console.WriteLine("verified {0} of {1} maps", ok, back.Maps.Count);
@@ -970,14 +981,14 @@ internal static class Tool {
             byte[] G = GamePlain(m.GameSha1);
             byte[] W = Rebuild(Concat(G, anim.Tail), m.Patch);
             byte[] modPlain = ModPlain(mod, modByName[m.Name]);
-            if (!W.SequenceEqual(modPlain)) { Console.WriteLine("{0}: anim differs from the mod", shortName); continue; }
+            if (!SameBytes(W, modPlain)) { Console.WriteLine("{0}: anim differs from the mod", shortName); continue; }
             byte[] B, D;
             GameStreams(m.GameSha1, out B, out D);
             var identity = new List<Seg> { new Seg { Dst = 0, Src = 0, Len = G.Length } };
             long tailTmp;
-            bool selfOk = CasOf(B, BuildDelta(B, D, G, G, identity, out tailTmp)).SequenceEqual(G);
+            bool selfOk = SameBytes(CasOf(B, BuildDelta(B, D, G, G, identity, out tailTmp)), G);
             byte[] ours = BuildDelta(B, D, G, W, m.Patch.Segs, out tailTmp);
-            bool same = CasOf(B, ours).SequenceEqual(W);
+            bool same = SameBytes(CasOf(B, ours), W);
             total += ours.Length;
             if (same) ok++;
             Console.WriteLine("{0}: game delta {1} B, ours {2} B, {3}, {4}", shortName, D.Length, ours.Length,
@@ -1246,7 +1257,7 @@ internal static class Tool {
             GameStreams(m.GameSha1, out B, out D0);
             long tail;
             byte[] dn = BuildDelta(B, D0, G, W, m.Patch.Segs, out tail);
-            if (!CasOf(B, dn).SequenceEqual(W)) throw new InvalidDataException("self check failed: " + m.Name);
+            if (!SameBytes(CasOf(B, dn), W)) throw new InvalidDataException("self check failed: " + m.Name);
             byte[] dsha = Sha1Of(dn);
             string baseHex = links[m.GameSha1].Base;
             applies.Add(new MapApply {
@@ -1350,7 +1361,7 @@ internal static class Tool {
             byte[] B, D;
             GameStreams(sha, out B, out D);
             bool shaOk = BytesToHex(Sha1Of(Concat(HexToBytes(l.Base), Sha1Of(D)))) == sha;
-            bool same = CasOf(B, D).SequenceEqual(ModPlain(mod, r));
+            bool same = SameBytes(CasOf(B, D), ModPlain(mod, r));
             if (shaOk && same) ok++;
             else Console.WriteLine("DIFFERENT {0}: sha ok {1}, bytes ok {2}", shortName, shaOk, same);
         }

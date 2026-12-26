@@ -8,6 +8,8 @@ BF1-Bots-Extra/files/settings.json
 BF1-Bots-Extra/files/weapons.txt
 BF1-Bots-Extra/files/vehicles.txt
 BF1-Bots-Extra/files/work/
+# The AI patch package with the Juggernaut: made by tools/ai-juggernaut/package.py, only in the archive
+BF1-Bots-Extra/files/aipatch/
 # Made on each PC: from weapons.txt, and by the AI patch's tool from the game's files
 BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Weapons.fbmod
 BF1-Bots-Extra/files/mods/BF1-Bots-Extra-Vehicles.fbmod

@@ -1,6 +1,6 @@
 ﻿COMPLEMENTO PARA EL MOD DE BOTS SIN CONEXIÓN DE BATTLEFIELD 1
 Munición ilimitada, más tanques, aviones, caballería y clases de élite, reaparición rápida, más puntos por partida.
-Versión 2.5. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
+Versión 2.6. Es una versión de prueba: probada en dos ordenadores, sobre todo en el mapa Desierto
 del Sinaí, modo Conquista.
 
 
@@ -104,6 +104,7 @@ Clase Juggernaut (opcional, desactivado al principio)
    - Cuerpo a cuerpo: la misma lista que el Asalto. Ventajas: las del Asalto.
    Como en el juego, el Tankgewehr y el cañón antitanque necesitan apoyo (túmbate).
    Probado en el juego.
+   Los bots también pueden salir como Juggernaut, con su propia armadura: mira "Parche de IA" abajo.
 
 Armadura de las clases de élite x2 (opcional, desactivado al principio)
    Las clases de élite reciben la mitad del daño que en el juego (balas, cuerpo a cuerpo,
@@ -145,45 +146,40 @@ Servidor dedicado (mod de bots v0.5 con parche de IA 0.8.0, o v0.5.1 con 0.8.1; 
    amigos en el servidor dedicado y si todos los mods de este complemento están en el servidor.
 
 Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
-   El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch, no es nuestro ni viene en este
-   archivo. Cada mod de bots necesita su versión del parche:
-   * mod de bots v0.4: parche 0.7.9;
-   * mod de bots v0.5: parche 0.8.0 (la 0.7.9 no funciona con la v0.5);
-   * mod de bots v0.5.1: parche 0.8.1 (la 0.8.0 no conoce la v0.5.1).
-     El 22 de diciembre de 2026 la página del autor solo tenía la 0.7.9. En nuestras páginas de
-     versiones hay COMPILACIONES DE PRUEBA de las otras dos (con su licencia MIT al lado, no son
-     oficiales): la 0.8.1 en la página de la v2.5 y la 0.8.0 en la de la v2.4. La 0.8.0 la
-     compilamos nosotros desde el código del autor. La 0.8.1 es una compilación de desarrollo que
-     no hicimos nosotros: su código no está publicado; comparamos sus archivos con la 0.8.0 y solo
-     vimos la compatibilidad con la v0.5.1 y arreglos. Cada una se probó en uno o dos ordenadores:
-     los bots, los bots de élite y los mods de este complemento funcionan. Cuéntanos en Issues cómo
-     te va. En cuanto el autor publique la suya, usa esa.
-     Si tenías NUESTRA compilación de prueba 0.8.0: antes de instalar la 0.8.1 cambia el nombre de
-     dinput8.dll a dinput8.dll.old en las carpetas BF1BOT_Alpha_Solo, BF1BOT_Alpha_Server y
-     BF1BOT_Alpha_Client de la carpeta del juego (las que tengas); si no, la 0.8.1 se detiene con un
-     error. No cambies el dinput8.dll de la propia carpeta del juego: ese es el mod de bots.
-   1. Cierra el juego. Descarga el parche de la versión correcta: la 0.7.9 de
-      https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
-      la 0.8.1 (BF1BOT-AI-Patch-v0.8.1-win-x64-development.zip) o la 0.8.0 de
-      https://github.com/KartShal/BF1-Bots-Extra-Download/releases
-   2. Extrae todo el zip en una carpeta nueva en Descargas o en el Escritorio.
-   3. Doble clic en 一键安装.bat ("instalación en un clic"). Su ventana está en chino. Normalmente
-      funciona solo; si pregunta algo, pulsa Intro. Si dice que no tiene permisos, clic derecho en el
-      archivo y "Ejecutar como administrador". Cierra la consola del parche si se abre.
-      (一键卸载还原.bat quita el parche.)
-      La consola del parche está en chino. Junto a la 0.8.0 y la 0.8.1 nuestras páginas de versiones
-      tienen también BF1BOT-AI-Patch-v<versión>-console-RU-EN.zip: la misma consola en inglés y ruso. Instala
-      el parche desde su propio zip y luego abre CONSOLE.bat desde la carpeta del zip de la consola.
-   4. Abre START.bat de este complemento: la casilla "Parche de IA para los bots" ya aparece marcada.
-      ¿No aparece? Entonces el parche no está instalado en esta carpeta del juego: su versión no
-      corresponde al mod de bots, no se ejecutó 一键安装.bat o se detuvo con un error, el antivirus
-      quitó un archivo de BF1BOT_Alpha_Solo, o el menú apunta a otra carpeta del juego.
-   5. Pulsa "Ajustes del parche IA..." arriba, cambia lo que quieras, "Guardar" y luego "JUGAR".
+   El parche de la comunidad BF1BOT AI Patch, de moom1zzziii-glitch (licencia MIT). Desde la versión
+   2.6 viene dentro de este archivo (carpeta files\aipatch), no hay que descargarlo aparte. Es la
+   compilación 0.8.1 con nuestros cambios, no es oficial: los bots pueden salir como nuestro
+   Juggernaut, los bots de élite tienen su propio icono y dan los puntos de una baja de élite. La
+   0.8.1 en sí no la hicimos nosotros: el 22 de diciembre de 2026 su código no estaba publicado. La
+   licencia está en files\aipatch\LICENSE.txt.
+   Probado en el juego en un ordenador, con el mod de bots v0.5.1. El parche nombra también la v0.4 y
+   la v0.5; esta compilación no la hemos probado con ellas. Lo que funcionaba antes: parche 0.7.9 con
+   la v0.4 (https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases) y parche 0.8.0 con la
+   v0.5 (https://github.com/KartShal/BF1-Bots-Extra-Download/releases, página de la v2.4).
+   1. El mod de bots ya debe estar en la carpeta del juego. Cierra el juego y abre START.bat.
+   2. Pulsa "Instalar el parche de IA" en la tarjeta Partida, confirma y pulsa "Sí" en el aviso de
+      Windows. Si hay otra compilación del parche, se reemplaza; su archivo queda al lado como copia
+      y tus ajustes se conservan. El botón no aparece si esta compilación ya está en el juego.
+   3. La casilla "Parche de IA para los bots" ya aparece marcada. Pulsa "Ajustes del parche IA..."
+      arriba, cambia lo que quieras, "Guardar" y luego "JUGAR".
+   Si la instalación se detiene, la ventana dice por qué. Faltan archivos: descomprime otra vez todo
+   el archivo en una carpeta nueva (quizá el antivirus quitó alguno). No reconoce el mod de bots:
+   vuelve a poner los archivos del propio mod de bots en la carpeta del juego.
+   Para quitar el parche: files\aipatch\一键卸载还原.bat. No uses la actualización del propio parche
+   (一键检查更新.bat): instala la compilación oficial, sin el Juggernaut.
+   Nuestro zip de la consola en inglés y ruso de la página de la v2.5 es para la 0.8.1 normal; con
+   esta compilación usa la ventana de ajustes del menú.
+
+   Bots Juggernaut: marca "Clase Juggernaut" en la ventana principal y pulsa Instalar. En "Ajustes del
+   parche IA...", primera pestaña, tarjeta "Bots Juggernaut": sí o no, cuántos a la vez por equipo (1
+   al principio), solo el equipo enemigo (sí al principio). Los bots de élite deben estar activados, y
+   los Juggernaut cuentan entre ellos. Un bot Juggernaut recibe 4 veces menos daño que el Centinela
+   (el tuyo, 20 veces menos). Esta armadura de los bots es nueva: solo se ha jugado una partida corta.
    En la ventana de ajustes: número de bots, bots de élite (sí o no, clases, cuántos por equipo),
-   puntería, médicos y apoyo, daño, clases y prohibiciones, granadas, vehículos, conducta y, con el
-   parche 0.8.0, clases de élite también para ti (al desplegar). Los cambios se aplican la próxima
+   puntería, médicos y apoyo, daño, clases y prohibiciones, granadas, vehículos, conducta y
+   clases de élite también para ti (al desplegar). Los cambios se aplican la próxima
    vez que inicies el juego. Los ajustes que el parche no admite con tu mod de bots salen en gris.
-   La ventana usa la carpeta desde la que instalaste el parche: la busca en Descargas o en el
+   Si instalaste el parche por tu cuenta, la ventana busca su carpeta en Descargas o en el
    Escritorio; si no la encuentra, la pide.
    Los bots de élite usan el equipo del mapa: no hacen falta mods extra.
    Problema conocido del parche 0.8.1: tras salir de una partida al menú principal, la siguiente
@@ -194,7 +190,8 @@ Parche de IA: bots más listos y bots de élite (v0.4 y v0.5)
    JUGAR inicia el juego a través del parche, junto con los mods de este complemento; sin la marca
    el juego arranca como antes (2-play.bat arranca sin el parche). El menú escribe los puntos, el
    clima, la reaparición de vehículos y el salto del calentamiento en user.cfg en la carpeta del
-   parche ("Quitar mod" los borra). Tras actualizar el juego o el mod de bots, instala el parche otra vez.
+   parche ("Quitar mod" los borra). Tras actualizar el juego o el mod de bots, instala el parche otra vez
+   (el botón vuelve a aparecer).
    Probado en el juego: el arranque, los mods de este complemento, puntos x3, niebla densa, y número
    de bots, bots de élite y daño desde la ventana de ajustes. No cada ajuste por separado. El parche
    no tiene voz de bots.

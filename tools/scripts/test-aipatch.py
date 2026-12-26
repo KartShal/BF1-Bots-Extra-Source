@@ -128,6 +128,23 @@ assert lines[-1] == "names\tAlpha\tBravo", lines[-1]
 assert "fakepass" not in text
 print("get after set ok, unavailable:", ", ".join(skipped) or "none")
 
+# «Джаггернаут» у ботов: поля есть только в нашем пакете (tools/ai-juggernaut/package.py)
+if "mod.JuggernautPerTeam" in table:
+    per_team, enemy_only = table["mod.JuggernautPerTeam"], table["mod.JuggernautEnemyOnly"]
+    assert per_team[2:8] == ["int", "0", "8", "1", "", "1"], per_team
+    assert enemy_only[2] == "bool" and enemy_only[5:8] == ["1", "", "1"], enemy_only
+    changes.write_text("mod.JuggernautPerTeam\t2\nmod.JuggernautEnemyOnly\t0\nmod.EliteMask\t31\n", encoding="utf-8")
+    code, lines, text = run("set", str(changes))
+    assert code == 0, text
+    section = mod_file.read_bytes().split(b"[OfflineAI]")[1].split(b"\n[")[0].replace(b" ", b"")
+    for line in (b"JuggernautPerTeam=2", b"JuggernautEnemyOnly=0", b"EliteMask=31", b"EliteBots=1"):
+        assert line in section, section
+    assert login_block(mod_file.read_bytes()) == login_before, "[Login] изменился"
+    code, lines, text = run("get")
+    table = fields(lines)
+    assert [table["mod." + n][6] for n in ("JuggernautPerTeam", "JuggernautEnemyOnly", "EliteMask")] == ["2", "0", "31"], text
+    print("juggernaut settings ok")
+
 # неверное значение: ошибка и файл не меняется
 bad = temp / "bad.txt"
 bad.write_text("mod.ElitePerTeam\t99\n", encoding="utf-8")

@@ -1,6 +1,6 @@
 ﻿ADD-ON FOR THE BATTLEFIELD 1 OFFLINE BOT MOD
 Unlimited ammo, more tanks, planes, cavalry and elite kits, fast respawn, higher score limit.
-Version 2.5. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
+Version 2.6. This is a test release: tried on two computers, mostly on the Sinai Desert map, Conquest mode.
 
 
 !!! READ THIS FIRST !!!
@@ -98,6 +98,7 @@ Juggernaut class (optional, off at first)
    - Melee: the same list as the Assault. Perks: the Assault's.
    As in the game, the Tankgewehr and the AT rocket gun need a support (lie down).
    Tested in game.
+   Bots can come as the Juggernaut too, with their own armor: see "AI patch for bots" below.
 
 Elite class armor x2 (optional, off at first)
    Elite classes take half of the damage they take in the game (bullets, melee, explosions).
@@ -136,45 +137,40 @@ Dedicated server (bot mod v0.5 with AI patch 0.8.0, or v0.5.1 with 0.8.1; tried 
    on the dedicated server, and whether every mod of this add-on is on the server.
 
 AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
-   The community patch BF1BOT AI Patch by moom1zzziii-glitch is not ours and not in this archive.
-   Each bot mod needs its own patch version:
-   * bot mod v0.4: patch 0.7.9;
-   * bot mod v0.5: patch 0.8.0 (the older 0.7.9 does not work with v0.5);
-   * bot mod v0.5.1: patch 0.8.1 (0.8.0 does not know v0.5.1).
-     The author's releases page had only 0.7.9 on 22 December 2026. TEST BUILDS of the other two
-     are on our release pages (MIT license file next to them, not official): 0.8.1 on the page of
-     v2.5, 0.8.0 on the page of v2.4. We built 0.8.0 ourselves from the author's source. 0.8.1 is
-     a development build we did not make: its source is not published, we compared its files with
-     0.8.0 and found only the support of v0.5.1 and repairs. Each was tried on one or two computers
-     only: the bots, elite bots and this add-on's mods work. Tell us in the Issues how it works for
-     you. Use the author's own release as soon as there is one.
-     If you had OUR test build of 0.8.0: before installing 0.8.1 rename dinput8.dll to
-     dinput8.dll.old in the folders BF1BOT_Alpha_Solo, BF1BOT_Alpha_Server and BF1BOT_Alpha_Client
-     inside the game folder (those you have), otherwise 0.8.1 stops with an error. Do not rename
-     the dinput8.dll in the game folder itself: that one is the bot mod.
-   1. Close the game. Download the patch of the right version: 0.7.9 from
-      https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases
-      0.8.1 (BF1BOT-AI-Patch-v0.8.1-win-x64-development.zip) or 0.8.0 from
-      https://github.com/KartShal/BF1-Bots-Extra-Download/releases
-   2. Extract the whole zip into a new folder in Downloads or on the Desktop.
-   3. Double-click 一键安装.bat ("one-click install"). Its window is in Chinese. It normally runs by
-      itself; if it asks something, press Enter. If it says it has no permission, right-click the
-      file and choose "Run as administrator". Close the patch's console if it opens.
-      (一键卸载还原.bat removes the patch again.)
-      The patch's own console is in Chinese. Next to 0.8.0 and 0.8.1 our release pages also have
-      BF1BOT-AI-Patch-v<version>-console-RU-EN.zip: the same console in English and Russian. Install
-      the patch from the patch's own zip, then open CONSOLE.bat from the console zip's folder.
-   4. Open START.bat of this add-on: the tick "AI patch for bots" is now shown and on.
-      Not shown? Then the patch is not installed in this game folder: its version does not match
-      the bot mod, 一键安装.bat was not run or stopped with an error, the antivirus removed a file
-      from BF1BOT_Alpha_Solo, or the menu points to another game folder.
-   5. Press "AI patch settings..." at the top, set what you like, "Save", then "PLAY".
+   The community patch BF1BOT AI Patch by moom1zzziii-glitch (MIT license). Since version 2.6 it is
+   inside this archive (folder files\aipatch), you do not download it separately. It is build 0.8.1
+   with our changes, not an official one: bots can come as our Juggernaut, elite bots have their
+   own icon and give the points of an elite kill. We did not make 0.8.1 itself: its source was not
+   published on 22 December 2026. The license is files\aipatch\LICENSE.txt.
+   Tried in game on one computer, with bot mod v0.5.1. The patch names v0.4 and v0.5 as well; we
+   have not tried this build with them. What worked with them before: patch 0.7.9 with v0.4
+   (https://github.com/moom1zzziii-glitch/bf1_bot-Optimize/releases), patch 0.8.0 with v0.5
+   (https://github.com/KartShal/BF1-Bots-Extra-Download/releases, the page of v2.4).
+   1. The bot mod must be in the game folder already. Close the game, open START.bat.
+   2. Press "Install the AI patch" in the Match card, confirm, click "Yes" in the Windows prompt.
+      If another build of the patch is installed, it is replaced; its file stays beside as a copy and
+      your settings are kept. The button is hidden when this build is already in the game.
+   3. The tick "AI patch for bots" is now shown and on. Press "AI patch settings..." at the top, set
+      what you like, "Save", then "PLAY".
+   If the installation stops: the window says why. Files missing: unpack the whole archive again into
+   a new folder (the antivirus may have removed a file). Bot mod files not known: put the bot mod's
+   own files into the game folder again.
+   To remove the patch: files\aipatch\一键卸载还原.bat. Do not use the patch's own update
+   (一键检查更新.bat): it installs the official build, without the Juggernaut.
+   Our console zip in English and Russian from the page of v2.5 is for the plain 0.8.1; with this
+   build use the settings window of the menu.
+
+   Juggernaut bots: tick "Juggernaut class" in the main window and press Install. In "AI patch
+   settings...", tab Main, card "Juggernaut bots": on or off, how many at once per team (1 at first),
+   enemy team only (on at first). "Elite bots on" must be on, and they count among the elite bots.
+   A Juggernaut bot takes 4 times less damage than the Sentry (yours takes 20 times less). This
+   armor of the bots is new: played in one short match only.
    In the settings window: number of bots, elite bots (on or off, classes, how many per team),
-   accuracy, medics and support, damage, classes and bans, grenades, vehicles, behaviour, and with
-   patch 0.8.0 elite classes for you too (chosen when you deploy). Changes apply the next time the
-   game starts. Settings the patch does not support for your bot mod are grey. The window uses the
-   patch folder you installed the patch from: it looks in Downloads and on the Desktop, otherwise
-   it asks for it.
+   accuracy, medics and support, damage, classes and bans, grenades, vehicles, behaviour, and
+   elite classes for you too (chosen when you deploy). Changes apply the next time the
+   game starts. Settings the patch does not support for your bot mod are grey. For a
+   patch you installed yourself the window looks for its folder in Downloads and on the Desktop,
+   otherwise it asks for it.
    Elite bots come with the kits of the map: no extra mods are needed.
    Known problem of patch 0.8.1: after leaving a match to the main menu the next match can have no
    bots. Restart the game before the next match.
@@ -184,7 +180,7 @@ AI patch for bots: smarter bots and elite bots (v0.4 and v0.5)
    PLAY starts the game through the patch, together with the mods of this add-on; without the tick
    the game starts as before (2-play.bat starts without the patch). The menu writes the score, the
    weather, the vehicle respawn and the skipped warm-up to user.cfg in the patch folder ("Remove mod"
-   takes them out). After an update of the game or the bot mod, install the patch again.
+   takes them out). After an update of the game or the bot mod, install the patch again (the button comes back).
    Tested in game: the start, the mods of this add-on, score x3, thick fog, and number of bots,
    elite bots and damage from the settings window. Not every setting one by one. The patch has no
    bot speech.

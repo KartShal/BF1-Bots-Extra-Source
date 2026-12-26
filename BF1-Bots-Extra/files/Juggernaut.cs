@@ -3,6 +3,9 @@
 // New files: Gameplay/Kits/<side>Juggernaut. In the ORIGINAL bytes. Usage:
 //   Juggernaut.exe <frostyDir> <gameDir> <out.fbmod> [earlier.fbmod ...]
 // Writes the mod: the 12 new kits, the registries and teams that list a Sentry, and the text. The base mods are read, not changed.
+// The class has its own icon (IconData): drawn into free places of the game's icon pictures and added to the 7 tables of class icons.
+// Also 12 hidden Juggerbot kits, a copy of each Sentry with the ammo pouch and the Maxim, for the bots of the BF1 Bots Extra patch. The pouch,
+// which the player's Juggernaut cannot choose, marks them: they take 4 times less damage than the Sentry, not 20.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -460,6 +463,8 @@ internal static class Tool {
         "Xpack3/Gameplay/Weapons/MartiniGrenadeLauncher/U_MartiniGrenadeLauncher",
     };
     // The Trench Raider's main weapon is a club: only in the first weapon list.
+    // The gadget of the Juggerbot. It must not be in Gadgets: the protection knows the bots by it.
+    const string BotGadget = "Gameplay/Gadgets/Support/AmmoPouch/U_AmmoPouch";
     const string RaiderClub = "Xpack1/Gameplay/Weapons/Gadgets/Melee/SteelClub/U_RoyalClub";
 
     // A GUID that is the same in every build: the first 16 bytes of MD5 of the text.
@@ -561,8 +566,10 @@ internal static class Tool {
             new[] { "LabelSid", "ID_M_JUGGERNAUT" },
             new[] { "LongName", "JUGGERNAUT SOLDIER" },
             new[] { "KitId", "juggernaut" },
+            new[] { "UIKitIconId", IconId },
         };
         Need(Convert.ToString(Get(root, "KitId")) == "sentry", source + ": KitId is not sentry");
+        Need(Convert.ToString(Get(root, "UIKitIconId")) == SentryIcon, source + ": the icon is not " + SentryIcon);
         foreach (string[] t in texts) {
             int place = FieldPlace(file, starts, rootIndex, classes, fields, root, t[0]);
             CheckString(file, place, root, t[0]);
@@ -583,6 +590,7 @@ internal static class Tool {
             { "o" + rootIndex + ".LabelSid", "ID_M_JUGGERNAUT" },
             { "o" + rootIndex + ".LongName", "JUGGERNAUT SOLDIER" },
             { "o" + rootIndex + ".KitId", "juggernaut" },
+            { "o" + rootIndex + ".UIKitIconId", IconId },
             { "o" + rootIndex + ".Category", Convert.ToString(Enum.ToObject(root.GetType().GetProperty("Category").PropertyType, 0), CultureInfo.InvariantCulture) },
             { "o" + rootIndex + ".AllowedAsClientAuthorative", "True" },
         };
@@ -661,11 +669,129 @@ internal static class Tool {
         return new Built { Entry = entry, Patched = patched, Asset = after, File = newFile, Name = name, Root = newRoot };
     }
 
-    // The 12 Juggernaut kits, in the order of Sides. Nothing is written to the game.
+    // The first element of the list of part `index` is replaced by one item; the other elements and the length of the list stay.
+    // The list must hold `count` external references, as Frosty reads them.
+    static void ReplaceFirst(AssetManager am, Ebx file, List<int> starts, IList classes, IList fields, List<object> objects, int index, string item, int count, List<int> arrays, Dictionary<string, string> expected, string source) {
+        object part = objects[index];
+        int array = (int)file.ReadU32(FieldPlace(file, starts, index, classes, fields, part, "SelectableUnlocks"));
+        Need(!arrays.Contains(array), source + ": two parts share one list");
+        arrays.Add(array);
+        var have = ((IList)Get(part, "SelectableUnlocks")).Cast<PointerRef>().ToList();
+        Need(have.Count == count && have.All(p => p.Type == PointerRefType.External), source + ": a list has " + have.Count + " items, expected " + count + ", or is not external");
+        List<uint> kept = have.Select(p => Ebx.External(file.Import(p.External.FileGuid, p.External.ClassGuid))).ToList();
+        List<byte[]> held = file.Elements(array, 4);
+        Need(held.Count == kept.Count && Enumerable.Range(0, kept.Count).All(i => BitConverter.ToUInt32(held[i], 0) == kept[i]), source + ": a stored list is not the one Frosty reads");
+        string value;
+        kept[0] = Item(am, file, item, out value);
+        expected["o" + index + ".SelectableUnlocks[0]"] = value;
+        file.Replace(array, kept.Select(v => BitConverter.GetBytes(v)).ToList());
+    }
+
+    // The Juggerbot of one side: a copy of the side's Sentry kit with its own name, ids and file guid. For the bots of the BF1 Bots Extra
+    // patch the ammo pouch is its first gadget and the Maxim its first weapon. The category and the client flag stay those of the Sentry,
+    // so the player does not see the kit. Nothing else changes.
+    static Built Bot(AssetManager am, string side) {
+        string source = "Gameplay/Kits/" + side + "Sentry", name = "Gameplay/Kits/" + side + "Juggerbot";
+        EbxAssetEntry entry = am.GetEbxEntry(source);
+        Need(entry != null, source + " not found");
+        Need(am.GetEbxEntry(name) == null, name + " already exists in the game");
+        Guid newFile = NewGuid("file|" + name), newRoot = NewGuid("root|" + name);
+        Need(am.GetEbxEntry(newFile) == null, name + ": the new file guid is taken");
+
+        byte[] original = Current(entry, new List<FrostyMod>(), new List<string>());
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        List<object> objects = before.Objects.ToList();
+        object root = before.RootObject;
+        int rootIndex = objects.FindIndex(o => Object.ReferenceEquals(o, root));
+        Need(rootIndex >= 0, source + ": root object not found");
+        Guid oldRoot = Id(root);
+        Ebx file = new Ebx(original);
+        List<int> starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 1, source + ": object starts: " + starts.Count + ", objects: " + objects.Count);
+
+        // Names: the same texts as the Juggernaut kit, except the kit id.
+        string[][] texts = {
+            new[] { "Name", name },
+            new[] { "ShortName", "ID_M_JUGGERNAUT" },
+            new[] { "LabelSid", "ID_M_JUGGERNAUT" },
+            new[] { "LongName", "JUGGERNAUT SOLDIER" },
+            new[] { "KitId", "juggerbot" },
+            new[] { "UIKitIconId", IconId },
+        };
+        Need(Convert.ToString(Get(root, "KitId")) == "sentry", source + ": KitId is not sentry");
+        Need(Convert.ToString(Get(root, "UIKitIconId")) == SentryIcon, source + ": the icon is not " + SentryIcon);
+        foreach (string[] t in texts) {
+            int place = FieldPlace(file, starts, rootIndex, classes, fields, root, t[0]);
+            CheckString(file, place, root, t[0]);
+            file.WriteBytes(place, BitConverter.GetBytes((uint)file.AddString(t[1])));
+        }
+
+        // Category and AllowedAsClientAuthorative stay as the Sentry has them (1 and False): the kit stays hidden.
+        Need(Convert.ToUInt32(Get(root, "Category")) == 1 && file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "Category")) == 1, source + ": Category is not 1");
+        Need(!Convert.ToBoolean(Get(root, "AllowedAsClientAuthorative")), source + ": AllowedAsClientAuthorative is not False");
+
+        var expected = new Dictionary<string, string> {
+            { "o" + rootIndex + ".Name", name },
+            { "o" + rootIndex + ".ShortName", "ID_M_JUGGERNAUT" },
+            { "o" + rootIndex + ".LabelSid", "ID_M_JUGGERNAUT" },
+            { "o" + rootIndex + ".LongName", "JUGGERNAUT SOLDIER" },
+            { "o" + rootIndex + ".KitId", "juggerbot" },
+            { "o" + rootIndex + ".UIKitIconId", IconId },
+        };
+
+        var arrays = new List<int>();
+
+        // The first gadget: the one "no item" entry of its part becomes the ammo pouch (BotGadget).
+        var gadget = new List<int>();
+        for (int i = 0; i < objects.Count; i++) {
+            if (objects[i].GetType().Name != "CustomizationUnlockParts") continue;
+            IList slotList = (IList)Get(objects[i], "SelectableUnlocks");
+            if (slotList.Count == 1 && Refers(am, slotList[0], Free[0])) gadget.Add(i);
+        }
+        Need(gadget.Count == 1, source + ": expected one part with " + Free[0] + ", found " + gadget.Count);
+        ReplaceFirst(am, file, starts, classes, fields, objects, gadget[0], BotGadget, 1, arrays, expected, source);
+
+        // The first weapon: the Maxim takes the place of the "no weapon" entry; the Villar Perosa and the length of the list stay.
+        var primary = Enumerable.Range(0, objects.Count).Where(i => objects[i].GetType().Name == "CustomizationUnlockParts" && Convert.ToString(Get(objects[i], "UICategorySid")) == "ID_M_SOLDIER_PRIMARY").ToList();
+        Need(primary.Count == 1, source + ": expected one first weapon part, found " + primary.Count);
+        List<string> weapons = ((IList)Get(objects[primary[0]], "SelectableUnlocks")).Cast<PointerRef>()
+            .Select(p => p.Type == PointerRefType.External && am.GetEbxEntry(p.External.FileGuid) != null ? am.GetEbxEntry(p.External.FileGuid).Name : "").ToList();
+        Need(weapons.Count == 3 && weapons[0].EndsWith("/NoPrimaryWeapon", StringComparison.Ordinal) && weapons[1] == MaximMG && weapons[2] == MainWeapons[0],
+            source + ": the first weapon list is " + String.Join(", ", weapons.ToArray()));
+        ReplaceFirst(am, file, starts, classes, fields, objects, primary[0], MaximMG, 3, arrays, expected, source);
+
+        // The root's id (the same 16 bytes in the data) and the file guid get the new values.
+        file.ReplaceInData(oldRoot.ToByteArray(), newRoot.ToByteArray());
+        file.FileGuid = newFile;
+        byte[] patched = file.Save();
+
+        EbxAsset after = Read(patched);
+        Need(after.FileGuid == newFile && Id(after.RootObject) == newRoot, name + ": new guids are not in the file");
+        List<object> afterObjects = after.Objects.ToList();
+        Need(afterObjects.Count == objects.Count, name + ": object count differs");
+        Need(afterObjects.FindIndex(o => Object.ReferenceEquals(o, after.RootObject)) == rootIndex, name + ": root object moved");
+
+        Dictionary<string, string> was = Values(before), now = Values(after);
+        var changed = was.Keys.Union(now.Keys)
+            .Where(k => !was.ContainsKey(k) || !now.ContainsKey(k) || was[k] != now[k])
+            .OrderBy(k => k, StringComparer.Ordinal).ToList();
+        foreach (string k in changed) {
+            Need(expected.ContainsKey(k), name + ": unexpected change: " + k);
+            string got = now.ContainsKey(k) ? now[k] : "(none)";
+            Need(got == expected[k], name + ": " + k + " is " + got + ", not " + expected[k]);
+        }
+        Need(changed.Count == expected.Count, name + ": " + changed.Count + " changes, expected " + expected.Count);
+        Console.WriteLine("  {0}: ok ({1} changes)", side + "Juggerbot", changed.Count);
+        return new Built { Entry = entry, Patched = patched, Asset = after, File = newFile, Name = name, Root = newRoot };
+    }
+
+    // The 12 Juggernaut kits, then the 12 Juggerbot kits, in the order of Sides. Nothing is written to the game.
     static List<Built> Kits(AssetManager am) {
         var kits = new List<Built>();
         foreach (string side in Sides) kits.Add(Kit(am, side));
-        Need(kits.Count == 12, "expected 12 kits, made " + kits.Count);
+        foreach (string side in Sides) kits.Add(Bot(am, side));
+        Need(kits.Count == 24, "expected 24 kits, made " + kits.Count);
         return kits;
     }
 
@@ -782,7 +908,7 @@ internal static class Tool {
         }
     }
 
-    // Every network registry that lists a Sentry gets the Juggernaut of that side after each such entry (sides in the order of Sides).
+    // Every network registry that lists a Sentry gets the Juggernaut and the Juggerbot of that side after each such entry (sides in the order of Sides).
     // The number of entries must equal the number of bundles of the Sentry file.
     static List<Built> Registries(AssetManager am, List<FrostyMod> bases, List<string> names, List<Built> kits) {
         Dictionary<string, Guid> sentry = SentryOf(am);
@@ -809,13 +935,13 @@ internal static class Tool {
 
         var files = new List<Built>();
         foreach (var t in targets) {
-            var added = t.Item2.Select(side => kits.Single(k => k.Name == "Gameplay/Kits/" + side + "Juggernaut")).ToList();
+            var added = t.Item2.SelectMany(side => new[] { "Juggernaut", "Juggerbot" }.Select(kind => kits.Single(k => k.Name == "Gameplay/Kits/" + side + kind))).ToList();
             files.Add(Append(t.Item1, "Objects", added, bases, names));
         }
         return files;
     }
 
-    // The Juggernaut of a side is added to the end of the soldier list of each team whose list holds the Sentry of that side.
+    // The Juggernaut and the Juggerbot of a side are added, in this order, to the end of the soldier list of each team whose list holds the Sentry of that side.
     static List<Built> Teams(AssetManager am, List<FrostyMod> bases, List<string> names, List<Built> kits) {
         Dictionary<string, Guid> sentry = SentryOf(am);
         var sides = Sides.ToDictionary(s => s, s => 0);
@@ -830,9 +956,10 @@ internal static class Tool {
             Need(here.Count == 1, e.Name + ": " + here.Count + " Sentry kits, expected one");
             string side = here[0];
             Built kit = kits.Single(k => k.Name == "Gameplay/Kits/" + side + "Juggernaut");
-            Built b = Append(e, "SoldierCustomization", new List<Built> { kit }, bases, names);
+            Built bot = kits.Single(k => k.Name == "Gameplay/Kits/" + side + "Juggerbot");
+            Built b = Append(e, "SoldierCustomization", new List<Built> { kit, bot }, bases, names);
             int after = ((IList)Get(b.Asset.RootObject, "SoldierCustomization")).Count;
-            Console.WriteLine("  {0}: {1} -> {2}", side, after - 1, after);
+            Console.WriteLine("  {0}: {1} -> {2}", side, after - 2, after);
             sides[side]++;
             files.Add(b);
         }
@@ -840,11 +967,52 @@ internal static class Tool {
         return files;
     }
 
+    // Points for a kill: the game pays 200 for a Sentry because its categories of kits name the 12 Sentry kits. Each of them gets
+    // the Juggernaut and the Juggerbot of its side as well, so they count as Sentries.
+    static Built Categories(AssetManager am, List<FrostyMod> bases, List<string> names, List<Built> kits) {
+        const string name = "Persistence/StatCategories/KitCategories", list = "ObjectInstanceGuids";
+        EbxAssetEntry entry = am.GetEbxEntry(name);
+        Need(entry != null, name + " not found");
+        byte[] original = Current(entry, bases, names);
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        Ebx file = new Ebx(original);
+        List<object> objects = before.Objects.ToList();
+        List<int> starts = file.ObjectStarts();
+        Need(starts.Count == objects.Count + 1, name + ": object starts: " + starts.Count + ", objects: " + objects.Count);
+        var expected = new Dictionary<string, string>();
+        var arrays = new List<int>();
+        foreach (string side in Sides) {
+            Guid sentry = RootId(am, "Gameplay/Kits/" + side + "Sentry");
+            var found = Enumerable.Range(0, objects.Count).Where(i => objects[i].GetType().Name == "StatsCategoryKitData" && ((IList)Get(objects[i], list)).Cast<Guid>().Contains(sentry)).ToList();
+            Need(found.Count == 1, name + ": expected one category with the kit " + side + "Sentry, found " + found.Count);
+            List<Guid> held = ((IList)Get(objects[found[0]], list)).Cast<Guid>().ToList();
+            int array = (int)file.ReadU32(FieldPlace(file, starts, found[0], classes, fields, objects[found[0]], list));
+            Need(!arrays.Contains(array), name + ": two categories share one list");
+            arrays.Add(array);
+            Need(file.Elements(array, 16).Select(b => new Guid(b)).SequenceEqual(held), name + ": a stored list is not the one Frosty reads");
+            foreach (string kind in new[] { "Juggernaut", "Juggerbot" }) {
+                Guid kit = kits.Single(k => k.Name == "Gameplay/Kits/" + side + kind).Root;
+                expected["o" + found[0] + "." + list + "[" + held.Count + "]"] = kit.ToString();
+                held.Add(kit);
+            }
+            file.Replace(array, held.Select(g => g.ToByteArray()).ToList());
+        }
+        byte[] patched = file.Save();
+        EbxAsset result = Read(patched);
+        Need(result.FileGuid == before.FileGuid && result.Objects.Count() == objects.Count, name + ": the file or its objects changed");
+        Dictionary<string, string> was = Values(before), now = Values(result);
+        Need(was.All(p => now.ContainsKey(p.Key) && now[p.Key] == p.Value), name + ": an old value changed");
+        Need(now.Count == was.Count + expected.Count && expected.All(p => now.ContainsKey(p.Key) && now[p.Key] == p.Value), name + ": the new kits are not where expected");
+        Console.WriteLine("  {0}: +{1} kits", name, expected.Count);
+        return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid };
+    }
+
     // Protection: the Juggernaut takes DamageFactor of the damage while it holds an elite first weapon and a gadget other than
-    // the medical crate and the flare gun.
-    const float DamageFactor = 0.05f;
+    // the medical crate and the flare gun. A bot of the BF1 Bots Extra patch (it holds BotGadget) takes BotDamageFactor.
+    const float DamageFactor = 0.05f, BotDamageFactor = 0.25f;
     const string PrefabName = "Gameplay/Characters/Soldiers/MPSoldier_GameplayPrefab", SoldierName = "Gameplay/Characters/Soldiers/MpSoldier";
-    const int UnlockOutputId = -1001694132, RecheckEventId = 223744783, ConditionId = 0x6b535a76, FactorOutputId = -1399230854, DamageMultiplierId = -1358903451;
+    const int UnlockOutputId = -1001694132, RecheckEventId = 223744783, ConditionId = 0x6b535a76, FactorOutputId = -1399230854, DamageMultiplierId = -1358903451, ValueIfTrueId = 0x054de877;
     const int In1Id = 0x0b87d373, In2Id = 0x0b87d370, AndOutputId = 0x0b87df4b;
 
     static byte[] U32(int value) { return BitConverter.GetBytes(unchecked((uint)value)); }
@@ -916,7 +1084,8 @@ internal static class Tool {
 
     // The health of the soldier takes DamageFactor of the damage while an elite first weapon and another gadget are in hand. In the
     // prefab: two new unlocks (the weapons and the gadgets), an AND of them, a new float (the factor), the connections between them
-    // and the interface that exposes DamageMultiplier.
+    // and the interface that exposes DamageMultiplier. A third unlock (the gadget of the bots) and a second float give the first float
+    // its value for the bots; the game feeds a ConditionalFloatEntityData from another object in the same way.
     static Built Prefab(AssetManager am, List<FrostyMod> bases, List<string> names) {
         EbxAssetEntry entry = am.GetEbxEntry(PrefabName);
         Need(entry != null, PrefabName + " not found");
@@ -974,20 +1143,26 @@ internal static class Tool {
         int sampleAnd = objects.FindIndex(o => Object.ReferenceEquals(o, sampleAndObject));
         Need(sampleAnd >= 0, PrefabName + ": the AND of the connection is not in the file");
 
-        // Four new objects after the last one: the weapon unlock, the gadget unlock, the AND (copies of the samples), the float (factor).
+        // Six new objects after the last one: the weapon unlock, the gadget unlock, the AND (copies of the samples), the float (factor),
+        // the unlock of the bots and the float that gives the first one its value.
         int unlockA = file.AppendCopy(sampleUnlock);
         int unlockB = file.AppendCopy(sampleUnlock);
         int andNew = file.AppendCopy(sampleAnd);
         int factor = file.AppendCopy(sampleFloat);
-        Need(unlockA == objects.Count && unlockB == objects.Count + 1 && andNew == objects.Count + 2 && factor == objects.Count + 3,
-            PrefabName + ": new objects are " + unlockA + ", " + unlockB + ", " + andNew + " and " + factor);
+        int unlockC = file.AppendCopy(sampleUnlock);
+        int factorBot = file.AppendCopy(sampleFloat);
+        const int Added = 6;
+        Need(unlockA == objects.Count && unlockB == objects.Count + 1 && andNew == objects.Count + 2 && factor == objects.Count + 3
+            && unlockC == objects.Count + 4 && factorBot == objects.Count + 5,
+            PrefabName + ": new objects are " + unlockA + ", " + unlockB + ", " + andNew + ", " + factor + ", " + unlockC + " and " + factorBot);
         starts = file.ObjectStarts();
-        Need(starts.Count == objects.Count + 5, PrefabName + ": object starts after the copies: " + starts.Count);
+        Need(starts.Count == objects.Count + Added + 1, PrefabName + ": object starts after the copies: " + starts.Count);
 
         // The two new unlocks, both OR: the weapon one holds the elite first weapons (the Maxim, the Raider's club, the main weapons),
-        // the gadget one the gadgets except the medical crate and the flare gun. Each has its own array and flags.
+        // the gadget one the gadgets except the medical crate and the flare gun, and the one of the bots. Each has its own array and flags.
+        Need(!Gadgets.Contains(BotGadget), "the player can choose the gadget of the bots");
         var weaponGuids = new[] { MaximMG, RaiderClub }.Concat(MainWeapons).Select(n => RootId(am, n).ToByteArray()).ToList();
-        var gadgetGuids = Gadgets.Where(n => n != MedicBag && n != FlareGun).Select(n => RootId(am, n).ToByteArray()).ToList();
+        var gadgetGuids = Gadgets.Where(n => n != MedicBag && n != FlareGun).Concat(new[] { BotGadget }).Select(n => RootId(am, n).ToByteArray()).ToList();
         uint orLogic = Convert.ToUInt32(Enum.Parse(Get(sample, "Logic").GetType(), "UnlockEntityLogic_OR"));
         uint weaponFlags = 0x06000000u | (BitConverter.ToUInt32(NewGuid("flags|juggernaut weapons").ToByteArray(), 0) & 0x1FFFFFFu);
         uint gadgetFlags = 0x06000000u | (BitConverter.ToUInt32(NewGuid("flags|juggernaut gadgets").ToByteArray(), 0) & 0x1FFFFFFu);
@@ -999,6 +1174,14 @@ internal static class Tool {
         file.WriteBytes(FieldPlace(file, starts, unlockB, classes, fields, sample, "UnlockGuids"), BitConverter.GetBytes((uint)gadgetArray));
         file.WriteBytes(FieldPlace(file, starts, unlockB, classes, fields, sample, "Logic"), BitConverter.GetBytes(orLogic));
         file.WriteBytes(FieldPlace(file, starts, unlockB, classes, fields, sample, "Flags"), BitConverter.GetBytes(gadgetFlags));
+
+        // The third unlock: the gadget of the bots only.
+        var botGuids = new List<byte[]> { RootId(am, BotGadget).ToByteArray() };
+        uint botFlags = 0x06000000u | (BitConverter.ToUInt32(NewGuid("flags|juggerbot gadget").ToByteArray(), 0) & 0x1FFFFFFu);
+        int botArray = file.AddArray(sampleGuids, botGuids);
+        file.WriteBytes(FieldPlace(file, starts, unlockC, classes, fields, sample, "UnlockGuids"), BitConverter.GetBytes((uint)botArray));
+        file.WriteBytes(FieldPlace(file, starts, unlockC, classes, fields, sample, "Logic"), BitConverter.GetBytes(orLogic));
+        file.WriteBytes(FieldPlace(file, starts, unlockC, classes, fields, sample, "Flags"), BitConverter.GetBytes(botFlags));
 
         // The new AND: the realm of the unlocks, its own flags; its inputs are set by the connections below.
         object andSample = objects[sampleAnd];
@@ -1014,7 +1197,14 @@ internal static class Tool {
         file.WriteBytes(FieldPlace(file, starts, factor, classes, fields, floatSample, "Realm"), BitConverter.GetBytes(realm));
         file.WriteBytes(FieldPlace(file, starts, factor, classes, fields, floatSample, "Flags"), BitConverter.GetBytes(factorFlags));
 
-        // The root's Objects: the two new objects go to the end of the list.
+        // The second float: BotDamageFactor for a bot, DamageFactor otherwise. It becomes ValueIfTrue of the first one.
+        uint factorBotFlags = 0x18000000u | (BitConverter.ToUInt32(NewGuid("flags|juggerbot factor").ToByteArray(), 0) & 0x1FFFFFFu);
+        file.WriteBytes(FieldPlace(file, starts, factorBot, classes, fields, floatSample, "ValueIfTrue"), BitConverter.GetBytes(BotDamageFactor));
+        file.WriteBytes(FieldPlace(file, starts, factorBot, classes, fields, floatSample, "ValueIfFalse"), BitConverter.GetBytes(DamageFactor));
+        file.WriteBytes(FieldPlace(file, starts, factorBot, classes, fields, floatSample, "Realm"), BitConverter.GetBytes(realm));
+        file.WriteBytes(FieldPlace(file, starts, factorBot, classes, fields, floatSample, "Flags"), BitConverter.GetBytes(factorBotFlags));
+
+        // The root's Objects: the new objects go to the end of the list.
         int objectsArray = (int)file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "Objects"));
         IList rootObjects = (IList)Get(root, "Objects");
         List<byte[]> listed = file.Elements(objectsArray, 4);
@@ -1024,6 +1214,8 @@ internal static class Tool {
         listed.Add(U32(unlockB + 1));
         listed.Add(U32(andNew + 1));
         listed.Add(U32(factor + 1));
+        listed.Add(U32(unlockC + 1));
+        listed.Add(U32(factorBot + 1));
         file.Replace(objectsArray, listed);
 
         // The event connection to the unlock (the recheck event): a copy with only its Target changed.
@@ -1044,11 +1236,15 @@ internal static class Tool {
         U32(unlockB + 1).CopyTo(evCopyB, eventTarget);
         eventBytes.Add(evCopyA);
         eventBytes.Add(evCopyB);
+        byte[] evCopyC = (byte[])eventBytes[ev].Clone();
+        U32(unlockC + 1).CopyTo(evCopyC, eventTarget);
+        eventBytes.Add(evCopyC);
         file.Replace(eventsArray, eventBytes);
 
         // The property connections: the weapon unlock and the gadget unlock -> the AND (copies of the sample AND link, the second one to
         // In2Id), the AND -> Condition of the new float (a copy of the unlock -> CompareBool record, Flags 1), and the new float ->
-        // DamageMultiplier of the interface (a copy of the Or -> interface record, Flags 17).
+        // DamageMultiplier of the interface (a copy of the Or -> interface record, Flags 17). For the bots: the third unlock -> Condition of
+        // the second float, and that float -> ValueIfTrue of the first one (copies of the unlock -> CompareBool record too).
         int propsArray = (int)file.ReadU32(FieldPlace(file, starts, rootIndex, classes, fields, root, "PropertyConnections"));
         int propSize;
         List<byte[]> propBytes = StructElements(file, classes, fields, propsArray, "PropertyConnection", props.Count, out propSize);
@@ -1083,6 +1279,17 @@ internal static class Tool {
         propBytes.Add(andCopyB);
         propBytes.Add(conditionCopy);
         propBytes.Add(damageCopy);
+        byte[] botCopy = (byte[])propBytes[compare[0]].Clone();
+        U32(unlockC + 1).CopyTo(botCopy, pSource);
+        U32(factorBot + 1).CopyTo(botCopy, pTarget);
+        U32(ConditionId).CopyTo(botCopy, pTargetField);
+        byte[] valueCopy = (byte[])propBytes[compare[0]].Clone();
+        U32(factorBot + 1).CopyTo(valueCopy, pSource);
+        U32(FactorOutputId).CopyTo(valueCopy, pSourceField);
+        U32(factor + 1).CopyTo(valueCopy, pTarget);
+        U32(ValueIfTrueId).CopyTo(valueCopy, pTargetField);
+        propBytes.Add(botCopy);
+        propBytes.Add(valueCopy);
         file.Replace(propsArray, propBytes);
 
         // The interface: a copy of the last source field with an empty value, now with the id DamageMultiplier.
@@ -1103,7 +1310,7 @@ internal static class Tool {
         byte[] patched = file.Save();
         EbxAsset result = Read(patched);
         List<object> after = result.Objects.ToList();
-        Need(after.Count == objects.Count + 4, PrefabName + ": object count is " + after.Count + ", expected " + (objects.Count + 4));
+        Need(after.Count == objects.Count + Added, PrefabName + ": object count is " + after.Count + ", expected " + (objects.Count + Added));
         Need(after.FindIndex(o => Object.ReferenceEquals(o, result.RootObject)) == rootIndex, PrefabName + ": root object moved");
         Need(result.FileGuid == before.FileGuid, PrefabName + ": the file guid changed");
 
@@ -1112,14 +1319,14 @@ internal static class Tool {
         var changed = was.Keys.Where(k => !now.ContainsKey(k) || now[k] != was[k]).ToList();
         Need(changed.Count == 0, PrefabName + ": old values changed: " + String.Join(", ", changed.Take(5).ToArray()));
         string[] allowed = {
-            "o" + unlockA + ".", "o" + unlockB + ".", "o" + andNew + ".", "o" + factor + ".", "o" + rootIndex + ".Objects[", "o" + rootIndex + ".EventConnections[",
+            "o" + unlockA + ".", "o" + unlockB + ".", "o" + andNew + ".", "o" + factor + ".", "o" + unlockC + ".", "o" + factorBot + ".", "o" + rootIndex + ".Objects[", "o" + rootIndex + ".EventConnections[",
             "o" + rootIndex + ".PropertyConnections[", "o" + iface + ".Fields[",
         };
         foreach (string added in now.Keys.Where(key => !was.ContainsKey(key)))
             Need(allowed.Any(p => added.StartsWith(p, StringComparison.Ordinal)), PrefabName + ": unexpected new value: " + added);
 
         // The new values, read back by Frosty.
-        object nuA = after[unlockA], nuB = after[unlockB], nAnd = after[andNew], nf = after[factor];
+        object nuA = after[unlockA], nuB = after[unlockB], nAnd = after[andNew], nf = after[factor], nuC = after[unlockC], nfBot = after[factorBot];
         Need(Convert.ToString(Get(nuA, "Logic")) == "UnlockEntityLogic_OR", PrefabName + ": the weapon unlock Logic is " + Convert.ToString(Get(nuA, "Logic")));
         Need(Convert.ToUInt32(Get(nuA, "Flags")) == weaponFlags, PrefabName + ": the weapon unlock Flags differ");
         IList guidsA = (IList)Get(nuA, "UnlockGuids");
@@ -1137,15 +1344,22 @@ internal static class Tool {
         Need(Convert.ToSingle(Get(nf, "ValueIfFalse")) == 1f, PrefabName + ": the new float ValueIfFalse is " + Convert.ToString(Get(nf, "ValueIfFalse")));
         Need(Convert.ToUInt32(Get(nf, "Flags")) == factorFlags, PrefabName + ": the new float Flags differ");
         Need(Convert.ToString(Get(nf, "Realm")) == "Realm_ClientAndServer", PrefabName + ": the new float Realm differs");
+        IList guidsC = (IList)Get(nuC, "UnlockGuids");
+        Need(guidsC.Count == 1 && (Guid)guidsC[0] == new Guid(botGuids[0]) && guidsB.Cast<Guid>().Contains((Guid)guidsC[0]), PrefabName + ": the unlock guids of the bots differ");
+        Need(Convert.ToString(Get(nuC, "Logic")) == "UnlockEntityLogic_OR" && Convert.ToUInt32(Get(nuC, "Flags")) == botFlags && Convert.ToString(Get(nuC, "Realm")) == "Realm_ClientAndServer", PrefabName + ": the unlock of the bots differs");
+        Need(Convert.ToSingle(Get(nfBot, "ValueIfTrue")) == BotDamageFactor && Convert.ToSingle(Get(nfBot, "ValueIfFalse")) == DamageFactor
+            && Convert.ToUInt32(Get(nfBot, "Flags")) == factorBotFlags && Convert.ToString(Get(nfBot, "Realm")) == "Realm_ClientAndServer", PrefabName + ": the float of the bots differs");
         IList ro = (IList)Get(result.RootObject, "Objects");
-        Need(ro.Count == rootObjects.Count + 4 && Object.ReferenceEquals(Pointed(ro[ro.Count - 4]), nuA) && Object.ReferenceEquals(Pointed(ro[ro.Count - 3]), nuB)
-            && Object.ReferenceEquals(Pointed(ro[ro.Count - 2]), nAnd) && Object.ReferenceEquals(Pointed(ro[ro.Count - 1]), nf), PrefabName + ": the root Objects do not end with the four new objects");
+        object[] ends = { nuA, nuB, nAnd, nf, nuC, nfBot };
+        Need(ro.Count == rootObjects.Count + Added && Enumerable.Range(0, Added).All(k => Object.ReferenceEquals(Pointed(ro[rootObjects.Count + k]), ends[k])), PrefabName + ": the root Objects do not end with the new objects");
         IList evAfter = (IList)Get(result.RootObject, "EventConnections");
-        Need(evAfter.Count == events.Count + 2 && Object.ReferenceEquals(Pointed(Get(evAfter[evAfter.Count - 2], "Target")), nuA)
-            && Object.ReferenceEquals(Pointed(Get(evAfter[evAfter.Count - 1], "Target")), nuB), PrefabName + ": the new event connections are wrong");
+        object[] rechecked = { nuA, nuB, nuC };
+        Need(evAfter.Count == events.Count + 3 && Enumerable.Range(0, 3).All(k => Object.ReferenceEquals(Pointed(Get(evAfter[events.Count + k], "Target")), rechecked[k])), PrefabName + ": the new event connections are wrong");
         IList propAfter = (IList)Get(result.RootObject, "PropertyConnections");
-        Need(propAfter.Count == props.Count + 4, PrefabName + ": property connections did not grow by four");
-        object pa = propAfter[propAfter.Count - 4], pb = propAfter[propAfter.Count - 3], pc = propAfter[propAfter.Count - 2], pd = propAfter[propAfter.Count - 1];
+        Need(propAfter.Count == props.Count + 6, PrefabName + ": property connections did not grow by six");
+        object pa = propAfter[props.Count], pb = propAfter[props.Count + 1], pc = propAfter[props.Count + 2], pd = propAfter[props.Count + 3], pe = propAfter[props.Count + 4], pf = propAfter[props.Count + 5];
+        Need(Object.ReferenceEquals(Pointed(Get(pe, "Source")), nuC) && Object.ReferenceEquals(Pointed(Get(pe, "Target")), nfBot) && Convert.ToInt32(Get(pe, "SourceFieldId")) == UnlockOutputId && Convert.ToInt32(Get(pe, "TargetFieldId")) == ConditionId && Convert.ToInt32(Get(pe, "Flags")) == 1, PrefabName + ": the bot unlock -> Condition connection is wrong");
+        Need(Object.ReferenceEquals(Pointed(Get(pf, "Source")), nfBot) && Object.ReferenceEquals(Pointed(Get(pf, "Target")), nf) && Convert.ToInt32(Get(pf, "SourceFieldId")) == FactorOutputId && Convert.ToInt32(Get(pf, "TargetFieldId")) == ValueIfTrueId && Convert.ToInt32(Get(pf, "Flags")) == 1, PrefabName + ": the bot factor -> ValueIfTrue connection is wrong");
         Need(Object.ReferenceEquals(Pointed(Get(pa, "Source")), nuA) && Object.ReferenceEquals(Pointed(Get(pa, "Target")), nAnd) && Convert.ToInt32(Get(pa, "SourceFieldId")) == UnlockOutputId && Convert.ToInt32(Get(pa, "TargetFieldId")) == In1Id, PrefabName + ": the weapon unlock -> AND connection is wrong");
         Need(Object.ReferenceEquals(Pointed(Get(pb, "Source")), nuB) && Object.ReferenceEquals(Pointed(Get(pb, "Target")), nAnd) && Convert.ToInt32(Get(pb, "SourceFieldId")) == UnlockOutputId && Convert.ToInt32(Get(pb, "TargetFieldId")) == In2Id, PrefabName + ": the gadget unlock -> AND connection is wrong");
         Need(Object.ReferenceEquals(Pointed(Get(pc, "Source")), nAnd) && Object.ReferenceEquals(Pointed(Get(pc, "Target")), nf) && Convert.ToInt32(Get(pc, "SourceFieldId")) == AndOutputId && Convert.ToInt32(Get(pc, "TargetFieldId")) == ConditionId && Convert.ToInt32(Get(pc, "Flags")) == 1, PrefabName + ": the AND -> Condition connection is wrong");
@@ -1153,7 +1367,7 @@ internal static class Tool {
         IList fieldsAfter = (IList)Get(after[iface], "Fields");
         object lastField = fieldsAfter[fieldsAfter.Count - 1];
         Need(fieldsAfter.Count == dataFields.Count + 1 && Convert.ToInt32(Get(lastField, "Id")) == DamageMultiplierId && Convert.ToString(Get(lastField, "AccessType")) == "FieldAccessType_Source", PrefabName + ": the interface does not end with DamageMultiplier");
-        Console.WriteLine("  {0}: +4 objects, {1} new values", PrefabName, now.Count - was.Count);
+        Console.WriteLine("  {0}: +{1} objects, {2} new values", PrefabName, Added, now.Count - was.Count);
         return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid, Name = entry.Name, Root = Id(result.RootObject) };
     }
 
@@ -1237,6 +1451,278 @@ internal static class Tool {
         Console.WriteLine("text: {0:x8} = {1}", id, NameText);
     }
 
+    // The class icon: a shield with a skull. Its alpha in the sizes 96, 48, 40, 24, 16, packed; made by tools/ai-juggernaut/icon.py from icon.png.
+    const string IconData =
+        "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";
+    const string IconId = "kit.juggernaut", SentryIcon = "kit.sentry";
+    static readonly int[] IconSizes = { 96, 48, 40, 24, 16 };
+
+    // Free places of the game's icon pictures: picture, left, top, size.
+    sealed class Spot { public string Texture; public int X, Y, Size, Width, Height; public EbxAssetEntry Entry; public Guid Root; }
+    static readonly Spot[] Spots = {
+        new Spot { Texture = "UI/Textures/Hud/NametagKitIconTexturesWin32", X = 204, Y = 4, Size = 24 },
+        new Spot { Texture = "UI/Shared/TextureMappings/KitsAndVehiclesIconsKitSelectionWin32", X = 156, Y = 160, Size = 96 },
+        new Spot { Texture = "UI/Shared/TextureMappings/KitsAndVehiclesIconsKitSelectionWin32", X = 64, Y = 160, Size = 48 },
+        new Spot { Texture = "UI/Shared/TextureMappings/KitTexturesTinyWin32", X = 28, Y = 104, Size = 16 },
+        new Spot { Texture = "UI/Shared/TextureMappings/CommonDeployTexturesWin32", X = 472, Y = 4, Size = 40 },
+        new Spot { Texture = "UI/Static/SharedIconsWin32", X = 944, Y = 4, Size = 24 },
+    };
+
+    static byte[] IconAlpha(int size) {
+        using (var packed = new System.IO.Compression.DeflateStream(new MemoryStream(Convert.FromBase64String(IconData)), System.IO.Compression.CompressionMode.Decompress))
+        using (var all = new MemoryStream()) {
+            packed.CopyTo(all);
+            Need(all.Length == IconSizes.Sum(s => s * s), "the icon data has a wrong length");
+            byte[] alpha = new byte[size * size];
+            Array.Copy(all.ToArray(), IconSizes.TakeWhile(s => s != size).Sum(s => s * s), alpha, 0, alpha.Length);
+            return alpha;
+        }
+    }
+
+    // The 8 alpha values of a BC3 block.
+    static int[] AlphaSteps(int a0, int a1) {
+        var steps = new int[8];
+        steps[0] = a0; steps[1] = a1;
+        for (int i = 2; i < 8; i++) steps[i] = a0 > a1 ? ((8 - i) * a0 + (i - 1) * a1) / 7 : i == 6 ? 0 : i == 7 ? 255 : ((6 - i) * a0 + (i - 1) * a1) / 5;
+        return steps;
+    }
+
+    static int AlphaAt(byte[] picture, bool blocks, int width, int x, int y) {
+        if (!blocks) return picture[(y * width + x) * 4 + 3];
+        int at = (y / 4 * (width / 4) + x / 4) * 16;
+        ulong bits = BitConverter.ToUInt64(picture, at) >> 16;
+        return AlphaSteps(picture[at], picture[at + 1])[(int)(bits >> 3 * (y % 4 * 4 + x % 4)) & 7];
+    }
+
+    // Draws the icon in white on an empty place of a picture (BC3 or RGBA, one level). Only the pixels of that place change.
+    static void Draw(byte[] picture, bool blocks, Spot spot) {
+        int width = spot.Width, size = spot.Size;
+        byte[] alpha = IconAlpha(size);
+        Need(spot.X % 4 == 0 && spot.Y % 4 == 0 && size % 4 == 0 && spot.X + size <= width && spot.Y + size <= spot.Height, spot.Texture + ": wrong place for the icon");
+        for (int y = Math.Max(0, spot.Y - 2); y < Math.Min(spot.Height, spot.Y + size + 2); y++)
+            for (int x = Math.Max(0, spot.X - 2); x < Math.Min(width, spot.X + size + 2); x++)
+                Need(AlphaAt(picture, blocks, width, x, y) == 0, spot.Texture + ": the place for the icon is not empty at " + x + ", " + y);
+        if (!blocks) {
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++) {
+                    int at = ((spot.Y + y) * width + spot.X + x) * 4;
+                    picture[at] = picture[at + 1] = picture[at + 2] = 255;
+                    picture[at + 3] = alpha[y * size + x];
+                }
+            return;
+        }
+        for (int by = 0; by < size; by += 4)
+            for (int bx = 0; bx < size; bx += 4) {
+                var cell = Enumerable.Range(0, 16).Select(i => (int)alpha[(by + i / 4) * size + bx + i % 4]).ToArray();
+                int high = cell.Max(), low = cell.Min();
+                int[] steps = AlphaSteps(high, low);
+                ulong bits = 0;
+                for (int i = 0; i < 16; i++) {
+                    int best = 0;
+                    if (high > low) for (int k = 1; k < 8; k++) if (Math.Abs(steps[k] - cell[i]) < Math.Abs(steps[best] - cell[i])) best = k;
+                    bits |= (ulong)best << 3 * i;
+                }
+                byte[] block = new byte[16];
+                BitConverter.GetBytes(bits << 16 | (uint)low << 8 | (uint)high).CopyTo(block, 0);
+                block[8] = block[9] = block[10] = block[11] = 255;     // white; the 16 color numbers stay 0
+                block.CopyTo(picture, ((spot.Y + by) / 4 * (width / 4) + (spot.X + bx) / 4) * 16);
+            }
+    }
+
+    // Draws the icon into the game's pictures; returns the names of the changed ones. Each is one texture resource and one chunk.
+    static List<string> Pictures(AssetManager am, List<FrostyMod> bases) {
+        var done = new List<string>();
+        foreach (var group in Spots.GroupBy(s => s.Texture)) {
+            ResAssetEntry res = am.GetResEntry(group.Key.ToLowerInvariant());
+            EbxAssetEntry entry = am.GetEbxEntry(group.Key);
+            Need(res != null && entry != null, group.Key + " not found");
+            byte[] stored;
+            using (Stream s = am.GetRes(res)) using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); stored = copy.ToArray(); }
+            FrostySdk.Resources.Texture texture = am.GetResAs<FrostySdk.Resources.Texture>(res);
+            string chunkName = texture.ChunkId.ToString();
+            foreach (FrostyMod b in bases)
+                Need(!b.Resources.Any(r => r.Type != ModResourceType.Embedded && (String.Equals(r.Name, res.Name, StringComparison.OrdinalIgnoreCase) || String.Equals(r.Name, chunkName, StringComparison.OrdinalIgnoreCase))), group.Key + " is changed by another mod");
+            bool blocks = texture.PixelFormat.StartsWith("BC3");
+            Need((blocks || texture.PixelFormat == "R8G8B8A8_UNORM") && texture.MipCount == 1, group.Key + ": unexpected picture format " + texture.PixelFormat);
+            byte[] picture;
+            ChunkAssetEntry chunk = am.GetChunkEntry(texture.ChunkId);
+            using (Stream s = am.GetChunk(chunk)) using (MemoryStream copy = new MemoryStream()) { s.CopyTo(copy); picture = copy.ToArray(); }
+            Need(picture.Length == texture.Width * texture.Height * (blocks ? 1 : 4), group.Key + ": unexpected picture length " + picture.Length);
+            foreach (Spot spot in group) {
+                spot.Width = texture.Width; spot.Height = texture.Height; spot.Entry = entry;
+                spot.Root = Id(am.GetEbx(entry).RootObject);
+                Draw(picture, blocks, spot);
+            }
+            Need(chunk.LogicalSize == picture.Length && chunk.LogicalOffset == 0 && chunk.RangeStart == 0, group.Key + ": unexpected chunk record");
+            bool ranged = chunk.RangeEnd != 0;
+            Need(am.ModifyChunk(texture.ChunkId, picture, texture), group.Key + ": the picture was not changed");
+            // Frosty takes the unpacked size from the texture, where it is 0: the game would then draw the packed bytes as they are.
+            // The record gets the form of the game's own one: the size, and the range and first mip only where the game has them.
+            ModifiedAssetEntry changed = chunk.ModifiedEntry;
+            changed.LogicalOffset = 0;
+            changed.LogicalSize = (uint)picture.Length;
+            changed.RangeStart = 0;
+            changed.RangeEnd = ranged ? (uint)changed.Data.Length : 0;
+            changed.FirstMip = ranged ? 0 : -1;
+            am.ModifyRes(res.Name, stored, res.ResMeta);
+            done.Add(group.Key);
+        }
+        return done;
+    }
+
+    // The parts of a stored structure: its class, and one value as "field=value".
+    static Dictionary<string, string> Cell(object item) {
+        var found = new Dictionary<string, string>();
+        Walk(item, "", found, new List<object>(), 0);
+        return found;
+    }
+
+    static byte[] Edges(Spot spot, bool far) {
+        float x = (float)(spot.X + (far ? spot.Size : 0)) / spot.Width, y = (float)(spot.Y + (far ? spot.Size : 0)) / spot.Height;
+        return BitConverter.GetBytes(x).Concat(BitConverter.GetBytes(y)).ToArray();
+    }
+
+    // Everything of the file stays, and `list` has one more element at `place`: that of the Sentry with the changes `expected`.
+    static Built CheckIcon(EbxAssetEntry entry, EbxAsset before, byte[] patched, string list, int sentry, int place, Dictionary<string, string> expected) {
+        EbxAsset result = Read(patched);
+        Need(result.FileGuid == before.FileGuid && result.Objects.Count() == before.Objects.Count(), entry.Name + ": the file or its objects changed");
+        List<object> was = ((IList)Get(before.RootObject, list)).Cast<object>().ToList(), now = ((IList)Get(result.RootObject, list)).Cast<object>().ToList();
+        Need(now.Count == was.Count + 1, entry.Name + ": " + list + " has " + now.Count + " elements");
+        for (int i = 0; i < was.Count; i++) Need(Cell(was[i]).SequenceEqual(Cell(now[i < place ? i : i + 1])), entry.Name + ": element " + i + " changed");
+        Dictionary<string, string> like = Cell(was[sentry]), added = Cell(now[place]);
+        Need(like.Keys.SequenceEqual(added.Keys), entry.Name + ": the new icon has other fields");
+        foreach (string k in like.Keys) Need(added[k] == (expected.ContainsKey(k) ? expected[k] : like[k]), entry.Name + ": the new icon has " + k + " = " + added[k]);
+        Need(expected.Keys.All(k => like.ContainsKey(k)), entry.Name + ": a changed field is missing");
+        string head = "o" + before.Objects.ToList().FindIndex(o => Object.ReferenceEquals(o, before.RootObject)) + "." + list + "[";
+        var others = Values(before).Where(p => !p.Key.StartsWith(head, StringComparison.Ordinal)).ToList();
+        Dictionary<string, string> all = Values(result);
+        Need(others.All(p => all.ContainsKey(p.Key) && all[p.Key] == p.Value) && all.Count(p => !p.Key.StartsWith(head, StringComparison.Ordinal)) == others.Count, entry.Name + ": something else changed");
+        Console.WriteLine("  {0}: +{1}", entry.Name, added.ContainsKey(".Id") ? added[".Id"] : added[".Name"]);
+        return new Built { Entry = entry, Patched = patched, Asset = result, File = result.FileGuid };
+    }
+
+    static string Number(float v) { return Convert.ToString(v, CultureInfo.InvariantCulture); }
+    static void ExpectEdges(Dictionary<string, string> expected, string min, string max, Spot spot) {
+        foreach (bool far in new[] { false, true }) {
+            byte[] at = Edges(spot, far);
+            expected[(far ? max : min) + ".x"] = Number(BitConverter.ToSingle(at, 0));
+            expected[(far ? max : min) + ".y"] = Number(BitConverter.ToSingle(at, 4));
+        }
+    }
+
+    // A table of class icons gets the icon of the Juggernaut: the element of the Sentry with another name, picture and place.
+    static Built Table(AssetManager am, List<FrostyMod> bases, List<string> names, string name, string suffix, Spot spot) {
+        EbxAssetEntry entry = am.GetEbxEntry(name);
+        Need(entry != null, name + " not found");
+        Need(entry.Bundles.All(b => spot.Entry.Bundles.Contains(b)), name + ": a level with this table does not load " + spot.Texture);
+        byte[] original = Current(entry, bases, names);
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        Ebx file = new Ebx(original);
+        List<object> items = ((IList)Get(before.RootObject, "Output")).Cast<object>().ToList();
+        List<string> ids = items.Select(o => Convert.ToString(Get(o, "Id"))).ToList();
+        int sentry = ids.IndexOf(SentryIcon + suffix), root = before.Objects.ToList().FindIndex(o => Object.ReferenceEquals(o, before.RootObject));
+        Need(sentry >= 0 && !ids.Contains(IconId + suffix), name + ": the icon of the Sentry was not found");
+        object type = ClassNamed(classes, items[0].GetType().Name);
+        int idAt = ElementAt(classes, fields, type, "Id"), textureAt = ElementAt(classes, fields, type, "Texture"), minAt = ElementAt(classes, fields, type, "Min"), maxAt = ElementAt(classes, fields, type, "Max");
+        int array = (int)file.ReadU32(FieldPlace(file, file.ObjectStarts(), root, classes, fields, before.RootObject, "Output"));
+        List<byte[]> stored = file.Elements(array, (int)((dynamic)type).Size);
+        Need(stored.Count == items.Count && Enumerable.Range(0, stored.Count).All(i => file.StringAt((int)BitConverter.ToUInt32(stored[i], idAt)) == ids[i]), name + ": the stored list is not the one Frosty reads");
+        byte[] added = (byte[])stored[sentry].Clone();
+        BitConverter.GetBytes((uint)file.AddString(IconId + suffix)).CopyTo(added, idAt);
+        BitConverter.GetBytes(Ebx.External(file.Import(spot.Entry.Guid, spot.Root))).CopyTo(added, textureAt);
+        Edges(spot, false).CopyTo(added, minAt);
+        Edges(spot, true).CopyTo(added, maxAt);
+        // A list in the order of its names keeps that order.
+        bool sorted = Enumerable.Range(1, ids.Count - 1).All(i => String.CompareOrdinal(ids[i - 1], ids[i]) <= 0);
+        int place = sorted ? ids.Count(i => String.CompareOrdinal(i, IconId + suffix) < 0) : ids.Count;
+        stored.Insert(place, added);
+        file.Replace(array, stored);
+        var expected = new Dictionary<string, string> { { ".Id", IconId + suffix }, { ".Texture", "ext " + spot.Entry.Guid + " " + spot.Root } };
+        ExpectEdges(expected, ".Min", ".Max", spot);
+        return CheckIcon(entry, before, file.Save(), "Output", sentry, place, expected);
+    }
+
+    // The icons of the map: the same, but each state of an icon has its own list of pictures.
+    static Built MapIcon(AssetManager am, List<FrostyMod> bases, List<string> names, Spot spot) {
+        const string name = "UI/Static/SharedIcons";
+        EbxAssetEntry entry = am.GetEbxEntry(name);
+        Need(entry != null && entry.Bundles.All(b => spot.Entry.Bundles.Contains(b)), name + " not found, or its picture is not loaded with it");
+        byte[] original = Current(entry, bases, names);
+        IList classes, fields;
+        EbxAsset before = Parse(original, out classes, out fields);
+        Ebx file = new Ebx(original);
+        List<object> icons = ((IList)Get(before.RootObject, "Icons")).Cast<object>().ToList();
+        List<string> ids = icons.Select(o => Convert.ToString(Get(o, "Name"))).ToList();
+        int sentry = ids.IndexOf(SentryIcon), root = before.Objects.ToList().FindIndex(o => Object.ReferenceEquals(o, before.RootObject));
+        Need(sentry >= 0 && !ids.Contains(IconId), name + ": the icon of the Sentry was not found");
+        List<object> states = ((IList)Get(icons[sentry], "States")).Cast<object>().ToList();
+        object picture = ((IList)Get(states[0], "TextureInfos"))[0];
+        object iconType = ClassNamed(classes, icons[0].GetType().Name), stateType = ClassNamed(classes, states[0].GetType().Name), pictureType = ClassNamed(classes, picture.GetType().Name);
+        int array = (int)file.ReadU32(FieldPlace(file, file.ObjectStarts(), root, classes, fields, before.RootObject, "Icons"));
+        int nameAt = ElementAt(classes, fields, iconType, "Name"), statesAt = ElementAt(classes, fields, iconType, "States"), infosAt = ElementAt(classes, fields, stateType, "TextureInfos");
+        List<byte[]> stored = file.Elements(array, (int)((dynamic)iconType).Size);
+        Need(stored.Count == icons.Count && Enumerable.Range(0, stored.Count).All(i => file.StringAt((int)BitConverter.ToUInt32(stored[i], nameAt)) == ids[i]), name + ": the stored list is not the one Frosty reads");
+        byte[] added = (byte[])stored[sentry].Clone();
+        var expected = new Dictionary<string, string> { { ".Name", IconId } };
+        int statesArray = (int)BitConverter.ToUInt32(added, statesAt);
+        List<byte[]> newStates = file.Elements(statesArray, (int)((dynamic)stateType).Size);
+        Need(newStates.Count == states.Count, name + ": the stored states differ");
+        for (int i = 0; i < newStates.Count; i++) {
+            int infos = (int)BitConverter.ToUInt32(newStates[i], infosAt);
+            List<byte[]> pictures = file.Elements(infos, (int)((dynamic)pictureType).Size);
+            Need(pictures.Count == 1, name + ": a state of the Sentry has " + pictures.Count + " pictures");
+            Edges(spot, false).CopyTo(pictures[0], ElementAt(classes, fields, pictureType, "MinUv"));
+            Edges(spot, true).CopyTo(pictures[0], ElementAt(classes, fields, pictureType, "MaxUv"));
+            BitConverter.GetBytes((uint)file.AddArray(infos, pictures)).CopyTo(newStates[i], infosAt);
+            ExpectEdges(expected, ".States[" + i + "].TextureInfos[0].MinUv", ".States[" + i + "].TextureInfos[0].MaxUv", spot);
+        }
+        BitConverter.GetBytes((uint)file.AddArray(statesArray, newStates)).CopyTo(added, statesAt);
+        BitConverter.GetBytes((uint)file.AddString(IconId)).CopyTo(added, nameAt);
+        stored.Add(added);
+        file.Replace(array, stored);
+        return CheckIcon(entry, before, file.Save(), "Icons", sentry, ids.Count, expected);
+    }
+
+    static List<Built> IconTables(AssetManager am, List<FrostyMod> bases, List<string> names) {
+        const string shared = "UI/Shared/TextureMappings/";
+        return new List<Built> {
+            Table(am, bases, names, "UI/Textures/Hud/NametagKitIconTextures", "", Spots[0]),
+            Table(am, bases, names, shared + "KitsAndVehiclesIconsLarge", "", Spots[1]),
+            Table(am, bases, names, shared + "KitsIconsFancy", "Fancy", Spots[1]),
+            Table(am, bases, names, shared + "KitsAndVehiclesIconsKitSelection", ".selector", Spots[2]),
+            Table(am, bases, names, shared + "KitTexturesTiny", "", Spots[3]),
+            Table(am, bases, names, shared + "CommonDeployTextures", "", Spots[4]),
+            MapIcon(am, bases, names, Spots[5]),
+        };
+    }
+
     const string NameId = "ID_M_JUGGERNAUT", NameText = "ДЖАГГЕРНАУТ";
 
     internal static void Run(string[] args) {
@@ -1253,7 +1739,7 @@ internal static class Tool {
         List<Built> teams = Teams(am, bases, names, kits);
         Console.WriteLine("teams: {0}", teams.Count);
 
-        // the 12 new files are added to the game's list of assets, with the bundles of their Sentry; the changed lists are modified
+        // the new kits are added to the game's list of assets, with the bundles of their Sentry; the changed lists are modified
         var sourceBundles = new List<int>();
         for (int i = 0; i < kits.Count; i++) {
             sourceBundles.Add(kits[i].Entry.Bundles.Count());
@@ -1261,22 +1747,35 @@ internal static class Tool {
         }
         Built prefab = Prefab(am, bases, names);
         Built soldier = Soldier(am, bases, names, prefab.Entry.Guid);
-        Console.WriteLine("protection: MPSoldier_GameplayPrefab +4 objects, MpSoldier 1 change, factor {0}", DamageFactor.ToString(CultureInfo.InvariantCulture));
-        var changed = registries.Concat(teams).Concat(new[] { prefab, soldier }).ToList();
+        Console.WriteLine("protection: MPSoldier_GameplayPrefab, MpSoldier 1 change, factor {0}, for bots {1}", DamageFactor.ToString(CultureInfo.InvariantCulture), BotDamageFactor.ToString(CultureInfo.InvariantCulture));
+        Built categories = Categories(am, bases, names, kits);
+        Console.WriteLine("points: the kits count as Sentries");
+        List<string> pictures = Pictures(am, bases);
+        List<Built> tables = IconTables(am, bases, names);
+        Console.WriteLine("icon: {0} pictures, {1} tables", pictures.Count, tables.Count);
+        var changed = registries.Concat(teams).Concat(new[] { prefab, soldier, categories }).Concat(tables).ToList();
         foreach (Built b in changed) am.ModifyEbx(b.Entry.Name, b.Asset);
         var files = new List<Built>(kits);
         files.AddRange(changed);
 
         string path = Path.GetFullPath(args[2]);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "1.2",
-            Description = "A new class, the Juggernaut: a copy of each side's Sentry with gadgets, melee weapons and a set of perks to choose, offers the weapons of the other elite classes, and takes 20 times less damage than the Sentry while it holds an elite first weapon and a gadget other than the medical crate and the flare gun." };
+        ModSettings settings = new ModSettings { Title = "BF1 Juggernaut", Author = "local", Category = "Gameplay", Version = "1.7",
+            Description = "A new class, the Juggernaut: a copy of each side's Sentry with gadgets, melee weapons and a set of perks to choose, offers the weapons of the other elite classes, and takes 20 times less damage than the Sentry while it holds an elite first weapon and a gadget other than the medical crate and the flare gun. A second hidden kit per side, the Juggerbot, is for the bots of the BF1 Bots Extra patch: it takes 4 times less damage than the Sentry." };
         new FrostyProject().WriteToMod(path, settings, false, CancellationToken.None);
         Replace(path, files);
 
         FrostyMod mod = new FrostyMod(path);
         var stored = mod.Resources.Where(r => r.Type != ModResourceType.Embedded).ToList();
-        Need(stored.Count == files.Count + 1, "mod holds unexpected resources: " + stored.Count);
+        // each picture is a texture resource and its chunk
+        Need(stored.Count(r => r.Type == ModResourceType.Res && !r.HasHandler) == pictures.Count && stored.Count(r => r.Type == ModResourceType.Chunk) == pictures.Count, "the pictures of the icon are not in the mod");
+        foreach (BaseModResource r in stored.Where(x => x.Type == ModResourceType.Chunk)) {
+            ChunkAssetEntry game = am.GetChunkEntry(new Guid(r.Name)), written = new ChunkAssetEntry();
+            r.FillAssetEntry(written);
+            Need(written.LogicalSize == game.LogicalSize && game.LogicalSize > 0 && written.LogicalOffset == 0 && written.RangeStart == 0, "picture " + r.Name + ": its unpacked size in the mod is " + written.LogicalSize);
+            Need(game.RangeEnd == 0 ? written.RangeEnd == 0 && written.FirstMip == -1 : written.RangeEnd == game.ModifiedEntry.Data.Length && written.FirstMip == 0, "picture " + r.Name + ": wrong range in the mod");
+        }
+        Need(stored.Count == files.Count + 1 + 2 * pictures.Count, "mod holds unexpected resources: " + stored.Count);
         Need(stored.Count(r => r.HasHandler && r.Name.Contains("fs_ru_loc")) == 1, "the text resource is not in the mod");
         foreach (Built b in files) {
             var held = stored.Single(r => String.Equals(r.Name, b.Entry.Name, StringComparison.OrdinalIgnoreCase));
@@ -1288,7 +1787,7 @@ internal static class Tool {
             var held = stored.Single(r => String.Equals(r.Name, kits[i].Entry.Name, StringComparison.OrdinalIgnoreCase));
             Need(held.IsAdded && held.AddedBundles.Count() == sourceBundles[i], "a new file has the wrong bundles: " + kits[i].Entry.Name);
         }
-        Console.WriteLine("verified {0}: {1} files, text, {2} bytes", Path.GetFileName(path), files.Count, new FileInfo(path).Length);
+        Console.WriteLine("verified {0}: {1} files, text, icon, {2} bytes", Path.GetFileName(path), files.Count, new FileInfo(path).Length);
     }
 
     // Where a field of a class starts in the data of an object: its DataOffset minus 8 (the class has alignment 4).

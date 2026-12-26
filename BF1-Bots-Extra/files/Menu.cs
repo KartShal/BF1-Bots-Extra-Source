@@ -98,7 +98,7 @@ internal sealed class SettingsWindow : DarkWindow {
     TextBox game;
     Border statusBox;
     TextBlock status, weaponsNote, vehiclesNote;
-    Button behaviour, aiSettings, network;
+    Button behaviour, aiSettings, installPatch, network;
 
     // Russian, English, Spanish.
     static string[] T(string ru, string en, string es) { return new[] { ru, en, es }; }
@@ -266,9 +266,15 @@ internal sealed class SettingsWindow : DarkWindow {
             "After the last point the results screen comes up in 8 seconds instead of 33, so the next match starts 25 seconds sooner. The bot mod keeps the results screen itself for about 45 seconds, that stays. Every map and mode; needs Install.",
             "Tras el último punto la pantalla de resultados aparece en 8 segundos en vez de 33: la siguiente partida empieza 25 segundos antes. El mod de bots mantiene esa pantalla unos 45 segundos, eso no cambia. Todos los mapas y modos; hay que instalar."));
         aipatch = Check("aipatch", true, T("ИИ-патч для ботов", "AI patch for bots", "Parche de IA para los bots"));
-        Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится отдельно его установщиком, настройки патча меняются кнопкой «Настройки ИИ-патча» или в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
-            "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed separately with its own installer; its settings are changed with the button «AI patch settings» or in its console. It has no bot speech. Without the tick the game starts as before.",
-            "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala aparte con su instalador; sus ajustes se cambian con el botón «Ajustes del parche IA» o en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
+        installPatch = Press(T("Поставить ИИ-патч", "Install the AI patch", "Instalar el parche de IA"), InstallPatch);
+        installPatch.Height = 32;
+        installPatch.Margin = new Thickness(0, 4, 0, 4);
+        Tip(installPatch, T("ИИ-патч уже лежит в папке этого мода, скачивать ничего не нужно: боты умнее, элитные классы и «Джаггернаут» у ботов. Бот-мод (v0.4, v0.5 или v0.5.1) должен уже стоять в игре.",
+            "The AI patch is already in this add-on's folder, nothing to download: smarter bots, elite classes and the Juggernaut for bots. The bot mod (v0.4, v0.5 or v0.5.1) must be in the game already.",
+            "El parche de IA ya está en la carpeta de este complemento, no hay que descargar nada: bots más listos, clases de élite y el Juggernaut para los bots. El mod de bots (v0.4, v0.5 o v0.5.1) ya debe estar en el juego."));
+        Tip(aipatch, T("Игра запускается через ИИ-патч (BF1BOT AI Patch): боты ведут себя умнее, а в его пульте можно включить элитных ботов. Патч ставится кнопкой «Поставить ИИ-патч» под этой галочкой, настройки патча меняются кнопкой «Настройки ИИ-патча» или в его пульте. Речи ботов в нём нет. Без галочки игра запускается как раньше.",
+            "The game starts through the AI patch (BF1BOT AI Patch): the bots behave smarter, and elite bots can be switched on in its console. The patch is installed with the button «Install the AI patch» below; its settings are changed with the button «AI patch settings» or in its console. It has no bot speech. Without the tick the game starts as before.",
+            "El juego se inicia con el parche de IA (BF1BOT AI Patch): los bots actúan con más cabeza y en su consola se pueden activar bots de élite. El parche se instala con el botón «Instalar el parche de IA» de abajo; sus ajustes se cambian con el botón «Ajustes del parche IA» o en su consola. No tiene voz de bots. Sin la marca el juego arranca como antes."));
         score = new ScorePicker(130) { Margin = new Thickness(0, 8, 0, 0), Value = Read("score", "1") };
         translate.Add(() => score.SetLanguage(language));
         score.Changed += Changed;
@@ -298,7 +304,7 @@ internal sealed class SettingsWindow : DarkWindow {
         Tip(weatherRow, T("Погода на весь бой с самого начала. «Как в игре» — обычная случайная смена погоды в середине боя. Применяется при нажатии «ИГРАТЬ».",
             "Weather for the whole match from the start. 'As in the game' is the usual random change in mid-match. Takes effect when you press PLAY.",
             "Clima para toda la partida desde el inicio. 'Como el juego' es el cambio aleatorio habitual a mitad de partida. Se aplica al pulsar JUGAR."));
-        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, respawnRow, score, weatherRow));
+        Border match = Card(T("Матч", "Match", "Partida"), Ui.Stack(quick, aipatch, installPatch, respawnRow, score, weatherRow));
 
         // Folders
         game = Ui.Field(Read("game", FindGame()), true);
@@ -409,6 +415,7 @@ internal sealed class SettingsWindow : DarkWindow {
         // The AI patch tick is shown only when its folder is there.
         aipatch.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
         aiSettings.Visibility = HasAlphaPatch(game.Text) ? Visibility.Visible : Visibility.Collapsed;
+        installPatch.Visibility = PatchOffered ? Visibility.Visible : Visibility.Collapsed;
         network.Visibility = NewBotMod(game.Text) ? Visibility.Visible : Visibility.Collapsed;
         // Seven new weapons are hidden without their files in files\mods.
         seven.Visibility = Options.SevenReady(files) ? Visibility.Visible : Visibility.Collapsed;
@@ -691,9 +698,9 @@ internal sealed class SettingsWindow : DarkWindow {
     void Start(string arguments) {
         bool patch = UsesAiPatch;
         if (patch && PatchOutdated(game.Text)) {
-            if (!Dialog.Show(this, Say(T("Файлы игры или бот-мода изменились после установки ИИ-патча. Поставьте патч заново его установщиком. Запустить сейчас без патча?",
-                "The game or bot mod files changed after the AI patch was installed. Install the patch again with its installer. Start now without the patch?",
-                "Los archivos del juego o del mod de bots cambiaron después de instalar el parche de IA. Instala el parche otra vez con su instalador. ¿Iniciar ahora sin el parche?")), "BF1 Bots Extra", DialogKind.YesNo)) return;
+            if (!Dialog.Show(this, Say(T("Файлы игры или бот-мода изменились после установки ИИ-патча. Поставьте патч заново: кнопка «Поставить ИИ-патч» в карточке «Матч». Запустить сейчас без патча?",
+                "The game or bot mod files changed after the AI patch was installed. Install the patch again: the button «Install the AI patch» in the Match card. Start now without the patch?",
+                "Los archivos del juego o del mod de bots cambiaron después de instalar el parche de IA. Instala el parche otra vez: el botón «Instalar el parche de IA» en la tarjeta Partida. ¿Iniciar ahora sin el parche?")), "BF1 Bots Extra", DialogKind.YesNo)) return;
             patch = false;
         }
         if (patch && arguments.Contains("-dataPath") && !PrepareAiPatch()) return;
@@ -838,9 +845,35 @@ internal sealed class SettingsWindow : DarkWindow {
 
     internal string GameFolder { get { return game.Text; } }
 
-    // The AI patch package installed in the game: the folder saved as patchpkg in menu.ini if it is that one,
-    // else the one found next to the menu. "" = none.
+    // The AI patch package that comes with this add-on (made by tools\ai-juggernaut\package.py).
+    string BundledPatch { get { return Path.Combine(files, "aipatch"); } }
+
+    // True when the add-on's own patch can be put into the game: it is not there, it is another one, or the bot mod changed after it.
+    bool PatchOffered {
+        get {
+            return NewBotMod(game.Text) && AiPatchTool.IsPackage(BundledPatch)
+                && (!HasAlphaPatch(game.Text) || !AiPatchTool.Installed(BundledPatch, game.Text) || PatchOutdated(game.Text));
+        }
+    }
+
+    // Puts the add-on's own AI patch into the game: patch.ps1 runs the patch's own installer, which keeps the files it replaces.
+    void InstallPatch() {
+        if (!GameOk() || !GameClosed()) return;
+        bool other = HasAlphaPatch(game.Text) && !AiPatchTool.Installed(BundledPatch, game.Text);
+        if (!Dialog.Show(this, Say(T("Поставить в игру ИИ-патч 0.8.1 с «Джаггернаутом» для ботов?", "Install the AI patch 0.8.1 with the Juggernaut for bots?", "¿Instalar el parche de IA 0.8.1 con el Juggernaut para los bots?"))
+            + (other ? "\n\n" + Say(T("Сейчас в игре стоит другая сборка ИИ-патча. Она будет заменена, её файл останется рядом как копия, настройки сохранятся.",
+                "The game has another build of the AI patch now. It will be replaced; its file stays beside as a copy and the settings are kept.",
+                "El juego tiene ahora otra versión del parche de IA. Se reemplazará; su archivo queda al lado como copia y los ajustes se conservan.")) : ""),
+            "BF1 Bots Extra", DialogKind.YesNo)) return;
+        string arguments = " -Lang " + new[] { "ru", "en", "es" }[language] + " -Game " + Quote(game.Text);
+        if (Elevated("patch.ps1", arguments, this, T("Установка ИИ-патча", "AI patch installation", "Instalación del parche de IA")) == 0) aipatch.IsChecked = true;
+        Changed();
+    }
+
+    // The AI patch package installed in the game: the add-on's own one if it is that one, else the folder saved as patchpkg
+    // in menu.ini, else the one found next to the menu. "" = none.
     internal string AiPackage() {
+        if (AiPatchTool.IsPackage(BundledPatch) && AiPatchTool.Installed(BundledPatch, game.Text)) return BundledPatch;
         string chosen = Read("patchpkg", "");
         if (AiPatchTool.IsPackage(chosen) && AiPatchTool.Installed(chosen, game.Text)) return chosen;
         return AiPatchTool.Find(files, game.Text);

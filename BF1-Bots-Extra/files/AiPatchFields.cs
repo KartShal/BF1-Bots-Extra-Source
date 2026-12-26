@@ -2,7 +2,8 @@
 //   T|ru|en|es                  a tab
 //   C|ru|en|es|column           a card in column 0, 1 or 2 of the tab
 //   N|ru|en|es                  a grey note in the card
-//   F|key|ru|en|es|extra        a setting; extra: scale=1000 (shown = value * scale), step=50, def=1 (shown when not set)
+//   F|key|ru|en|es|extra        a setting; extra: scale=1000 (shown = value * scale), step=50, def=1 (shown when not set),
+//                               needs=mod.X (grey when the patch does not know the field X)
 //   O|value|ru|en|es            an option of the setting above, which then is a list
 //   M|key|ru|en|es              a box with one name per line
 // Keys are those of files\aipatch.py. "bit:EliteMask:4" is one bit of a number, "ban:banned_weapons:A+B" is a switch that
@@ -29,11 +30,15 @@ F|mod.EliteCooldown|Пауза перед новым, с|Cooldown before a new o
 F|mod.ElitePlayers|Элитные классы и для вас (выбор при развёртывании, бот-мод v0.5)|Elite classes for you too (chosen when deploying, bot mod v0.5)|Clases de élite también para ti (al desplegar, mod de bots v0.5)
 N|Классы (только те, что есть на карте)|Classes (only those the map has)|Clases (solo las del mapa)
 F|bit:EliteMask:1|часовой|Sentry|Centinela
-F|bit:EliteMask:32|часовой с пистолетом-пулемётом|Sentry with SMG|Centinela con subfusil
 F|bit:EliteMask:2|огнемётчик|Flame Trooper|Lanzallamas
 F|bit:EliteMask:4|танкобой|Tank Hunter|Cazatanques
 F|bit:EliteMask:8|рейдер|Trench Raider|Asaltante
 F|bit:EliteMask:16|инфильтратор|Infiltrator|Infiltrado
+C|«Джаггернаут» у ботов|Juggernaut bots|Bots Juggernaut|1
+F|bit:EliteMask:32|Боты выходят «Джаггернаутом»|Bots come as the Juggernaut|Los bots salen como Juggernaut|needs=mod.JuggernautPerTeam
+F|mod.JuggernautPerTeam|Сколько сразу на команду|At once per team|A la vez por equipo|def=1
+F|mod.JuggernautEnemyOnly|Только у противника|Enemy team only|Solo el equipo enemigo|def=1
+N|Нужны «Элитные боты» выше и класс «Джаггернаут» в главном окне. Они входят в общее число элитных ботов.|Needs ""Elite bots on"" above and the Juggernaut class in the main window. They count among the elite bots.|Requiere los bots de élite de arriba y la clase Juggernaut en la ventana principal. Cuentan entre los bots de élite.
 C|Медики и поддержка|Medics and support|Médicos y apoyo|2
 F|mod.TeamSupport|Настроить помощь|Tune their help|Ajustar la ayuda
 N|Без этой галочки четыре числа ниже не действуют.|Without this switch the four numbers below do nothing.|Sin este interruptor los cuatro números no hacen nada.
